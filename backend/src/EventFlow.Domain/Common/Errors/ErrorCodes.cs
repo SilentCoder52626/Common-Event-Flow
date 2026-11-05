@@ -1,0 +1,38 @@
+namespace EventFlow.Domain.Common.Errors;
+
+/// <summary>
+/// Stable, machine-readable error codes returned in the <c>code</c> field of API error responses
+/// (PRD §16.1). Clients may branch on these values, so never rename an existing code.
+/// </summary>
+public static class ErrorCodes
+{
+    // General
+    public const string BadRequest = "BAD_REQUEST";
+    public const string ValidationFailed = "VALIDATION_FAILED";
+    public const string Unauthenticated = "UNAUTHENTICATED";
+    public const string Forbidden = "FORBIDDEN";
+    public const string NotFound = "NOT_FOUND";
+    public const string MethodNotAllowed = "METHOD_NOT_ALLOWED";
+    public const string Conflict = "CONFLICT";
+    public const string RateLimited = "RATE_LIMITED";
+    public const string InternalError = "INTERNAL_ERROR";
+
+    // Booking and inventory
+    public const string EventNotBookable = "EVENT_NOT_BOOKABLE";
+    public const string BookingWindowClosed = "BOOKING_WINDOW_CLOSED";
+    public const string TicketSoldOut = "TICKET_SOLD_OUT";
+    public const string SlotSoldOut = "SLOT_SOLD_OUT";
+    public const string EventCapacityExceeded = "EVENT_CAPACITY_EXCEEDED";
+    public const string BookingLimitExceeded = "BOOKING_LIMIT_EXCEEDED";
+    public const string ReservationExpired = "RESERVATION_EXPIRED";
+    public const string DuplicateRequest = "DUPLICATE_REQUEST";
+
+    // Payments
+    public const string PaymentVerificationFailed = "PAYMENT_VERIFICATION_FAILED";
+
+    // Check-in
+    public const string TicketAlreadyCheckedIn = "TICKET_ALREADY_CHECKED_IN";
+
+    // Authorization
+    public const string ForbiddenEventAccess = "FORBIDDEN_EVENT_ACCESS";
+}

@@ -30,7 +30,7 @@ else
 import json, os, sys
 env = os.environ
 settings = {
-    "Logging": {"LogLevel": {"Default": "Information", "Microsoft.AspNetCore": "Warning"}},
+    "Serilog": {"MinimumLevel": {"Default": "Information"}},
     "AllowedHosts": "*",
     "ConnectionStrings": {
         "Default": f"Server=localhost,{env['SQL_PORT']};Database=EventFlow;User Id=sa;"
