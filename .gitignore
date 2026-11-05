@@ -434,3 +434,6 @@ backend/src/EventFlow.Api/appsettings.json
 # OS and IDE files
 .DS_Store
 .idea/
+
+# Test output (CI writes trx + coverage here)
+TestResults/

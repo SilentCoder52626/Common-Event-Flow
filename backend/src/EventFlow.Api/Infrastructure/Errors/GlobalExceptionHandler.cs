@@ -17,23 +17,23 @@ public sealed class GlobalExceptionHandler : IExceptionHandler
     public GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logger) => _logger = logger;
 
     public async ValueTask<bool> TryHandleAsync(
-        HttpContext context, Exception exception, CancellationToken cancellationToken)
+        HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
     {
-        if (exception is OperationCanceledException && context.RequestAborted.IsCancellationRequested)
+        if (exception is OperationCanceledException && httpContext.RequestAborted.IsCancellationRequested)
         {
             _logger.LogInformation("Request aborted by the client");
-            context.Response.StatusCode = ClientClosedRequest;
+            httpContext.Response.StatusCode = ClientClosedRequest;
             return true;
         }
 
         var problem = exception switch
         {
-            DomainException domain => HandleDomain(context, domain),
-            _ => HandleUnexpected(context, exception),
+            DomainException domain => HandleDomain(httpContext, domain),
+            _ => HandleUnexpected(httpContext, exception),
         };
 
-        context.Response.StatusCode = problem.Status!.Value;
-        await context.Response.WriteAsJsonAsync(
+        httpContext.Response.StatusCode = problem.Status!.Value;
+        await httpContext.Response.WriteAsJsonAsync(
             problem, problem.GetType(), options: null, ApiProblems.ContentType, cancellationToken);
         return true;
     }

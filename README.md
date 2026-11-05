@@ -33,6 +33,23 @@ Secrets are never committed:
 
 Run tests: `cd backend && dotnet test`
 
+### Continuous integration
+
+`.github/workflows/ci.yml` runs on every push to `main` and every pull request:
+restore → `dotnet format --verify-no-changes` → Release build (warnings are errors) →
+unit tests (results + coverage uploaded as artifacts) → vulnerable-package scan.
+
+Run the same checks locally before pushing (from `backend/`):
+
+```bash
+dotnet format EventFlow.sln            # fix formatting (CI only verifies)
+CI=true dotnet build -c Release        # warnings fail the build, as in CI
+dotnet test
+../scripts/check-vulnerable-packages.sh
+```
+
+Code style lives in `.editorconfig`; shared compiler settings in `backend/Directory.Build.props`.
+
 ### Database migrations
 
 Migrations live in `backend/src/EventFlow.Infrastructure/Persistence/Migrations` and are **never**

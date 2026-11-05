@@ -1,3 +1,4 @@
+using System.Globalization;
 using EventFlow.Api.Infrastructure.Correlation;
 using EventFlow.Api.Infrastructure.Errors;
 using EventFlow.Api.Infrastructure.Identity;
@@ -5,14 +6,13 @@ using EventFlow.Application.Common;
 using EventFlow.Infrastructure;
 using FastEndpoints;
 using FastEndpoints.Swagger;
-using Microsoft.AspNetCore.Mvc;
 using Serilog;
 using Serilog.Events;
 using Serilog.Formatting.Compact;
 
 // Bootstrap logger captures startup failures before the host's logger is configured.
 Log.Logger = new LoggerConfiguration()
-    .WriteTo.Console()
+    .WriteTo.Console(formatProvider: CultureInfo.InvariantCulture)
     .CreateBootstrapLogger();
 
 try
@@ -35,8 +35,9 @@ try
 
         if (context.HostingEnvironment.IsDevelopment())
         {
-            logger.WriteTo.Console(outputTemplate:
-                "[{Timestamp:HH:mm:ss} {Level:u3}] {CorrelationId} {SourceContext}: {Message:lj}{NewLine}{Exception}");
+            logger.WriteTo.Console(
+                outputTemplate: "[{Timestamp:HH:mm:ss} {Level:u3}] {CorrelationId} {SourceContext}: {Message:lj}{NewLine}{Exception}",
+                formatProvider: CultureInfo.InvariantCulture);
         }
         else
         {
