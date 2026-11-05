@@ -1,0 +1,78 @@
+using EventFlow.Infrastructure.Identity;
+using EventFlow.Infrastructure.Persistence;
+using FluentAssertions;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Metadata;
+
+namespace EventFlow.UnitTests.Infrastructure;
+
+/// <summary>Checks the EF model mapping. Builds the SQL Server model without connecting to a database.</summary>
+public class AppDbContextModelTests
+{
+    private static IModel BuildModel()
+    {
+        var options = new DbContextOptionsBuilder<AppDbContext>()
+            .UseSqlServer("Server=unused;Database=unused;")
+            .Options;
+        using var db = new AppDbContext(options);
+        return db.GetService<IDesignTimeModel>().Model;
+    }
+
+    [Fact]
+    public void All_identity_tables_live_in_the_identity_schema()
+    {
+        var model = BuildModel();
+
+        model.GetEntityTypes()
+            .Where(e => e.GetTableName() is not null)
+            .Select(e => $"{e.GetSchema()}.{e.GetTableName()}")
+            .Should().BeEquivalentTo(
+                "identity.Users", "identity.Roles", "identity.UserRoles", "identity.UserClaims",
+                "identity.UserLogins", "identity.RoleClaims", "identity.UserTokens");
+    }
+
+    [Fact]
+    public void Normalized_email_has_a_unique_index()
+    {
+        var user = BuildModel().FindEntityType(typeof(ApplicationUser))!;
+
+        var emailIndexes = user.GetIndexes()
+            .Where(i => i.Properties.Select(p => p.Name).SequenceEqual([nameof(ApplicationUser.NormalizedEmail)]))
+            .ToList();
+
+        emailIndexes.Should().ContainSingle().Which.IsUnique.Should().BeTrue();
+    }
+
+    [Fact]
+    public void Enums_are_stored_as_bounded_strings()
+    {
+        var status = BuildModel().FindEntityType(typeof(ApplicationUser))!
+            .FindProperty(nameof(ApplicationUser.Status))!;
+
+        status.GetProviderClrType().Should().Be(typeof(string));
+        status.GetMaxLength().Should().Be(50);
+    }
+
+    [Fact]
+    public void User_name_is_required_and_bounded()
+    {
+        var name = BuildModel().FindEntityType(typeof(ApplicationUser))!
+            .FindProperty(nameof(ApplicationUser.Name))!;
+
+        name.IsNullable.Should().BeFalse();
+        name.GetMaxLength().Should().Be(200);
+    }
+
+    [Fact]
+    public void Model_has_no_pending_changes_against_the_latest_migration()
+    {
+        var options = new DbContextOptionsBuilder<AppDbContext>()
+            .UseSqlServer("Server=unused;Database=unused;")
+            .Options;
+        using var db = new AppDbContext(options);
+
+        db.Database.HasPendingModelChanges().Should().BeFalse(
+            "every model change must ship with a migration (run dotnet ef migrations add)");
+    }
+}

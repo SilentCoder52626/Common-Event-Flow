@@ -2,7 +2,8 @@
 # Local development bootstrap:
 #   1. starts Docker dependencies (SQL Server, Redis, Mailpit)
 #   2. creates the EventFlow database if missing
-#   3. generates backend/src/EventFlow.Api/appsettings.json (gitignored) with local values
+#   3. generates backend/src/EventFlow.Api/appsettings.json (gitignored) from appsettings.dist.json
+#   4. applies EF Core migrations
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
@@ -20,30 +21,31 @@ done
 docker compose exec -T sqlserver /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -C -b \
   -Q "IF DB_ID('EventFlow') IS NULL CREATE DATABASE EventFlow;"
 
-# Generate the gitignored appsettings.json with real local values.
-# Existing files are kept (they may contain your edits); pass --force to regenerate.
-SETTINGS="backend/src/EventFlow.Api/appsettings.json"
+# Generate the gitignored appsettings.json from the committed template (appsettings.dist.json),
+# filling in real local values from .env. An existing file is kept (it may contain your edits);
+# pass --force to regenerate it.
+API_DIR="backend/src/EventFlow.Api"
+SETTINGS="$API_DIR/appsettings.json"
 if [ -f "$SETTINGS" ] && [ "${1:-}" != "--force" ]; then
   echo "$SETTINGS already exists; leaving it unchanged (use --force to regenerate)."
 else
-  python3 - "$SETTINGS" <<'PY'
+  python3 - "$API_DIR/appsettings.dist.json" "$SETTINGS" <<'PY'
 import json, os, sys
 env = os.environ
-settings = {
-    "Serilog": {"MinimumLevel": {"Default": "Information"}},
-    "AllowedHosts": "*",
-    "ConnectionStrings": {
-        "Default": f"Server=localhost,{env['SQL_PORT']};Database=EventFlow;User Id=sa;"
-                   f"Password={env['MSSQL_SA_PASSWORD']};TrustServerCertificate=True;Encrypt=True",
-        "Redis": f"localhost:{env['REDIS_PORT']},abortConnect=false",
-    },
-    "Smtp": {"Host": "localhost", "Port": int(env["MAILPIT_SMTP_PORT"])},
-}
-with open(sys.argv[1], "w") as f:
+with open(sys.argv[1]) as f:
+    settings = json.load(f)
+settings["ConnectionStrings"]["Default"] = (
+    f"Server=localhost,{env['SQL_PORT']};Database=EventFlow;User Id=sa;"
+    f"Password={env['MSSQL_SA_PASSWORD']};TrustServerCertificate=True;Encrypt=True")
+settings["ConnectionStrings"]["Redis"] = f"localhost:{env['REDIS_PORT']},abortConnect=false"
+settings["Smtp"]["Port"] = int(env["MAILPIT_SMTP_PORT"])
+with open(sys.argv[2], "w") as f:
     json.dump(settings, f, indent=2)
     f.write("\n")
 PY
-  echo "Wrote $SETTINGS"
+  echo "Wrote $SETTINGS from appsettings.dist.json"
 fi
+
+"$ROOT/scripts/db-migrate.sh"
 
 echo "Done. Mailpit UI: http://localhost:${MAILPIT_UI_PORT}"

@@ -1,0 +1,7 @@
+namespace EventFlow.Infrastructure.Persistence;
+
+/// <summary>SQL schema per module (PRD §11.1), keeping persistence boundaries visible.</summary>
+public static class Schemas
+{
+    public const string Identity = "identity";
+}
