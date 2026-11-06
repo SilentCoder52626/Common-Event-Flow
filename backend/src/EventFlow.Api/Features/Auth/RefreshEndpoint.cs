@@ -1,4 +1,5 @@
 using EventFlow.Api.Infrastructure.Errors;
+using EventFlow.Api.Infrastructure.RateLimiting;
 using EventFlow.Application.Identity;
 using EventFlow.Domain.Common.Errors;
 using EventFlow.Infrastructure.Identity.Sessions;
@@ -23,6 +24,7 @@ public sealed class RefreshEndpoint : EndpointWithoutRequest<AuthResponse>
     public override void Configure()
     {
         Post("/auth/refresh");
+        Options(x => x.RequireRateLimiting(RateLimitPolicies.Session));
         Version(1);
         AllowAnonymous(); // the refresh cookie is the credential; the access token may have expired
         Description(b => b

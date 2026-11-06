@@ -48,6 +48,7 @@ public sealed class IdentityTestHost : IAsyncDisposable
         services.AddDbContext<AppDbContext>((sp, o) => o
             .UseInMemoryDatabase(databaseName)
             .AddInterceptors(sp.GetRequiredService<AuditableEntityInterceptor>()));
+        services.AddDistributedMemoryCache();
         services.AddIdentityServices(configuration);
         services.AddSingleton<IEmailSender>(Email);
 

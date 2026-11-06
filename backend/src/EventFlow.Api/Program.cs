@@ -4,6 +4,7 @@ using EventFlow.Api.Infrastructure.Cli;
 using EventFlow.Api.Infrastructure.Correlation;
 using EventFlow.Api.Infrastructure.Errors;
 using EventFlow.Api.Infrastructure.Identity;
+using EventFlow.Api.Infrastructure.RateLimiting;
 using EventFlow.Application.Common;
 using EventFlow.Infrastructure;
 using EventFlow.Infrastructure.Identity.Tokens;
@@ -97,6 +98,10 @@ try
         });
     builder.Services.AddAuthorization(AuthorizationPolicies.Configure);
 
+    // ---- Rate limiting -------------------------------------------------------------------------
+    // Auth endpoints opt in to named per-client limits; exceeding one returns 429 RATE_LIMITED.
+    builder.Services.AddEventFlowRateLimiting(builder.Configuration);
+
     // ---- Health ------------------------------------------------------------------------------
     builder.Services.AddHealthChecks()
         .AddSqlServer(sqlConnectionString, name: "sqlserver", tags: ["ready"])
@@ -143,6 +148,7 @@ try
     app.UseStatusCodePages(); // Problem Details for empty-body errors such as 401, 404 and 405
 
     app.UseAuthentication();
+    app.UseRateLimiter();
     app.UseAuthorization();
 
     app.UseFastEndpoints(c =>

@@ -1,6 +1,7 @@
 using EventFlow.Application.Identity;
 using EventFlow.Domain.Common.Errors;
 using EventFlow.Domain.Identity;
+using EventFlow.Infrastructure.Email;
 using EventFlow.Infrastructure.Identity;
 using EventFlow.UnitTests.TestDoubles;
 using FluentAssertions;
@@ -122,6 +123,7 @@ public sealed class AccountRecoveryTests : IAsyncDisposable
         await RegisterUnconfirmedAsync();
         await _host.RegisterAsync("confirmed@example.com");
         _host.Email.Clear();
+        _host.Clock.Advance(AccountEmailCooldown.Cooldown); // past the cooldown started by registration
 
         await Identity.ResendEmailConfirmationAsync(Email, CancellationToken.None);
         await Identity.ResendEmailConfirmationAsync("confirmed@example.com", CancellationToken.None);
@@ -185,7 +187,9 @@ public sealed class AccountRecoveryTests : IAsyncDisposable
     {
         await _host.RegisterAsync(Email);
         var (userId, older) = await RequestResetLinkAsync();
+        _host.Clock.Advance(AccountEmailCooldown.Cooldown);
         var (_, newer) = await RequestResetLinkAsync();
+        newer.Should().NotBe(older);
 
         await Identity.ResetPasswordAsync(userId, newer, NewPassword, CancellationToken.None);
 
@@ -233,5 +237,78 @@ public sealed class AccountRecoveryTests : IAsyncDisposable
 
         (await FailsAsync(() => Identity.ResetPasswordAsync(registered.Id, confirmToken, NewPassword, CancellationToken.None)))
             .Code.Should().Be(ErrorCodes.InvalidOrExpiredToken);
+    }
+
+    // ---- Email cooldown ----------------------------------------------------------------------
+
+    [Fact]
+    public async Task Repeated_reset_requests_send_one_email_per_cooldown()
+    {
+        await _host.RegisterAsync(Email);
+        _host.Email.Clear();
+
+        for (var i = 0; i < 5; i++)
+        {
+            await Identity.RequestPasswordResetAsync(Email, CancellationToken.None);
+        }
+        _host.Email.Sent.Should().ContainSingle("the inbox must not be flooded");
+
+        _host.Clock.Advance(AccountEmailCooldown.Cooldown);
+        await Identity.RequestPasswordResetAsync(Email, CancellationToken.None);
+        _host.Email.Sent.Should().HaveCount(2);
+    }
+
+    [Fact]
+    public async Task Resend_right_after_registration_waits_for_the_cooldown()
+    {
+        await RegisterUnconfirmedAsync();
+
+        await Identity.ResendEmailConfirmationAsync(Email, CancellationToken.None);
+        _host.Email.Sent.Should().ContainSingle();
+
+        _host.Clock.Advance(AccountEmailCooldown.Cooldown - TimeSpan.FromSeconds(1));
+        await Identity.ResendEmailConfirmationAsync(Email, CancellationToken.None);
+        _host.Email.Sent.Should().ContainSingle();
+
+        _host.Clock.Advance(TimeSpan.FromSeconds(1));
+        await Identity.ResendEmailConfirmationAsync(Email, CancellationToken.None);
+        _host.Email.Sent.Should().HaveCount(2);
+    }
+
+    [Fact]
+    public async Task Verification_and_reset_emails_have_separate_cooldowns()
+    {
+        await RegisterUnconfirmedAsync(); // verification email (starts its cooldown)
+
+        await Identity.RequestPasswordResetAsync(Email, CancellationToken.None);
+
+        _host.Email.Sent.Select(m => m.Subject).Should().Equal("Confirm your email address", "Reset your password");
+    }
+
+    [Fact]
+    public async Task Cooldowns_are_per_account()
+    {
+        await _host.RegisterAsync(Email);
+        await _host.RegisterAsync("other@example.com");
+        _host.Email.Clear();
+
+        await Identity.RequestPasswordResetAsync(Email, CancellationToken.None);
+        await Identity.RequestPasswordResetAsync("other@example.com", CancellationToken.None);
+
+        _host.Email.Sent.Should().HaveCount(2);
+    }
+
+    [Fact]
+    public async Task A_failed_send_does_not_start_the_cooldown()
+    {
+        await _host.RegisterAsync(Email);
+        _host.Email.Clear();
+        _host.Email.Fail = true;
+        await Identity.RequestPasswordResetAsync(Email, CancellationToken.None);
+
+        _host.Email.Fail = false;
+        await Identity.RequestPasswordResetAsync(Email, CancellationToken.None);
+
+        _host.Email.Sent.Should().ContainSingle("the user can retry immediately after a delivery failure");
     }
 }

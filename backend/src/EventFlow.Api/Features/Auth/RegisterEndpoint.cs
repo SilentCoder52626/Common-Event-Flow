@@ -1,3 +1,4 @@
+using EventFlow.Api.Infrastructure.RateLimiting;
 using EventFlow.Application.Identity;
 using EventFlow.Infrastructure.Identity;
 using FastEndpoints;
@@ -35,6 +36,7 @@ public sealed class RegisterEndpoint : Endpoint<RegisterRequest, UserResponse>
     public override void Configure()
     {
         Post("/auth/register");
+        Options(x => x.RequireRateLimiting(RateLimitPolicies.Register));
         Version(1);
         AllowAnonymous();
         Description(b => b

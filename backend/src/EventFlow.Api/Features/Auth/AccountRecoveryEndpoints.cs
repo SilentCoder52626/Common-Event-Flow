@@ -1,3 +1,4 @@
+using EventFlow.Api.Infrastructure.RateLimiting;
 using EventFlow.Application.Identity;
 using EventFlow.Infrastructure.Identity;
 using FastEndpoints;
@@ -32,6 +33,7 @@ public sealed class VerifyEmailEndpoint : Endpoint<VerifyEmailRequest>
     public override void Configure()
     {
         Post("/auth/verify-email");
+        Options(x => x.RequireRateLimiting(RateLimitPolicies.AccountToken));
         Version(1);
         AllowAnonymous();
         Description(b => b.WithTags("Auth").Produces(StatusCodes.Status204NoContent).ProducesProblemDetails());
@@ -73,6 +75,7 @@ public sealed class ResendVerificationEndpoint : Endpoint<EmailOnlyRequest, Acce
     public override void Configure()
     {
         Post("/auth/resend-verification");
+        Options(x => x.RequireRateLimiting(RateLimitPolicies.AccountEmail));
         Version(1);
         AllowAnonymous();
         Description(b => b.WithTags("Auth").Produces<AcceptedResponse>(StatusCodes.Status202Accepted));
@@ -102,6 +105,7 @@ public sealed class ForgotPasswordEndpoint : Endpoint<EmailOnlyRequest, Accepted
     public override void Configure()
     {
         Post("/auth/forgot-password");
+        Options(x => x.RequireRateLimiting(RateLimitPolicies.AccountEmail));
         Version(1);
         AllowAnonymous();
         Description(b => b.WithTags("Auth").Produces<AcceptedResponse>(StatusCodes.Status202Accepted));
@@ -150,6 +154,7 @@ public sealed class ResetPasswordEndpoint : Endpoint<ResetPasswordRequest>
     public override void Configure()
     {
         Post("/auth/reset-password");
+        Options(x => x.RequireRateLimiting(RateLimitPolicies.AccountToken));
         Version(1);
         AllowAnonymous();
         Description(b => b.WithTags("Auth").Produces(StatusCodes.Status204NoContent).ProducesProblemDetails());

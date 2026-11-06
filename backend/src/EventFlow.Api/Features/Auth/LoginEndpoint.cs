@@ -1,3 +1,4 @@
+using EventFlow.Api.Infrastructure.RateLimiting;
 using EventFlow.Application.Identity;
 using EventFlow.Infrastructure.Identity;
 using EventFlow.Infrastructure.Identity.Sessions;
@@ -38,6 +39,7 @@ public sealed class LoginEndpoint : Endpoint<LoginRequest, AuthResponse>
     public override void Configure()
     {
         Post("/auth/login");
+        Options(x => x.RequireRateLimiting(RateLimitPolicies.Login));
         Version(1);
         AllowAnonymous();
         Description(b => b

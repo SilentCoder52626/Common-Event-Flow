@@ -26,7 +26,15 @@ public static class DependencyInjection
         var sqlConnectionString = configuration.GetConnectionString("Default")
             ?? throw new InvalidOperationException("ConnectionStrings:Default is not configured. Run scripts/dev-setup.sh.");
 
+        var redisConnectionString = configuration.GetConnectionString("Redis")
+            ?? throw new InvalidOperationException("ConnectionStrings:Redis is not configured. Run scripts/dev-setup.sh.");
+
         services.AddPersistence(sqlConnectionString);
+        services.AddStackExchangeRedisCache(o =>
+        {
+            o.Configuration = redisConnectionString;
+            o.InstanceName = "eventflow:";
+        });
         services.AddIdentityServices(configuration);
         services.AddSmtpEmail(configuration);
         return services;
@@ -52,8 +60,9 @@ public static class DependencyInjection
     }
 
     /// <summary>
-    /// Identity, sign-in, sessions and account tokens. Requires <see cref="AppDbContext"/> and an
-    /// <see cref="IEmailSender"/> to be registered (unit tests register in-memory/fake ones).
+    /// Identity, sign-in, sessions and account tokens. Requires <see cref="AppDbContext"/>, an
+    /// <see cref="IEmailSender"/> and an <c>IDistributedCache</c> to be registered (unit tests
+    /// register in-memory/fake ones).
     /// </summary>
     public static IServiceCollection AddIdentityServices(this IServiceCollection services, IConfiguration configuration)
     {
@@ -77,6 +86,7 @@ public static class DependencyInjection
 
         services.AddSingleton<IAccessTokenService, AccessTokenService>();
         services.AddSingleton<AccountLinks>();
+        services.AddSingleton<AccountEmailCooldown>();
         services.AddScoped<IIdentityService, IdentityService>();
         services.AddScoped<UserProfileService>();
         services.AddScoped<IUserProfileService>(sp => sp.GetRequiredService<UserProfileService>());

@@ -1,3 +1,4 @@
+using EventFlow.Api.Infrastructure.RateLimiting;
 using EventFlow.Application.Identity;
 using EventFlow.Infrastructure.Identity.Sessions;
 using FastEndpoints;
@@ -19,6 +20,7 @@ public sealed class LogoutEndpoint : EndpointWithoutRequest
     public override void Configure()
     {
         Post("/auth/logout");
+        Options(x => x.RequireRateLimiting(RateLimitPolicies.Session));
         Version(1);
         AllowAnonymous(); // must work even after the access token has expired
         Description(b => b.WithTags("Auth").Produces(StatusCodes.Status204NoContent));
