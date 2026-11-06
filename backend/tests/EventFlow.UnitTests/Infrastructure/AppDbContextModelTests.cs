@@ -20,17 +20,18 @@ public class AppDbContextModelTests
     }
 
     [Fact]
-    public void All_identity_and_session_tables_live_in_the_identity_schema()
+    public void Every_table_lives_in_its_module_schema()
     {
         var model = BuildModel();
 
         model.GetEntityTypes()
-            .Where(e => e.GetTableName() is not null)
+            .Where(e => e.GetTableName() is not null && !e.IsOwned()) // owned JSON types share their owner's table
             .Select(e => $"{e.GetSchema()}.{e.GetTableName()}")
             .Should().BeEquivalentTo(
                 "identity.Users", "identity.Roles", "identity.UserRoles", "identity.UserClaims",
                 "identity.UserLogins", "identity.RoleClaims", "identity.UserTokens",
-                "identity.UserSessions", "identity.RefreshTokens", "identity.DataProtectionKeys");
+                "identity.UserSessions", "identity.RefreshTokens", "identity.DataProtectionKeys",
+                "organizers.OrganizerProfiles");
     }
 
     [Fact]
@@ -85,5 +86,14 @@ public class AppDbContextModelTests
         seed[nameof(ApplicationRole.Name)].Should().Be(EventFlow.Domain.Identity.PlatformRoles.Admin);
         seed[nameof(ApplicationRole.NormalizedName)].Should().Be("ADMIN");
         seed[nameof(ApplicationRole.Id)].Should().Be(new Guid("7d3c3f0e-5a4b-4f7e-9a1d-2f6b8c9e0a01"));
+    }
+
+    [Fact]
+    public void Organizer_profiles_are_one_per_user_and_never_cascade_deleted()
+    {
+        var profile = BuildModel().FindEntityType(typeof(EventFlow.Domain.Organizers.OrganizerProfile))!;
+
+        profile.GetIndexes().Should().ContainSingle(i => i.IsUnique && i.Properties.Single().Name == "UserId");
+        profile.GetForeignKeys().Single().DeleteBehavior.Should().Be(DeleteBehavior.Restrict);
     }
 }

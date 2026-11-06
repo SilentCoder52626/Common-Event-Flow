@@ -1,3 +1,4 @@
+using EventFlow.Domain.Organizers;
 using EventFlow.Infrastructure.Identity;
 using EventFlow.Infrastructure.Identity.Sessions;
 using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
@@ -22,6 +23,8 @@ public sealed class AppDbContext
     public DbSet<UserSession> UserSessions => Set<UserSession>();
 
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+
+    public DbSet<OrganizerProfile> OrganizerProfiles => Set<OrganizerProfile>();
 
     /// <summary>
     /// Data-protection keys (they sign email-confirmation and password-reset tokens). Stored in the

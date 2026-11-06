@@ -50,6 +50,7 @@ public sealed class IdentityTestHost : IAsyncDisposable
             .AddInterceptors(sp.GetRequiredService<AuditableEntityInterceptor>()));
         services.AddDistributedMemoryCache();
         services.AddIdentityServices(configuration);
+        services.AddOrganizerServices();
         services.AddSingleton<IEmailSender>(Email);
 
         _root = services.BuildServiceProvider(validateScopes: true);

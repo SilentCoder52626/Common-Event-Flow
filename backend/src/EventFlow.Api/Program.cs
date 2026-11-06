@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json.Serialization;
 using EventFlow.Api.Infrastructure.Authorization;
 using EventFlow.Api.Infrastructure.Cli;
 using EventFlow.Api.Infrastructure.Correlation;
@@ -161,6 +162,10 @@ try
         c.Errors.ContentType = ApiProblems.ContentType;
         c.Errors.ProducesMetadataType = typeof(HttpValidationProblemDetails);
         c.Errors.ResponseBuilder = ApiProblems.FromValidationFailures;
+
+        // Enums travel as their names ("Instagram"), not numbers: readable for clients and safe
+        // if enum members are ever reordered.
+        c.Serializer.Options.Converters.Add(new JsonStringEnumConverter());
     });
 
     app.UseSwaggerGen();

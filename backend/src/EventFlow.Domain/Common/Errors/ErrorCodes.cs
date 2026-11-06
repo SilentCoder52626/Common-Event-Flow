@@ -27,6 +27,10 @@ public static class ErrorCodes
     public const string InvalidRefreshToken = "INVALID_REFRESH_TOKEN";
     public const string InvalidOrExpiredToken = "INVALID_OR_EXPIRED_TOKEN";
 
+    // Organizers
+    public const string OrganizerProfileExists = "ORGANIZER_PROFILE_EXISTS";
+    public const string OrganizerProfileNotFound = "ORGANIZER_PROFILE_NOT_FOUND";
+
     // Booking and inventory
     public const string EventNotBookable = "EVENT_NOT_BOOKABLE";
     public const string BookingWindowClosed = "BOOKING_WINDOW_CLOSED";

@@ -1,9 +1,11 @@
 using EventFlow.Application.Common.Email;
 using EventFlow.Application.Identity;
+using EventFlow.Application.Organizers;
 using EventFlow.Infrastructure.Email;
 using EventFlow.Infrastructure.Identity;
 using EventFlow.Infrastructure.Identity.Sessions;
 using EventFlow.Infrastructure.Identity.Tokens;
+using EventFlow.Infrastructure.Organizers;
 using EventFlow.Infrastructure.Persistence;
 using EventFlow.Infrastructure.Persistence.Interceptors;
 using Microsoft.AspNetCore.DataProtection;
@@ -36,6 +38,7 @@ public static class DependencyInjection
             o.InstanceName = "eventflow:";
         });
         services.AddIdentityServices(configuration);
+        services.AddOrganizerServices();
         services.AddSmtpEmail(configuration);
         return services;
     }
@@ -93,6 +96,13 @@ public static class DependencyInjection
         services.AddScoped<IRoleAdministration>(sp => sp.GetRequiredService<UserProfileService>());
         services.AddScoped<SessionService>();
         services.AddScoped<ISessionService>(sp => sp.GetRequiredService<SessionService>());
+        return services;
+    }
+
+    /// <summary>Organizer profiles. Requires <see cref="AppDbContext"/>.</summary>
+    public static IServiceCollection AddOrganizerServices(this IServiceCollection services)
+    {
+        services.AddScoped<IOrganizerProfileService, OrganizerProfileService>();
         return services;
     }
 
