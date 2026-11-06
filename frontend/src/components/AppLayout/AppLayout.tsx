@@ -1,0 +1,67 @@
+import { AppBar, Box, Container, Link as MuiLink, Toolbar, Typography } from '@mui/material';
+import type { SxProps, Theme } from '@mui/material';
+import { Link } from '@tanstack/react-router';
+import React from 'react';
+import { ColorModeToggle } from './ColorModeToggle';
+
+const styles: Record<string, SxProps<Theme>> = {
+    skipLink: {
+        position: 'absolute',
+        left: 8,
+        top: -48,
+        zIndex: (theme) => theme.zIndex.tooltip,
+        px: 2,
+        py: 1,
+        bgcolor: 'background.paper',
+        borderRadius: 1,
+        '&:focus': { top: 8 },
+    },
+    brand: {
+        color: 'inherit',
+        textDecoration: 'none',
+        fontWeight: 700,
+        letterSpacing: '-0.01em',
+    },
+    main: { flex: 1, py: { xs: 3, md: 5 } },
+    footer: { py: 3, borderTop: 1, borderColor: 'divider', color: 'text.secondary' },
+};
+
+/** Page frame shared by every route: skip link, app bar, main landmark and footer. */
+export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+    <Box sx={{ display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
+        <MuiLink href='#main-content' sx={styles.skipLink}>
+            Skip to main content
+        </MuiLink>
+
+        <AppBar
+            position='sticky'
+            color='default'
+            elevation={0}
+            sx={{ borderBottom: 1, borderColor: 'divider' }}
+        >
+            <Container maxWidth='lg'>
+                <Toolbar disableGutters sx={{ gap: 2 }}>
+                    <Typography variant='h6' component={Link} to='/' sx={styles.brand}>
+                        CommonEventFlow
+                    </Typography>
+                    <Box component='nav' aria-label='Main' sx={{ flex: 1 }} />
+                    <ColorModeToggle />
+                </Toolbar>
+            </Container>
+        </AppBar>
+
+        <Container component='main' id='main-content' tabIndex={-1} maxWidth='lg' sx={styles.main}>
+            {children}
+        </Container>
+
+        <Box component='footer' sx={styles.footer}>
+            <Container maxWidth='lg'>
+                <Typography variant='body2'>
+                    © {new Date().getFullYear()} CommonEventFlow
+                </Typography>
+            </Container>
+        </Box>
+    </Box>
+);
+
+export default AppLayout;
