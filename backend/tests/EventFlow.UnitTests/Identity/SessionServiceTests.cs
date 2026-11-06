@@ -86,6 +86,8 @@ public sealed class SessionServiceTests : IAsyncDisposable
         refreshed.RefreshToken.Token.Should().NotBe(login.RefreshToken.Token);
         refreshed.SessionId.Should().Be(login.SessionId);
         refreshed.User.Id.Should().Be(login.User.Id);
+        (await RefreshFailsAsync(login.RefreshToken.Token)).Code.Should().Be(ErrorCodes.RefreshTokenRotated);
+        _host.Clock.Advance(TimeSpan.FromMinutes(1));
         (await RefreshFailsAsync(login.RefreshToken.Token)).Code.Should().Be(ErrorCodes.InvalidRefreshToken);
     }
 
@@ -123,7 +125,8 @@ public sealed class SessionServiceTests : IAsyncDisposable
         var current = (await RefreshAsync(login.RefreshToken.Token)).RefreshToken.Token;
         _host.Clock.Advance(TimeSpan.FromSeconds(5)); // e.g. a second browser tab racing
 
-        await RefreshFailsAsync(login.RefreshToken.Token);
+        (await RefreshFailsAsync(login.RefreshToken.Token)).Code.Should().Be(ErrorCodes.RefreshTokenRotated,
+            "the client should retry with the newer cookie, not sign the user out");
 
         (await RefreshAsync(current)).SessionId.Should().Be(login.SessionId);
     }
@@ -144,7 +147,7 @@ public sealed class SessionServiceTests : IAsyncDisposable
                     .RefreshAsync(token, Browser, CancellationToken.None);
                 outcomes.Add(true);
             }
-            catch (DomainException e) when (e.Code == ErrorCodes.InvalidRefreshToken)
+            catch (DomainException e) when (e.Code == ErrorCodes.RefreshTokenRotated)
             {
                 outcomes.Add(false);
             }

@@ -3,6 +3,7 @@ import type { SxProps, Theme } from '@mui/material';
 import { Link } from '@tanstack/react-router';
 import React from 'react';
 import { ColorModeToggle } from './ColorModeToggle';
+import { UserMenu } from './UserMenu';
 
 const styles: Record<string, SxProps<Theme>> = {
     skipLink: {
@@ -46,6 +47,7 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
                     </Typography>
                     <Box component='nav' aria-label='Main' sx={{ flex: 1 }} />
                     <ColorModeToggle />
+                    <UserMenu />
                 </Toolbar>
             </Container>
         </AppBar>

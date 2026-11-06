@@ -82,7 +82,14 @@ public sealed class SessionService : ISessionService
 
         if (token.ConsumedAtUtc is { } consumedAt)
         {
-            if (now - consumedAt > TimeSpan.FromSeconds(_options.ReuseGraceSeconds) && session.RevokedAtUtc is null)
+            if (now - consumedAt <= TimeSpan.FromSeconds(_options.ReuseGraceSeconds))
+            {
+                // Rotated moments ago, typically by another tab sharing the same cookie. The browser
+                // probably already holds the newer token, so the client should retry, not sign out.
+                throw RecentlyRotated();
+            }
+
+            if (session.RevokedAtUtc is null)
             {
                 // An already-rotated token came back: either the user or an attacker holds a copy.
                 // Ending the session stops whichever of them holds the newer token too.
@@ -124,7 +131,7 @@ public sealed class SessionService : ISessionService
         catch (DbUpdateConcurrencyException)
         {
             // Another request consumed this token a moment earlier; that request won.
-            throw InvalidRefreshToken();
+            throw RecentlyRotated();
         }
 
         var roles = await _users.GetRolesAsync(user);
@@ -248,6 +255,11 @@ public sealed class SessionService : ISessionService
 
     private static string? Truncate(string? value, int maxLength) =>
         string.IsNullOrWhiteSpace(value) ? null : value.Length <= maxLength ? value : value[..maxLength];
+
+    private static DomainException RecentlyRotated() => new(
+        ErrorCodes.RefreshTokenRotated,
+        "This session was refreshed by another tab. Retry with the current cookie.",
+        ErrorType.Unauthorized);
 
     private static DomainException InvalidRefreshToken() =>
         new(ErrorCodes.InvalidRefreshToken, "Your session has ended. Please sign in again.", ErrorType.Unauthorized);

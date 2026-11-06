@@ -1,7 +1,7 @@
-import { RouterProvider } from '@tanstack/react-router';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { AppProviders } from '@/app/AppProviders';
+import { AppRouter } from '@/app/AppRouter';
 import { createAppRouter } from '@/app/router';
 import { createQueryClient } from '@/lib/queryClient';
 
@@ -16,7 +16,7 @@ if (!rootElement) {
 createRoot(rootElement).render(
     <StrictMode>
         <AppProviders queryClient={queryClient}>
-            <RouterProvider router={router} />
+            <AppRouter router={router} />
         </AppProviders>
     </StrictMode>,
 );

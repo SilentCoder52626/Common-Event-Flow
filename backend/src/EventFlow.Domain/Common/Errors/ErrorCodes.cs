@@ -25,6 +25,9 @@ public static class ErrorCodes
     public const string EmailAlreadyRegistered = "EMAIL_ALREADY_REGISTERED";
     public const string EmailNotConfirmed = "EMAIL_NOT_CONFIRMED";
     public const string InvalidRefreshToken = "INVALID_REFRESH_TOKEN";
+
+    /// <summary>The refresh token was rotated moments ago by a parallel request; retry, do not sign out.</summary>
+    public const string RefreshTokenRotated = "REFRESH_TOKEN_ROTATED";
     public const string InvalidOrExpiredToken = "INVALID_OR_EXPIRED_TOKEN";
 
     // Organizers

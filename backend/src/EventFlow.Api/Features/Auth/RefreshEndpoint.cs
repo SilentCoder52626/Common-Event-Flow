@@ -35,7 +35,8 @@ public sealed class RefreshEndpoint : EndpointWithoutRequest<AuthResponse>
             s.Summary = "Exchange the refresh cookie for a new access token.";
             s.Description =
                 $"Reads the `{RefreshTokenCookie.Name}` cookie, rotates it (the old value stops working) and returns " +
-                "a new access token. 401 INVALID_REFRESH_TOKEN means the session has ended; the client should sign in again.";
+                "a new access token. 401 INVALID_REFRESH_TOKEN means the session has ended; sign in again. " +
+                "401 REFRESH_TOKEN_ROTATED means a parallel request (another tab) just refreshed: retry once, do not sign out.";
         });
     }
 
@@ -52,7 +53,12 @@ public sealed class RefreshEndpoint : EndpointWithoutRequest<AuthResponse>
             // The cookie is useless now; remove it so the browser stops sending it. The error is
             // written here rather than rethrown, because the exception handler would clear the
             // response headers, including this cookie deletion.
-            RefreshTokenCookie.Clear(HttpContext.Response, _options.CookieSecure);
+            // Exception: after a lost race the browser likely already holds the newer cookie from
+            // the winning request, and clearing it would sign every tab out.
+            if (failure.Code != ErrorCodes.RefreshTokenRotated)
+            {
+                RefreshTokenCookie.Clear(HttpContext.Response, _options.CookieSecure);
+            }
             Logger.LogInformation("Refresh rejected with {ErrorCode}", failure.Code);
             await ApiProblems.WriteAsync(HttpContext, ApiProblems.FromDomainException(HttpContext, failure), ct);
             return;
