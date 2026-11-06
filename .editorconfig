@@ -85,3 +85,5 @@ dotnet_diagnostic.IDE0005.severity = none
 # Tests use descriptive snake_case names (Insert_sets_created_fields).
 [backend/tests/**.cs]
 dotnet_diagnostic.CA1707.severity = none
+# [InlineData(new[] { ... })] arguments must be inline constants; static fields are not allowed there.
+dotnet_diagnostic.CA1861.severity = none

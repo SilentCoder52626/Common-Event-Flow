@@ -38,8 +38,7 @@ public sealed class ListSessionsEndpoint : EndpointWithoutRequest<IReadOnlyList<
 
     public override async Task HandleAsync(CancellationToken ct)
     {
-        var userId = _currentUser.UserId ?? throw new InvalidOperationException("Authenticated request without a user id.");
-        var sessions = await _sessions.ListActiveAsync(userId, _currentUser.SessionId, ct);
+        var sessions = await _sessions.ListActiveAsync(_currentUser.RequireUserId(), _currentUser.SessionId, ct);
 
         await Send.OkAsync(
             sessions.Select(s => new SessionResponse(
@@ -83,8 +82,7 @@ public sealed class RevokeSessionEndpoint : Endpoint<RevokeSessionRequest>
 
     public override async Task HandleAsync(RevokeSessionRequest req, CancellationToken ct)
     {
-        var userId = _currentUser.UserId ?? throw new InvalidOperationException("Authenticated request without a user id.");
-        await _sessions.RevokeAsync(userId, req.SessionId, ct);
+        await _sessions.RevokeAsync(_currentUser.RequireUserId(), req.SessionId, ct);
         await Send.NoContentAsync(ct);
     }
 }

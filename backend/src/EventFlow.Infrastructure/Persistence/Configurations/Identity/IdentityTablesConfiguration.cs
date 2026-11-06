@@ -1,3 +1,4 @@
+using EventFlow.Domain.Identity;
 using EventFlow.Infrastructure.Identity;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -26,7 +27,23 @@ internal sealed class ApplicationUserConfiguration : IEntityTypeConfiguration<Ap
 
 internal sealed class ApplicationRoleConfiguration : IEntityTypeConfiguration<ApplicationRole>
 {
-    public void Configure(EntityTypeBuilder<ApplicationRole> builder) => builder.ToTable("Roles", Schemas.Identity);
+    /// <summary>Fixed ids keep the seed stable across environments and migrations.</summary>
+    internal static readonly Guid AdminRoleId = new("7d3c3f0e-5a4b-4f7e-9a1d-2f6b8c9e0a01");
+
+    public void Configure(EntityTypeBuilder<ApplicationRole> builder)
+    {
+        builder.ToTable("Roles", Schemas.Identity);
+
+        // Platform roles exist in every environment from the first migration onwards, so no
+        // startup code has to create them. ConcurrencyStamp must be constant for seeding.
+        builder.HasData(new ApplicationRole
+        {
+            Id = AdminRoleId,
+            Name = PlatformRoles.Admin,
+            NormalizedName = PlatformRoles.Admin.ToUpperInvariant(),
+            ConcurrencyStamp = "b4c1b6f3-6a0e-4d6f-8f0e-admin-role-v1",
+        });
+    }
 }
 
 internal sealed class UserRoleConfiguration : IEntityTypeConfiguration<IdentityUserRole<Guid>>

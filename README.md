@@ -72,6 +72,19 @@ dotnet test
 
 Code style lives in `.editorconfig`; shared compiler settings in `backend/Directory.Build.props`.
 
+### Administrators
+
+The first administrator can only be created by someone with access to the API's configuration
+and database (there is no public "make me admin" endpoint). The user must already be registered:
+
+```bash
+cd backend
+dotnet run --project src/EventFlow.Api -- grant-admin someone@example.com
+dotnet run --project src/EventFlow.Api -- revoke-admin someone@example.com
+```
+
+The change reaches the user's access token at their next sign-in or token refresh (≤ 15 minutes).
+
 ### Database migrations
 
 Migrations live in `backend/src/EventFlow.Infrastructure/Persistence/Migrations` and are **never**

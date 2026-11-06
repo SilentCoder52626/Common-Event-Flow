@@ -76,4 +76,14 @@ public class AppDbContextModelTests
         db.Database.HasPendingModelChanges().Should().BeFalse(
             "every model change must ship with a migration (run dotnet ef migrations add)");
     }
+
+    [Fact]
+    public void The_admin_role_is_seeded_with_a_stable_id()
+    {
+        var seed = BuildModel().FindEntityType(typeof(ApplicationRole))!.GetSeedData().Single();
+
+        seed[nameof(ApplicationRole.Name)].Should().Be(EventFlow.Domain.Identity.PlatformRoles.Admin);
+        seed[nameof(ApplicationRole.NormalizedName)].Should().Be("ADMIN");
+        seed[nameof(ApplicationRole.Id)].Should().Be(new Guid("7d3c3f0e-5a4b-4f7e-9a1d-2f6b8c9e0a01"));
+    }
 }

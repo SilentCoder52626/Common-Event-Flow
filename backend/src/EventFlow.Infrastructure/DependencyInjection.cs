@@ -78,6 +78,9 @@ public static class DependencyInjection
         services.AddSingleton<IAccessTokenService, AccessTokenService>();
         services.AddSingleton<AccountLinks>();
         services.AddScoped<IIdentityService, IdentityService>();
+        services.AddScoped<UserProfileService>();
+        services.AddScoped<IUserProfileService>(sp => sp.GetRequiredService<UserProfileService>());
+        services.AddScoped<IRoleAdministration>(sp => sp.GetRequiredService<UserProfileService>());
         services.AddScoped<SessionService>();
         services.AddScoped<ISessionService>(sp => sp.GetRequiredService<SessionService>());
         return services;

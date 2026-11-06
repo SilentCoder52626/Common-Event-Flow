@@ -4,6 +4,7 @@ using EventFlow.Application.Identity;
 using EventFlow.Infrastructure;
 using EventFlow.Infrastructure.Identity;
 using EventFlow.Infrastructure.Persistence;
+using EventFlow.Infrastructure.Persistence.Interceptors;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -42,7 +43,11 @@ public sealed class IdentityTestHost : IAsyncDisposable
         services.AddSingleton<TimeProvider>(Clock);
         services.AddSingleton<ICurrentUser>(new TestCurrentUser());
         var databaseName = Guid.NewGuid().ToString();
-        services.AddDbContext<AppDbContext>(o => o.UseInMemoryDatabase(databaseName));
+        // Same audit interceptor as production, so created/updated stamps behave identically.
+        services.AddScoped<AuditableEntityInterceptor>();
+        services.AddDbContext<AppDbContext>((sp, o) => o
+            .UseInMemoryDatabase(databaseName)
+            .AddInterceptors(sp.GetRequiredService<AuditableEntityInterceptor>()));
         services.AddIdentityServices(configuration);
         services.AddSingleton<IEmailSender>(Email);
 
@@ -63,6 +68,13 @@ public sealed class IdentityTestHost : IAsyncDisposable
     public UserManager<ApplicationUser> Users => Get<UserManager<ApplicationUser>>();
 
     public AppDbContext Db => Get<AppDbContext>();
+
+    public IUserProfileService Profiles => Get<IUserProfileService>();
+
+    public IRoleAdministration Roles => Get<IRoleAdministration>();
+
+    /// <summary>Applies model seed data (e.g. the Admin role), as the migrations do in SQL Server.</summary>
+    public Task SeedAsync() => Db.Database.EnsureCreatedAsync();
 
     public T Get<T>() where T : notnull => Services.GetRequiredService<T>();
 

@@ -48,6 +48,15 @@ namespace EventFlow.Infrastructure.Persistence.Migrations
                         .HasFilter("[NormalizedName] IS NOT NULL");
 
                     b.ToTable("Roles", "identity");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("7d3c3f0e-5a4b-4f7e-9a1d-2f6b8c9e0a01"),
+                            ConcurrencyStamp = "b4c1b6f3-6a0e-4d6f-8f0e-admin-role-v1",
+                            Name = "Admin",
+                            NormalizedName = "ADMIN"
+                        });
                 });
 
             modelBuilder.Entity("EventFlow.Infrastructure.Identity.ApplicationUser", b =>

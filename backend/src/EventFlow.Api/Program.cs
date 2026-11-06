@@ -1,4 +1,6 @@
 using System.Globalization;
+using EventFlow.Api.Infrastructure.Authorization;
+using EventFlow.Api.Infrastructure.Cli;
 using EventFlow.Api.Infrastructure.Correlation;
 using EventFlow.Api.Infrastructure.Errors;
 using EventFlow.Api.Infrastructure.Identity;
@@ -21,6 +23,16 @@ Log.Logger = new LoggerConfiguration()
 try
 {
     var builder = WebApplication.CreateBuilder(args);
+
+    // Operator commands print their own result; keep routine logs (e.g. SQL) out of the way.
+    if (OperatorCommands.IsCommand(args))
+    {
+        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Serilog:MinimumLevel:Default"] = "Warning",
+            ["Serilog:MinimumLevel:Override:Microsoft.EntityFrameworkCore.Database.Command"] = "Warning",
+        });
+    }
 
     // ---- Logging -------------------------------------------------------------------------
     // Readable text locally, compact JSON elsewhere (for log aggregation). Levels can be
@@ -83,7 +95,7 @@ try
             bearer.MapInboundClaims = false; // keep short claim names (sub, role) as issued
             bearer.TokenValidationParameters = jwt.Value.CreateValidationParameters();
         });
-    builder.Services.AddAuthorization();
+    builder.Services.AddAuthorization(AuthorizationPolicies.Configure);
 
     // ---- Health ------------------------------------------------------------------------------
     builder.Services.AddHealthChecks()
@@ -108,6 +120,14 @@ try
         });
 
     var app = builder.Build();
+
+    // Operator commands (e.g. grant-admin) run against the same configuration, then exit
+    // without starting the web server.
+    if (OperatorCommands.IsCommand(args))
+    {
+        Environment.ExitCode = await OperatorCommands.RunAsync(args, app.Services);
+        return;
+    }
 
     // Order matters: the correlation ID must exist before request logging and error handling.
     app.UseMiddleware<CorrelationIdMiddleware>();
