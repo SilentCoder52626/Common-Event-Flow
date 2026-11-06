@@ -25,6 +25,7 @@ public static class ErrorCodes
     public const string EmailAlreadyRegistered = "EMAIL_ALREADY_REGISTERED";
     public const string EmailNotConfirmed = "EMAIL_NOT_CONFIRMED";
     public const string InvalidRefreshToken = "INVALID_REFRESH_TOKEN";
+    public const string InvalidOrExpiredToken = "INVALID_OR_EXPIRED_TOKEN";
 
     // Booking and inventory
     public const string EventNotBookable = "EVENT_NOT_BOOKABLE";

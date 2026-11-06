@@ -1,9 +1,12 @@
+using EventFlow.Application.Common.Email;
 using EventFlow.Application.Identity;
+using EventFlow.Infrastructure.Email;
 using EventFlow.Infrastructure.Identity;
 using EventFlow.Infrastructure.Identity.Sessions;
 using EventFlow.Infrastructure.Identity.Tokens;
 using EventFlow.Infrastructure.Persistence;
 using EventFlow.Infrastructure.Persistence.Interceptors;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -15,7 +18,7 @@ namespace EventFlow.Infrastructure;
 public static class DependencyInjection
 {
     /// <summary>
-    /// Registers persistence, Identity and token services. The host must also register
+    /// Registers persistence, Identity, token and email services. The host must also register
     /// <see cref="Application.Common.ICurrentUser"/>, <see cref="TimeProvider"/> and authentication.
     /// </summary>
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
@@ -25,6 +28,7 @@ public static class DependencyInjection
 
         services.AddPersistence(sqlConnectionString);
         services.AddIdentityServices(configuration);
+        services.AddSmtpEmail(configuration);
         return services;
     }
 
@@ -48,30 +52,51 @@ public static class DependencyInjection
     }
 
     /// <summary>
-    /// Identity, sign-in and access tokens. Requires <see cref="AppDbContext"/> to be registered
-    /// (unit tests register an in-memory one).
+    /// Identity, sign-in, sessions and account tokens. Requires <see cref="AppDbContext"/> and an
+    /// <see cref="IEmailSender"/> to be registered (unit tests register in-memory/fake ones).
     /// </summary>
     public static IServiceCollection AddIdentityServices(this IServiceCollection services, IConfiguration configuration)
     {
-        services.AddOptions<JwtOptions>()
-            .Bind(configuration.GetSection(JwtOptions.SectionName))
-            .ValidateOnStart();
-        services.AddSingleton<IValidateOptions<JwtOptions>, JwtOptionsValidator>();
-        services.AddOptions<UserSessionOptions>()
-            .Bind(configuration.GetSection(UserSessionOptions.SectionName))
-            .ValidateOnStart();
-        services.AddSingleton<IValidateOptions<UserSessionOptions>, UserSessionOptionsValidator>();
+        services.AddValidatedOptions<JwtOptions, JwtOptionsValidator>(configuration, JwtOptions.SectionName);
+        services.AddValidatedOptions<UserSessionOptions, UserSessionOptionsValidator>(configuration, UserSessionOptions.SectionName);
+        services.AddValidatedOptions<AppUrlOptions, AppUrlOptionsValidator>(configuration, AppUrlOptions.SectionName);
+
+        // Keys that protect email-confirmation and password-reset tokens. Persisted in the
+        // database so links keep working after restarts and on every API instance.
+        services.AddDataProtection()
+            .SetApplicationName("CommonEventFlow")
+            .PersistKeysToDbContext<AppDbContext>();
 
         services.AddIdentityCore<ApplicationUser>(IdentityPolicy.Apply)
             .AddRoles<ApplicationRole>()
             .AddEntityFrameworkStores<AppDbContext>()
             .AddSignInManager()
-            .AddDefaultTokenProviders();
+            .AddDefaultTokenProviders()
+            .AddTokenProvider<EmailConfirmationTokenProvider>(EmailConfirmationTokenProviderOptions.ProviderName)
+            .AddTokenProvider<PasswordResetTokenProvider>(PasswordResetTokenProviderOptions.ProviderName);
 
         services.AddSingleton<IAccessTokenService, AccessTokenService>();
+        services.AddSingleton<AccountLinks>();
         services.AddScoped<IIdentityService, IdentityService>();
         services.AddScoped<SessionService>();
         services.AddScoped<ISessionService>(sp => sp.GetRequiredService<SessionService>());
         return services;
+    }
+
+    public static IServiceCollection AddSmtpEmail(this IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddValidatedOptions<SmtpOptions, SmtpOptionsValidator>(configuration, SmtpOptions.SectionName);
+        services.AddSingleton<IEmailSender, SmtpEmailSender>();
+        return services;
+    }
+
+    /// <summary>Binds a settings section and validates it when the app starts, failing fast.</summary>
+    private static void AddValidatedOptions<TOptions, TValidator>(
+        this IServiceCollection services, IConfiguration configuration, string sectionName)
+        where TOptions : class
+        where TValidator : class, IValidateOptions<TOptions>
+    {
+        services.AddOptions<TOptions>().Bind(configuration.GetSection(sectionName)).ValidateOnStart();
+        services.AddSingleton<IValidateOptions<TOptions>, TValidator>();
     }
 }

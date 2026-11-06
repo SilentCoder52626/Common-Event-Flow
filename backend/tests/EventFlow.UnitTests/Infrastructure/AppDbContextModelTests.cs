@@ -30,7 +30,7 @@ public class AppDbContextModelTests
             .Should().BeEquivalentTo(
                 "identity.Users", "identity.Roles", "identity.UserRoles", "identity.UserClaims",
                 "identity.UserLogins", "identity.RoleClaims", "identity.UserTokens",
-                "identity.UserSessions", "identity.RefreshTokens");
+                "identity.UserSessions", "identity.RefreshTokens", "identity.DataProtectionKeys");
     }
 
     [Fact]

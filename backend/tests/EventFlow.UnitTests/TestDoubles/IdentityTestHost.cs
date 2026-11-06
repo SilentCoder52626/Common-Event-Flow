@@ -1,4 +1,5 @@
 using EventFlow.Application.Common;
+using EventFlow.Application.Common.Email;
 using EventFlow.Application.Identity;
 using EventFlow.Infrastructure;
 using EventFlow.Infrastructure.Identity;
@@ -23,7 +24,11 @@ public sealed class IdentityTestHost : IAsyncDisposable
 
     public IdentityTestHost(IDictionary<string, string?>? settings = null)
     {
-        var values = new Dictionary<string, string?> { ["Jwt:SigningKey"] = TestJwt.SigningKey };
+        var values = new Dictionary<string, string?>
+        {
+            ["Jwt:SigningKey"] = TestJwt.SigningKey,
+            ["App:WebBaseUrl"] = "https://events.example.test",
+        };
         foreach (var (key, value) in settings ?? new Dictionary<string, string?>())
         {
             values[key] = value;
@@ -39,12 +44,15 @@ public sealed class IdentityTestHost : IAsyncDisposable
         var databaseName = Guid.NewGuid().ToString();
         services.AddDbContext<AppDbContext>(o => o.UseInMemoryDatabase(databaseName));
         services.AddIdentityServices(configuration);
+        services.AddSingleton<IEmailSender>(Email);
 
         _root = services.BuildServiceProvider(validateScopes: true);
         _scope = _root.CreateAsyncScope();
     }
 
     public TestClock Clock { get; } = new(DateTimeOffset.UtcNow);
+
+    public TestEmailSender Email { get; } = new();
 
     public IServiceProvider Services => _scope.ServiceProvider;
 
@@ -61,8 +69,21 @@ public sealed class IdentityTestHost : IAsyncDisposable
     /// <summary>A separate scope, i.e. a separate request with its own DbContext.</summary>
     public AsyncServiceScope NewScope() => _root.CreateAsyncScope();
 
-    public Task<UserSummary> RegisterAsync(string email = "asha@example.com", string password = ValidPassword) =>
-        Identity.RegisterAsync(new RegisterUserCommand("  Asha Rai ", email, password), CancellationToken.None);
+    /// <param name="email">Account email.</param>
+    /// <param name="password">Account password.</param>
+    /// <param name="confirmEmail">Mark the email confirmed, as if the verification link was clicked.</param>
+    public async Task<UserSummary> RegisterAsync(
+        string email = "asha@example.com", string password = ValidPassword, bool confirmEmail = true)
+    {
+        var summary = await Identity.RegisterAsync(new RegisterUserCommand("  Asha Rai ", email, password), CancellationToken.None);
+        if (confirmEmail)
+        {
+            var user = (await Users.FindByIdAsync(summary.Id.ToString()))!;
+            user.EmailConfirmed = true;
+            await Users.UpdateAsync(user);
+        }
+        return summary;
+    }
 
     public Task<LoginResult> LoginAsync(
         string email = "asha@example.com", string password = ValidPassword, ClientInfo? client = null) =>

@@ -1,6 +1,8 @@
+using EventFlow.Application.Common.Email;
 using EventFlow.Application.Identity;
 using EventFlow.Domain.Common.Errors;
 using EventFlow.Domain.Identity;
+using EventFlow.Infrastructure.Email;
 using EventFlow.Infrastructure.Identity.Sessions;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Logging;
@@ -19,6 +21,8 @@ public sealed class IdentityService : IIdentityService
     private readonly SignInManager<ApplicationUser> _signIn;
     private readonly IPasswordHasher<ApplicationUser> _passwordHasher;
     private readonly SessionService _sessions;
+    private readonly IEmailSender _email;
+    private readonly AccountLinks _links;
     private readonly ILogger<IdentityService> _logger;
 
     public IdentityService(
@@ -26,14 +30,20 @@ public sealed class IdentityService : IIdentityService
         SignInManager<ApplicationUser> signIn,
         IPasswordHasher<ApplicationUser> passwordHasher,
         SessionService sessions,
+        IEmailSender email,
+        AccountLinks links,
         ILogger<IdentityService> logger)
     {
         _users = users;
         _signIn = signIn;
         _passwordHasher = passwordHasher;
         _sessions = sessions;
+        _email = email;
+        _links = links;
         _logger = logger;
     }
+
+    // ---- Registration ------------------------------------------------------------------------
 
     public async Task<UserSummary> RegisterAsync(RegisterUserCommand command, CancellationToken cancellationToken)
     {
@@ -56,7 +66,7 @@ public sealed class IdentityService : IIdentityService
             {
                 throw new DomainException(
                     ErrorCodes.EmailAlreadyRegistered,
-                    "An account with this email already exists. Sign in or reset your password.",
+                    "An account with this email already exists. Please log in instead.",
                     ErrorType.Conflict);
             }
 
@@ -68,8 +78,13 @@ public sealed class IdentityService : IIdentityService
         }
 
         _logger.LogInformation("User {UserId} registered", user.Id);
+
+        // The account exists even if the email fails; the user can ask for a new one.
+        await TrySendAsync(await BuildVerificationEmailAsync(user), user.Id, cancellationToken);
         return UserSummaries.From(user, []);
     }
+
+    // ---- Sign-in -----------------------------------------------------------------------------
 
     public async Task<LoginResult> LoginAsync(LoginCommand command, CancellationToken cancellationToken)
     {
@@ -87,21 +102,22 @@ public sealed class IdentityService : IIdentityService
 
         var check = await _signIn.CheckPasswordSignInAsync(user, command.Password, lockoutOnFailure: true);
 
-        if (check.IsLockedOut)
+        if (check.IsNotAllowed)
         {
-            _logger.LogWarning("Sign-in blocked for locked-out user {UserId}", user.Id);
+            // Identity reports "email not confirmed" before checking the password or lockout.
+            // Check both first, so the confirmation state is only revealed to the owner and
+            // password guesses still count towards lockout.
+            await EnsurePasswordAndLockoutAsync(user, command.Password);
             throw new DomainException(
-                ErrorCodes.AccountLocked,
-                "Too many failed sign-in attempts. Try again later or reset your password.",
+                ErrorCodes.EmailNotConfirmed,
+                "Confirm your email address before signing in. We can send you a new confirmation link.",
                 ErrorType.Forbidden);
         }
 
-        if (check.IsNotAllowed)
+        if (check.IsLockedOut)
         {
-            throw new DomainException(
-                ErrorCodes.EmailNotConfirmed,
-                "Confirm your email address before signing in.",
-                ErrorType.Forbidden);
+            _logger.LogWarning("Sign-in blocked for locked-out user {UserId}", user.Id);
+            throw AccountLocked();
         }
 
         if (!check.Succeeded)
@@ -132,6 +148,154 @@ public sealed class IdentityService : IIdentityService
         return result;
     }
 
+    // ---- Email confirmation ------------------------------------------------------------------
+
+    public async Task ConfirmEmailAsync(Guid userId, string token, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var user = await _users.FindByIdAsync(userId.ToString()) ?? throw InvalidToken();
+        if (user.EmailConfirmed)
+        {
+            return; // clicking the link twice is fine
+        }
+
+        var decoded = AccountLinks.DecodeToken(token) ?? throw InvalidToken();
+        var result = await _users.ConfirmEmailAsync(user, decoded);
+        if (!result.Succeeded)
+        {
+            throw InvalidToken();
+        }
+
+        _logger.LogInformation("User {UserId} confirmed their email", user.Id);
+    }
+
+    public async Task ResendEmailConfirmationAsync(string email, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var user = await _users.FindByEmailAsync(email.Trim());
+        if (user is null || user.EmailConfirmed || user.Status != UserStatus.Active)
+        {
+            return;
+        }
+
+        await TrySendAsync(await BuildVerificationEmailAsync(user), user.Id, cancellationToken);
+    }
+
+    // ---- Password reset ----------------------------------------------------------------------
+
+    public async Task RequestPasswordResetAsync(string email, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var user = await _users.FindByEmailAsync(email.Trim());
+        if (user is null || user.Status != UserStatus.Active)
+        {
+            return;
+        }
+
+        var token = await _users.GeneratePasswordResetTokenAsync(user);
+        var message = AccountEmails.ResetPassword(
+            user.Email!, user.Name, _links.ResetPassword(user.Id, token), IdentityPolicy.PasswordResetTokenLifetime);
+        await TrySendAsync(message, user.Id, cancellationToken);
+        _logger.LogInformation("Password reset requested for user {UserId}", user.Id);
+    }
+
+    public async Task ResetPasswordAsync(Guid userId, string token, string newPassword, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var user = await _users.FindByIdAsync(userId.ToString()) ?? throw InvalidToken();
+        if (user.Status != UserStatus.Active)
+        {
+            throw InvalidToken();
+        }
+
+        var decoded = AccountLinks.DecodeToken(token) ?? throw InvalidToken();
+        var result = await _users.ResetPasswordAsync(user, decoded, newPassword);
+        if (!result.Succeeded)
+        {
+            if (IdentityErrorMapper.IsInvalidToken(result.Errors))
+            {
+                throw InvalidToken();
+            }
+
+            throw new DomainException(
+                ErrorCodes.ValidationFailed,
+                "The new password does not meet the requirements.",
+                ErrorType.Validation,
+                IdentityErrorMapper.ToFieldErrors(result.Errors, passwordField: "newPassword"));
+        }
+
+        // The reset link proved control of the mailbox, so the address counts as confirmed.
+        if (!user.EmailConfirmed)
+        {
+            user.EmailConfirmed = true;
+            await _users.UpdateAsync(user);
+        }
+
+        // A reset often follows a suspected compromise: clear any lockout and sign out everywhere.
+        await _users.ResetAccessFailedCountAsync(user);
+        await _users.SetLockoutEndDateAsync(user, null);
+        var revoked = await _sessions.RevokeAllAsync(user.Id, null, SessionRevocationReason.PasswordChanged, cancellationToken);
+        _logger.LogInformation("User {UserId} reset their password; {SessionCount} sessions ended", user.Id, revoked);
+
+        await TrySendAsync(
+            AccountEmails.PasswordChanged(user.Email!, user.Name, _links.ForgotPassword()), user.Id, cancellationToken);
+    }
+
+    // ---- Helpers -----------------------------------------------------------------------------
+
+    private async Task EnsurePasswordAndLockoutAsync(ApplicationUser user, string password)
+    {
+        if (await _users.IsLockedOutAsync(user))
+        {
+            throw AccountLocked();
+        }
+
+        if (!await _users.CheckPasswordAsync(user, password))
+        {
+            await _users.AccessFailedAsync(user);
+            throw await _users.IsLockedOutAsync(user) ? AccountLocked() : InvalidCredentials();
+        }
+
+        await _users.ResetAccessFailedCountAsync(user);
+    }
+
+    private async Task<EmailMessage> BuildVerificationEmailAsync(ApplicationUser user)
+    {
+        var token = await _users.GenerateEmailConfirmationTokenAsync(user);
+        return AccountEmails.VerifyEmail(
+            user.Email!, user.Name, _links.VerifyEmail(user.Id, token), IdentityPolicy.EmailConfirmationTokenLifetime);
+    }
+
+    /// <summary>
+    /// Account emails are best-effort for now: a delivery failure is logged but does not fail the
+    /// operation (the user can ask again). Phase 8.1 moves them to a durable, retried queue.
+    /// </summary>
+    private async Task TrySendAsync(EmailMessage message, Guid userId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await _email.SendAsync(message, cancellationToken);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogError(ex, "Could not send \"{Subject}\" email to user {UserId}", message.Subject, userId);
+        }
+    }
+
     private static DomainException InvalidCredentials() =>
         new(ErrorCodes.InvalidCredentials, InvalidCredentialsMessage, ErrorType.Unauthorized);
+
+    private static DomainException AccountLocked() => new(
+        ErrorCodes.AccountLocked,
+        "Too many failed sign-in attempts. Try again later or reset your password.",
+        ErrorType.Forbidden);
+
+    private static DomainException InvalidToken() => new(
+        ErrorCodes.InvalidOrExpiredToken,
+        "This link is invalid or has expired. Request a new one.",
+        ErrorType.Validation);
 }

@@ -6,8 +6,32 @@ public interface IIdentityService
     /// <summary>Creates an account. Any registered user can also organize events (FR-ACC-09).</summary>
     Task<UserSummary> RegisterAsync(RegisterUserCommand command, CancellationToken cancellationToken);
 
-    /// <summary>Verifies credentials (with lockout), starts a session and issues tokens.</summary>
+    /// <summary>
+    /// Verifies credentials (with lockout), starts a session and issues tokens. Requires a
+    /// confirmed email address.
+    /// </summary>
     Task<LoginResult> LoginAsync(LoginCommand command, CancellationToken cancellationToken);
+
+    /// <summary>Confirms the email address with the token from the verification email (FR-ACC-04).</summary>
+    Task ConfirmEmailAsync(Guid userId, string token, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Sends a new verification email if the account exists and is unconfirmed. Completes
+    /// silently otherwise.
+    /// </summary>
+    Task ResendEmailConfirmationAsync(string email, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Emails a single-use reset link if an active account exists (FR-ACC-05). Completes the same
+    /// way whether or not it does, so the endpoint cannot be used to discover accounts.
+    /// </summary>
+    Task RequestPasswordResetAsync(string email, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Sets a new password with a reset token, then signs out every session and confirms the
+    /// email (the link proved ownership of it).
+    /// </summary>
+    Task ResetPasswordAsync(Guid userId, string token, string newPassword, CancellationToken cancellationToken);
 }
 
 public sealed record RegisterUserCommand(string Name, string Email, string Password);
