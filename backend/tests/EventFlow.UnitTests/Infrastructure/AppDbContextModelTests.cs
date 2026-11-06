@@ -20,7 +20,7 @@ public class AppDbContextModelTests
     }
 
     [Fact]
-    public void All_identity_tables_live_in_the_identity_schema()
+    public void All_identity_and_session_tables_live_in_the_identity_schema()
     {
         var model = BuildModel();
 
@@ -29,7 +29,8 @@ public class AppDbContextModelTests
             .Select(e => $"{e.GetSchema()}.{e.GetTableName()}")
             .Should().BeEquivalentTo(
                 "identity.Users", "identity.Roles", "identity.UserRoles", "identity.UserClaims",
-                "identity.UserLogins", "identity.RoleClaims", "identity.UserTokens");
+                "identity.UserLogins", "identity.RoleClaims", "identity.UserTokens",
+                "identity.UserSessions", "identity.RefreshTokens");
     }
 
     [Fact]

@@ -1,23 +1,38 @@
+using EventFlow.Application.Identity;
 using EventFlow.Infrastructure.Identity;
+using EventFlow.Infrastructure.Identity.Sessions;
+using EventFlow.Infrastructure.Identity.Tokens;
 using EventFlow.Infrastructure.Persistence;
 using EventFlow.Infrastructure.Persistence.Interceptors;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 namespace EventFlow.Infrastructure;
 
 public static class DependencyInjection
 {
     /// <summary>
-    /// Registers persistence and Identity stores. The host must also register
-    /// <see cref="Application.Common.ICurrentUser"/> and <see cref="TimeProvider"/>.
+    /// Registers persistence, Identity and token services. The host must also register
+    /// <see cref="Application.Common.ICurrentUser"/>, <see cref="TimeProvider"/> and authentication.
     /// </summary>
-    public static IServiceCollection AddInfrastructure(this IServiceCollection services, string sqlConnectionString)
+    public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
+    {
+        var sqlConnectionString = configuration.GetConnectionString("Default")
+            ?? throw new InvalidOperationException("ConnectionStrings:Default is not configured. Run scripts/dev-setup.sh.");
+
+        services.AddPersistence(sqlConnectionString);
+        services.AddIdentityServices(configuration);
+        return services;
+    }
+
+    public static IServiceCollection AddPersistence(this IServiceCollection services, string sqlConnectionString)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(sqlConnectionString);
 
         services.AddScoped<AuditableEntityInterceptor>();
-
         services.AddDbContext<AppDbContext>((sp, options) =>
         {
             options.UseSqlServer(sqlConnectionString, sql =>
@@ -29,12 +44,34 @@ public static class DependencyInjection
             });
             options.AddInterceptors(sp.GetRequiredService<AuditableEntityInterceptor>());
         });
+        return services;
+    }
 
-        // Identity options (password policy, lockout, tokens) are configured in Phase 1.1.
-        services.AddIdentityCore<ApplicationUser>()
+    /// <summary>
+    /// Identity, sign-in and access tokens. Requires <see cref="AppDbContext"/> to be registered
+    /// (unit tests register an in-memory one).
+    /// </summary>
+    public static IServiceCollection AddIdentityServices(this IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddOptions<JwtOptions>()
+            .Bind(configuration.GetSection(JwtOptions.SectionName))
+            .ValidateOnStart();
+        services.AddSingleton<IValidateOptions<JwtOptions>, JwtOptionsValidator>();
+        services.AddOptions<UserSessionOptions>()
+            .Bind(configuration.GetSection(UserSessionOptions.SectionName))
+            .ValidateOnStart();
+        services.AddSingleton<IValidateOptions<UserSessionOptions>, UserSessionOptionsValidator>();
+
+        services.AddIdentityCore<ApplicationUser>(IdentityPolicy.Apply)
             .AddRoles<ApplicationRole>()
-            .AddEntityFrameworkStores<AppDbContext>();
+            .AddEntityFrameworkStores<AppDbContext>()
+            .AddSignInManager()
+            .AddDefaultTokenProviders();
 
+        services.AddSingleton<IAccessTokenService, AccessTokenService>();
+        services.AddScoped<IIdentityService, IdentityService>();
+        services.AddScoped<SessionService>();
+        services.AddScoped<ISessionService>(sp => sp.GetRequiredService<SessionService>());
         return services;
     }
 }

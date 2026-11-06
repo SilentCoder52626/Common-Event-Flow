@@ -91,4 +91,21 @@ public class GlobalExceptionHandlerTests
         var act = () => new DomainException(" ", "message");
         act.Should().Throw<ArgumentException>();
     }
+
+    [Fact]
+    public async Task Domain_exception_field_errors_are_returned()
+    {
+        var context = NewContext();
+        var exception = new DomainException(
+            ErrorCodes.ValidationFailed,
+            "The account could not be created.",
+            ErrorType.Validation,
+            new Dictionary<string, string[]> { ["password"] = ["Passwords must have at least one digit."] });
+
+        await _handler.TryHandleAsync(context, exception, CancellationToken.None);
+
+        context.Response.StatusCode.Should().Be(400);
+        ReadBody(context).GetProperty("errors").GetProperty("password")[0].GetString()
+            .Should().Be("Passwords must have at least one digit.");
+    }
 }

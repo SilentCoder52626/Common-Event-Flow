@@ -14,6 +14,7 @@ public sealed class PingEndpoint : EndpointWithoutRequest<PingResponse>
     public override void Configure()
     {
         Get("/ping");
+        Description(b => b.WithTags("System"));
         Version(1);
         AllowAnonymous();
         Summary(s => s.Summary = "Returns OK and the current server UTC time.");

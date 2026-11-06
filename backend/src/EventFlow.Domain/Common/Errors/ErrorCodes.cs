@@ -17,6 +17,15 @@ public static class ErrorCodes
     public const string RateLimited = "RATE_LIMITED";
     public const string InternalError = "INTERNAL_ERROR";
 
+    // Identity and accounts
+    public const string InvalidCredentials = "INVALID_CREDENTIALS";
+    public const string AccountLocked = "ACCOUNT_LOCKED";
+    public const string AccountSuspended = "ACCOUNT_SUSPENDED";
+    public const string AccountDeactivated = "ACCOUNT_DEACTIVATED";
+    public const string EmailAlreadyRegistered = "EMAIL_ALREADY_REGISTERED";
+    public const string EmailNotConfirmed = "EMAIL_NOT_CONFIRMED";
+    public const string InvalidRefreshToken = "INVALID_REFRESH_TOKEN";
+
     // Booking and inventory
     public const string EventNotBookable = "EVENT_NOT_BOOKABLE";
     public const string BookingWindowClosed = "BOOKING_WINDOW_CLOSED";

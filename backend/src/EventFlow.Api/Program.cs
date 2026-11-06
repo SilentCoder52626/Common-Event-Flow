@@ -4,8 +4,11 @@ using EventFlow.Api.Infrastructure.Errors;
 using EventFlow.Api.Infrastructure.Identity;
 using EventFlow.Application.Common;
 using EventFlow.Infrastructure;
+using EventFlow.Infrastructure.Identity.Tokens;
 using FastEndpoints;
 using FastEndpoints.Swagger;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.Extensions.Options;
 using Serilog;
 using Serilog.Events;
 using Serilog.Formatting.Compact;
@@ -66,9 +69,21 @@ try
     var redisConnectionString = builder.Configuration.GetConnectionString("Redis")
         ?? throw new InvalidOperationException("ConnectionStrings:Redis is not configured. Run scripts/dev-setup.sh.");
 
-    // ---- Persistence ---------------------------------------------------------------------------
+    // ---- Persistence and Identity --------------------------------------------------------------
     // Migrations are never applied on startup; run them as a deliberate step (PRD §18.4).
-    builder.Services.AddInfrastructure(sqlConnectionString);
+    builder.Services.AddInfrastructure(builder.Configuration);
+
+    // ---- Authentication ------------------------------------------------------------------------
+    // Bearer access tokens issued by AccessTokenService. Endpoints are secure by default;
+    // anonymous access must be declared with AllowAnonymous() (PRD §11.5).
+    builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
+    builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
+        .Configure<IOptions<JwtOptions>>((bearer, jwt) =>
+        {
+            bearer.MapInboundClaims = false; // keep short claim names (sub, role) as issued
+            bearer.TokenValidationParameters = jwt.Value.CreateValidationParameters();
+        });
+    builder.Services.AddAuthorization();
 
     // ---- Health ------------------------------------------------------------------------------
     builder.Services.AddHealthChecks()
@@ -80,6 +95,11 @@ try
         .AddFastEndpoints()
         .SwaggerDocument(o =>
         {
+            o.AutoTagPathSegmentIndex = 0; // endpoints declare their own tags
+            // Versioned endpoints only appear in a document whose max version covers them
+            // (the default is 0, which hides every Version(1) endpoint). Add a document per new
+            // API version rather than raising this.
+            o.MaxEndpointVersion = 1;
             o.DocumentSettings = s =>
             {
                 s.Title = "CommonEventFlow API";
@@ -100,7 +120,10 @@ try
             : LogEventLevel.Information;
     });
     app.UseExceptionHandler();
-    app.UseStatusCodePages(); // Problem Details for empty-body errors such as 404 and 405
+    app.UseStatusCodePages(); // Problem Details for empty-body errors such as 401, 404 and 405
+
+    app.UseAuthentication();
+    app.UseAuthorization();
 
     app.UseFastEndpoints(c =>
     {

@@ -32,17 +32,15 @@ public sealed class GlobalExceptionHandler : IExceptionHandler
             _ => HandleUnexpected(httpContext, exception),
         };
 
-        httpContext.Response.StatusCode = problem.Status!.Value;
-        await httpContext.Response.WriteAsJsonAsync(
-            problem, problem.GetType(), options: null, ApiProblems.ContentType, cancellationToken);
+        await ApiProblems.WriteAsync(httpContext, problem, cancellationToken);
         return true;
     }
 
     private Microsoft.AspNetCore.Mvc.ProblemDetails HandleDomain(HttpContext context, DomainException exception)
     {
-        var status = ErrorTypeStatusMapper.ToStatusCode(exception.Type);
-        _logger.LogWarning("Request failed with {ErrorCode} ({StatusCode})", exception.Code, status);
-        return ApiProblems.Create(context, status, exception.Code, exception.Message);
+        var problem = ApiProblems.FromDomainException(context, exception);
+        _logger.LogWarning("Request failed with {ErrorCode} ({StatusCode})", exception.Code, problem.Status);
+        return problem;
     }
 
     private Microsoft.AspNetCore.Mvc.ProblemDetails HandleUnexpected(HttpContext context, Exception exception)

@@ -1,3 +1,4 @@
+using System.Text.Json;
 using EventFlow.Domain.Common.Errors;
 using FluentValidation.Results;
 using Microsoft.AspNetCore.Mvc;
@@ -32,18 +33,44 @@ public static class ApiProblems
         problem.Extensions[TraceIdKey] = context.TraceIdentifier;
     }
 
-    /// <summary>Builds a problem for a known error with an explicit application code.</summary>
-    public static ProblemDetails Create(HttpContext context, int status, string code, string detail)
+    /// <summary>
+    /// Builds a problem for a known error with an explicit application code. When field errors
+    /// are given, the result carries them in <c>errors</c>, like request validation failures.
+    /// </summary>
+    public static ProblemDetails Create(
+        HttpContext context,
+        int status,
+        string code,
+        string detail,
+        IReadOnlyDictionary<string, string[]>? errors = null)
     {
-        var problem = new ProblemDetails
-        {
-            Status = status,
-            Title = TitleFor(status),
-            Detail = detail,
-        };
+        var problem = errors is { Count: > 0 }
+            ? new HttpValidationProblemDetails(errors.ToDictionary(e => ToFieldName(e.Key), e => e.Value))
+            : new ProblemDetails();
+        problem.Status = status;
+        problem.Title = TitleFor(status);
+        problem.Detail = detail;
         problem.Extensions[CodeKey] = code;
         Enrich(problem, context);
         return problem;
+    }
+
+    /// <summary>The problem for an expected failure: its code, message, field errors and mapped status.</summary>
+    public static ProblemDetails FromDomainException(HttpContext context, DomainException exception) => Create(
+        context,
+        ErrorTypeStatusMapper.ToStatusCode(exception.Type),
+        exception.Code,
+        exception.Message,
+        exception.Errors);
+
+    /// <summary>
+    /// Writes a problem response. Endpoints that must keep response headers (e.g. a cookie
+    /// deletion) use this directly, because the exception handler clears headers before writing.
+    /// </summary>
+    public static Task WriteAsync(HttpContext context, ProblemDetails problem, CancellationToken cancellationToken)
+    {
+        context.Response.StatusCode = problem.Status ?? StatusCodes.Status500InternalServerError;
+        return context.Response.WriteAsJsonAsync(problem, problem.GetType(), options: null, ContentType, cancellationToken);
     }
 
     /// <summary>Response builder for FastEndpoints request-validation failures.</summary>
@@ -51,7 +78,7 @@ public static class ApiProblems
         IEnumerable<ValidationFailure> failures, HttpContext context, int status)
     {
         var errors = failures
-            .GroupBy(f => string.IsNullOrEmpty(f.PropertyName) ? "general" : f.PropertyName)
+            .GroupBy(f => string.IsNullOrEmpty(f.PropertyName) ? "general" : ToFieldName(f.PropertyName))
             .ToDictionary(g => g.Key, g => g.Select(f => f.ErrorMessage).Distinct().ToArray());
 
         var problem = new HttpValidationProblemDetails(errors)
@@ -63,6 +90,9 @@ public static class ApiProblems
         Enrich(problem, context);
         return problem;
     }
+
+    /// <summary>Field names use the same camelCase as the JSON request bodies.</summary>
+    public static string ToFieldName(string propertyName) => JsonNamingPolicy.CamelCase.ConvertName(propertyName);
 
     public static string DefaultCodeFor(int status) => status switch
     {

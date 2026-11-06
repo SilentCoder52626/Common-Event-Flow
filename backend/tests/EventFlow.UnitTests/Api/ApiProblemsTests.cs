@@ -98,8 +98,25 @@ public class ApiProblemsTests
         problem.Status.Should().Be(400);
         problem.Extensions[ApiProblems.CodeKey].Should().Be(ErrorCodes.ValidationFailed);
         problem.Extensions[ApiProblems.TraceIdKey].Should().Be("trace-1");
-        problem.Errors["Email"].Should().Equal("Email is required.", "Email is invalid.");
-        problem.Errors["Password"].Should().Equal("Password is too short.");
+        problem.Errors["email"].Should().Equal("Email is required.", "Email is invalid.");
+        problem.Errors["password"].Should().Equal("Password is too short.");
         problem.Errors["general"].Should().Equal("Request is invalid.");
     }
+
+    [Fact]
+    public void Create_with_field_errors_returns_validation_problem_with_camel_case_fields()
+    {
+        var errors = new Dictionary<string, string[]> { ["Password"] = ["Too short."] };
+
+        var problem = ApiProblems.Create(NewContext(), 400, ErrorCodes.ValidationFailed, "Invalid.", errors);
+
+        problem.Should().BeOfType<HttpValidationProblemDetails>()
+            .Which.Errors["password"].Should().Equal("Too short.");
+        problem.Extensions[ApiProblems.CodeKey].Should().Be(ErrorCodes.ValidationFailed);
+    }
+
+    [Fact]
+    public void Create_without_field_errors_returns_plain_problem()
+        => ApiProblems.Create(NewContext(), 409, ErrorCodes.Conflict, "Conflict.")
+            .Should().NotBeOfType<HttpValidationProblemDetails>();
 }

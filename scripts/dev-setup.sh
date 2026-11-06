@@ -21,30 +21,63 @@ done
 docker compose exec -T sqlserver /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -C -b \
   -Q "IF DB_ID('EventFlow') IS NULL CREATE DATABASE EventFlow;"
 
-# Generate the gitignored appsettings.json from the committed template (appsettings.dist.json),
-# filling in real local values from .env. An existing file is kept (it may contain your edits);
-# pass --force to regenerate it.
+# Create or update the gitignored appsettings.json from the committed template
+# (appsettings.dist.json):
+#   - new file: template structure + real local values from .env + generated secrets
+#   - existing file: your values are kept; settings added to the template since are merged in,
+#     and any remaining CHANGE_ME secret is generated
+#   - --force: rebuild the file from the template (discards local edits)
 API_DIR="backend/src/EventFlow.Api"
-SETTINGS="$API_DIR/appsettings.json"
-if [ -f "$SETTINGS" ] && [ "${1:-}" != "--force" ]; then
-  echo "$SETTINGS already exists; leaving it unchanged (use --force to regenerate)."
-else
-  python3 - "$API_DIR/appsettings.dist.json" "$SETTINGS" <<'PY'
-import json, os, sys
+python3 -I - "$API_DIR/appsettings.dist.json" "$API_DIR/appsettings.json" "${1:-}" <<'PY'
+import base64, json, os, secrets, sys
+dist_path, local_path, flag = sys.argv[1], sys.argv[2], sys.argv[3]
 env = os.environ
-with open(sys.argv[1]) as f:
-    settings = json.load(f)
-settings["ConnectionStrings"]["Default"] = (
-    f"Server=localhost,{env['SQL_PORT']};Database=EventFlow;User Id=sa;"
-    f"Password={env['MSSQL_SA_PASSWORD']};TrustServerCertificate=True;Encrypt=True")
-settings["ConnectionStrings"]["Redis"] = f"localhost:{env['REDIS_PORT']},abortConnect=false"
-settings["Smtp"]["Port"] = int(env["MAILPIT_SMTP_PORT"])
-with open(sys.argv[2], "w") as f:
+
+with open(dist_path) as f:
+    template = json.load(f)
+
+fresh = flag == "--force" or not os.path.exists(local_path)
+local = {} if fresh else json.load(open(local_path))
+
+def merge_missing(defaults, target, path=""):
+    """Copy keys missing from target; never overwrite existing values."""
+    added = []
+    for key, value in defaults.items():
+        if key not in target:
+            target[key] = value
+            added.append(path + key)
+        elif isinstance(value, dict) and isinstance(target[key], dict):
+            added += merge_missing(value, target[key], path + key + ":")
+    return added
+
+added = merge_missing(template, local)
+settings = local
+
+def is_placeholder(value):
+    return not isinstance(value, str) or not value or "CHANGE_ME" in value
+
+conn = settings["ConnectionStrings"]
+if fresh or is_placeholder(conn.get("Default")):
+    conn["Default"] = (f"Server=localhost,{env['SQL_PORT']};Database=EventFlow;User Id=sa;"
+                       f"Password={env['MSSQL_SA_PASSWORD']};TrustServerCertificate=True;Encrypt=True")
+if fresh:
+    conn["Redis"] = f"localhost:{env['REDIS_PORT']},abortConnect=false"
+    settings["Smtp"]["Port"] = int(env["MAILPIT_SMTP_PORT"])
+
+generated = []
+if is_placeholder(settings["Jwt"].get("SigningKey")):
+    settings["Jwt"]["SigningKey"] = base64.b64encode(secrets.token_bytes(48)).decode()
+    generated.append("Jwt:SigningKey")
+
+with open(local_path, "w") as f:
     json.dump(settings, f, indent=2)
     f.write("\n")
+
+if fresh:
+    print(f"Wrote {local_path} from the template.")
+else:
+    print(f"Updated {local_path}: added {', '.join(added) or 'nothing'}; generated {', '.join(generated) or 'nothing'}.")
 PY
-  echo "Wrote $SETTINGS from appsettings.dist.json"
-fi
 
 "$ROOT/scripts/db-migrate.sh"
 
