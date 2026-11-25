@@ -32,7 +32,7 @@ public class AppDbContextModelTests
                 "identity.UserLogins", "identity.RoleClaims", "identity.UserTokens",
                 "identity.UserSessions", "identity.RefreshTokens", "identity.DataProtectionKeys",
                 "organizers.OrganizerProfiles",
-                "catalog.EventCategories");
+                "catalog.EventCategories", "catalog.Events");
     }
 
     [Fact]
@@ -96,5 +96,16 @@ public class AppDbContextModelTests
 
         profile.GetIndexes().Should().ContainSingle(i => i.IsUnique && i.Properties.Single().Name == "UserId");
         profile.GetForeignKeys().Single().DeleteBehavior.Should().Be(DeleteBehavior.Restrict);
+    }
+
+    [Fact]
+    public void Events_have_database_guards_and_a_concurrency_token()
+    {
+        var events = BuildModel().FindEntityType(typeof(EventFlow.Domain.Catalog.Event))!;
+
+        events.GetCheckConstraints().Select(c => c.Name).Should().BeEquivalentTo("CK_Events_EndsAfterStart", "CK_Events_CapacityPositive");
+        events.FindProperty("RowVersion")!.IsConcurrencyToken.Should().BeTrue();
+        events.GetIndexes().Should().Contain(i => i.IsUnique && i.Properties.Single().Name == "Slug");
+        events.GetForeignKeys().Should().HaveCount(2).And.OnlyContain(fk => fk.DeleteBehavior == DeleteBehavior.Restrict);
     }
 }

@@ -39,4 +39,9 @@ public class OrganizerContractTests
     public void Public_category_view_exposes_only_display_fields()
         => PropertiesOf(typeof(EventFlow.Api.Features.Catalog.CategoryResponse))
             .Should().BeEquivalentTo("Id", "Name", "Slug", "Description");
+
+    [Fact]
+    public void Organizer_event_responses_do_not_expose_the_owner_account()
+        => PropertiesOf(typeof(EventFlow.Api.Features.Events.OrganizerEventResponse))
+            .Should().NotContain(["OrganizerUserId", "CreatedByUserId", "UpdatedByUserId", "RowVersion"]);
 }

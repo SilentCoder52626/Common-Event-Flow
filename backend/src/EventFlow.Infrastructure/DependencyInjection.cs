@@ -106,6 +106,7 @@ public static class DependencyInjection
     {
         services.AddScoped<IOrganizerProfileService, OrganizerProfileService>();
         services.AddScoped<ICategoryService, CategoryService>();
+        services.AddScoped<IOrganizerEventService, OrganizerEventService>();
         return services;
     }
 

@@ -29,6 +29,8 @@ public sealed class AppDbContext
 
     public DbSet<EventCategory> EventCategories => Set<EventCategory>();
 
+    public DbSet<Event> Events => Set<Event>();
+
     /// <summary>
     /// Data-protection keys (they sign email-confirmation and password-reset tokens). Stored in the
     /// database so tokens stay valid across restarts and every API instance shares the same keys.

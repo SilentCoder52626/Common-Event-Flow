@@ -1,0 +1,108 @@
+using EventFlow.Application.Catalog;
+using EventFlow.Application.Common;
+using FastEndpoints;
+
+namespace EventFlow.Api.Features.Events;
+
+public sealed class CreateEventEndpoint : Endpoint<CreateEventRequest, OrganizerEventResponse>
+{
+    private readonly IOrganizerEventService _events;
+    private readonly ICurrentUser _currentUser;
+
+    public CreateEventEndpoint(IOrganizerEventService events, ICurrentUser currentUser)
+    {
+        _events = events;
+        _currentUser = currentUser;
+    }
+
+    public override void Configure()
+    {
+        Post("/organizer/events");
+        Version(1);
+        Description(b => b
+            .WithTags("Organizer events")
+            .Produces<OrganizerEventResponse>(StatusCodes.Status201Created)
+            .ProducesProblemDetails(StatusCodes.Status400BadRequest));
+        Summary(s =>
+        {
+            s.Summary = "Create a draft event.";
+            s.Description =
+                "Any signed-in user can organize (FR-ACC-09). Dates are local wall-clock times in timeZoneId " +
+                "(e.g. \"2026-12-20T18:00\" with \"Asia/Kathmandu\"), never with an offset. The draft is private " +
+                "until published.";
+        });
+    }
+
+    public override async Task HandleAsync(CreateEventRequest req, CancellationToken ct)
+    {
+        var created = await _events.CreateDraftAsync(_currentUser.RequireUserId(), req.ToDetails(), ct);
+        await Send.ResponseAsync(OrganizerEventResponse.From(created), StatusCodes.Status201Created, ct);
+    }
+}
+
+public sealed class GetEventRequest
+{
+    public Guid EventId { get; set; }
+}
+
+public sealed class GetOrganizerEventEndpoint : Endpoint<GetEventRequest, OrganizerEventResponse>
+{
+    private readonly IOrganizerEventService _events;
+    private readonly ICurrentUser _currentUser;
+
+    public GetOrganizerEventEndpoint(IOrganizerEventService events, ICurrentUser currentUser)
+    {
+        _events = events;
+        _currentUser = currentUser;
+    }
+
+    public override void Configure()
+    {
+        Get("/organizer/events/{eventId:guid}");
+        Version(1);
+        Description(b => b.WithTags("Organizer events").ProducesProblemDetails(StatusCodes.Status404NotFound));
+        Summary(s => s.Summary = "Get one of my events, including drafts.");
+    }
+
+    public override async Task HandleAsync(GetEventRequest req, CancellationToken ct) =>
+        await Send.OkAsync(OrganizerEventResponse.From(await _events.GetAsync(_currentUser.RequireUserId(), req.EventId, ct)), ct);
+}
+
+public sealed class ListMyEventsRequest
+{
+    public int Page { get; set; } = 1;
+    public int PageSize { get; set; } = 20;
+}
+
+public sealed class ListOrganizerEventsEndpoint : Endpoint<ListMyEventsRequest, PageResponse<OrganizerEventSummaryResponse>>
+{
+    private readonly IOrganizerEventService _events;
+    private readonly ICurrentUser _currentUser;
+
+    public ListOrganizerEventsEndpoint(IOrganizerEventService events, ICurrentUser currentUser)
+    {
+        _events = events;
+        _currentUser = currentUser;
+    }
+
+    public override void Configure()
+    {
+        Get("/organizer/events");
+        Version(1);
+        Description(b => b.WithTags("Organizer events"));
+        Summary(s =>
+        {
+            s.Summary = "List my events.";
+            s.Description = $"Soonest first. Query: page (from 1), pageSize (1-{PageRequest.MaxPageSize}, default 20).";
+        });
+    }
+
+    public override async Task HandleAsync(ListMyEventsRequest req, CancellationToken ct)
+    {
+        var page = await _events.ListAsync(_currentUser.RequireUserId(), new PageRequest(req.Page, req.PageSize), ct);
+        await Send.OkAsync(
+            PageResponse.From(page, e => new OrganizerEventSummaryResponse(
+                e.Id, e.Slug, e.Title, e.Status, e.Mode, e.CategoryName, e.TimeZoneId, EventInstantResponse.From(e.StartsAt))),
+            ct);
+    }
+}

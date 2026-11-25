@@ -1,0 +1,54 @@
+using EventFlow.Application.Common;
+using EventFlow.Domain.Catalog;
+
+namespace EventFlow.Application.Catalog;
+
+/// <summary>Events from the organizer's side (FR-EVT-01, FR-ORG-04). Failures throw DomainException.</summary>
+public interface IOrganizerEventService
+{
+    /// <summary>Creates a draft owned by the organizer. The category must exist and be active.</summary>
+    Task<OrganizerEventView> CreateDraftAsync(Guid organizerUserId, EventDraftDetails details, CancellationToken cancellationToken);
+
+    /// <summary>One of the organizer's own events.</summary>
+    Task<OrganizerEventView> GetAsync(Guid organizerUserId, Guid eventId, CancellationToken cancellationToken);
+
+    /// <summary>The organizer's events, soonest first.</summary>
+    Task<PagedResult<OrganizerEventSummary>> ListAsync(Guid organizerUserId, PageRequest page, CancellationToken cancellationToken);
+}
+
+/// <summary>A point in time in UTC and in the event's own zone (with offset, e.g. +05:45).</summary>
+public sealed record EventInstant(DateTimeOffset Utc, DateTimeOffset Local);
+
+public sealed record CategoryRef(Guid Id, string Name, string Slug);
+
+public sealed record OrganizerEventView(
+    Guid Id,
+    string Slug,
+    string Title,
+    string? Summary,
+    string? Description,
+    CategoryRef Category,
+    EventFormat Format,
+    EventMode Mode,
+    EventStatus Status,
+    string TimeZoneId,
+    EventInstant StartsAt,
+    EventInstant EndsAt,
+    EventInstant? BookingOpensAt,
+    EventInstant? BookingClosesAt,
+    int? Capacity,
+    BookingModel BookingModel,
+    SlotCapacityPolicy SlotCapacityPolicy,
+    DateTimeOffset CreatedAtUtc,
+    DateTimeOffset? UpdatedAtUtc,
+    string Version);
+
+public sealed record OrganizerEventSummary(
+    Guid Id,
+    string Slug,
+    string Title,
+    EventStatus Status,
+    EventMode Mode,
+    string CategoryName,
+    string TimeZoneId,
+    EventInstant StartsAt);

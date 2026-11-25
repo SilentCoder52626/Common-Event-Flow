@@ -1,0 +1,274 @@
+using System.Security.Cryptography;
+using EventFlow.Domain.Common;
+using EventFlow.Domain.Common.Errors;
+
+namespace EventFlow.Domain.Catalog;
+
+/// <summary>
+/// An event an organizer runs (PRD §5.1, §12.2). Created as a draft; details, inventory and
+/// publishing are added in later phases. Times are stored in UTC with the event's time zone.
+/// </summary>
+public sealed class Event : AuditableEntity
+{
+    public const int TitleMinLength = 3;
+    public const int TitleMaxLength = 150;
+    public const int SummaryMaxLength = 280;
+    public const int DescriptionMaxLength = 10_000;
+    public const int SlugMaxLength = 90;
+    public const int SlugSuffixLength = 6;
+    public const int MaxCapacity = 100_000;
+    public static readonly TimeSpan MaxDuration = TimeSpan.FromDays(60);
+
+    private Event()
+    {
+        // for EF Core
+    }
+
+    /// <summary>The owning organizer's user id (exactly one owner, PRD rule 2).</summary>
+    public Guid OrganizerUserId { get; private set; }
+
+    public Guid CategoryId { get; private set; }
+
+    public string Title { get; private set; } = string.Empty;
+
+    /// <summary>Unique and stable: set once from the title plus a random suffix.</summary>
+    public string Slug { get; private set; } = string.Empty;
+
+    /// <summary>One or two sentences for listings and link previews.</summary>
+    public string? Summary { get; private set; }
+
+    public string? Description { get; private set; }
+
+    public EventFormat Format { get; private set; }
+
+    public EventMode Mode { get; private set; }
+
+    public EventStatus Status { get; private set; }
+
+    /// <summary>IANA zone the organizer works in, e.g. "Asia/Kathmandu".</summary>
+    public string TimeZoneId { get; private set; } = string.Empty;
+
+    public DateTimeOffset StartsAtUtc { get; private set; }
+
+    public DateTimeOffset EndsAtUtc { get; private set; }
+
+    /// <summary>When booking opens; null means "as soon as the event is published".</summary>
+    public DateTimeOffset? BookingOpensAtUtc { get; private set; }
+
+    /// <summary>When booking closes; null means "when the event starts".</summary>
+    public DateTimeOffset? BookingClosesAtUtc { get; private set; }
+
+    /// <summary>Maximum attendees for the whole event; null means only ticket/slot limits apply.</summary>
+    public int? Capacity { get; private set; }
+
+    public BookingModel BookingModel { get; private set; }
+
+    public SlotCapacityPolicy SlotCapacityPolicy { get; private set; }
+
+    public DateTimeOffset? PublishedAtUtc { get; private set; }
+
+    /// <summary>Optimistic-concurrency token (SQL Server rowversion), used for safe edits.</summary>
+    public byte[] RowVersion { get; private set; } = [];
+
+    /// <summary>
+    /// Creates a draft. Throws DomainException listing every invalid field. The category's existence
+    /// and status are checked by the caller, which has database access.
+    /// </summary>
+    public static Event CreateDraft(Guid organizerUserId, EventDraftDetails details, DateTimeOffset now)
+    {
+        if (organizerUserId == Guid.Empty)
+        {
+            throw new ArgumentException("An event must have an owner.", nameof(organizerUserId));
+        }
+
+        var valid = Validate(details, now);
+        return new Event
+        {
+            OrganizerUserId = organizerUserId,
+            Status = EventStatus.Draft,
+            Slug = MakeSlug(valid.Title),
+            Title = valid.Title,
+            Summary = valid.Summary,
+            Description = valid.Description,
+            CategoryId = valid.CategoryId,
+            Format = valid.Format,
+            Mode = valid.Mode,
+            TimeZoneId = valid.TimeZoneId,
+            StartsAtUtc = valid.StartsAtUtc,
+            EndsAtUtc = valid.EndsAtUtc,
+            BookingOpensAtUtc = valid.BookingOpensAtUtc,
+            BookingClosesAtUtc = valid.BookingClosesAtUtc,
+            Capacity = valid.Capacity,
+            BookingModel = valid.BookingModel,
+            SlotCapacityPolicy = valid.SlotCapacityPolicy,
+        };
+    }
+
+    /// <summary>Gives the event a fresh random slug suffix (used only if a slug collision occurs on insert).</summary>
+    public void RegenerateSlug() => Slug = MakeSlug(Title);
+
+    private static ValidEventDetails Validate(EventDraftDetails d, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(d);
+        var errors = new Dictionary<string, string[]>();
+        void Fail(string field, string message) => errors.TryAdd(field, [message]);
+
+        var title = d.Title?.Trim() ?? string.Empty;
+        if (title.Length is < TitleMinLength or > TitleMaxLength)
+        {
+            Fail("title", $"Title must be {TitleMinLength}-{TitleMaxLength} characters.");
+        }
+
+        var summary = Clean(d.Summary);
+        if (summary?.Length > SummaryMaxLength)
+        {
+            Fail("summary", $"Summary must be at most {SummaryMaxLength} characters.");
+        }
+
+        var description = Clean(d.Description);
+        if (description?.Length > DescriptionMaxLength)
+        {
+            Fail("description", $"Description must be at most {DescriptionMaxLength} characters.");
+        }
+
+        if (d.CategoryId is null || d.CategoryId == Guid.Empty)
+        {
+            Fail("categoryId", "Choose a category.");
+        }
+
+        CheckEnum(d.Format, "format", "Choose the event format.");
+        CheckEnum(d.Mode, "mode", "Choose physical, online or hybrid.");
+        CheckEnum(d.BookingModel, "bookingModel", "Choose how attendees book: tickets, slots or both.");
+        CheckEnum<SlotCapacityPolicy>(d.SlotCapacityPolicy ?? SlotCapacityPolicy.SharedEventCapacity, "slotCapacityPolicy", "Unknown slot capacity policy.");
+
+        if (d.Capacity is < 1 or > MaxCapacity)
+        {
+            Fail("capacity", $"Capacity must be between 1 and {MaxCapacity}, or empty for no overall limit.");
+        }
+
+        // ---- Times ------------------------------------------------------------------------
+        var zone = EventTime.FindZone(d.TimeZoneId);
+        if (zone is null)
+        {
+            Fail("timeZoneId", "Choose a valid time zone, e.g. Asia/Kathmandu.");
+        }
+
+        DateTimeOffset? Convert(DateTime? local, string field, bool required)
+        {
+            if (local is null)
+            {
+                if (required)
+                {
+                    Fail(field, "This date and time is required.");
+                }
+                return null;
+            }
+            if (zone is null)
+            {
+                return null;
+            }
+            var (utc, error) = EventTime.ToUtc(local.Value, zone);
+            if (error is not null)
+            {
+                Fail(field, error);
+            }
+            return utc;
+        }
+
+        var starts = Convert(d.StartsAtLocal, "startsAtLocal", required: true);
+        var ends = Convert(d.EndsAtLocal, "endsAtLocal", required: true);
+        var opens = Convert(d.BookingOpensAtLocal, "bookingOpensAtLocal", required: false);
+        var closes = Convert(d.BookingClosesAtLocal, "bookingClosesAtLocal", required: false);
+
+        if (starts is { } s)
+        {
+            if (s <= now)
+            {
+                Fail("startsAtLocal", "The event must start in the future.");
+            }
+
+            if (ends is { } e)
+            {
+                if (e <= s)
+                {
+                    Fail("endsAtLocal", "The event must end after it starts.");
+                }
+                else if (e - s > MaxDuration)
+                {
+                    Fail("endsAtLocal", $"An event can last at most {MaxDuration.TotalDays:0} days.");
+                }
+            }
+
+            if (closes is { } c && c > (ends ?? s))
+            {
+                Fail("bookingClosesAtLocal", "Booking must close before the event ends.");
+            }
+        }
+
+        if (opens is { } o && closes is { } cl && o >= cl)
+        {
+            Fail("bookingOpensAtLocal", "Booking must open before it closes.");
+        }
+
+        if (errors.Count > 0)
+        {
+            throw new DomainException(ErrorCodes.ValidationFailed, "The event has invalid fields.", ErrorType.Validation, errors);
+        }
+
+        return new ValidEventDetails(
+            title, summary, description, d.CategoryId!.Value, d.Format!.Value, d.Mode!.Value, zone!.Id,
+            starts!.Value, ends!.Value, opens, closes, d.Capacity, d.BookingModel!.Value,
+            d.SlotCapacityPolicy ?? SlotCapacityPolicy.SharedEventCapacity);
+
+        void CheckEnum<T>(T? value, string field, string message)
+            where T : struct, Enum
+        {
+            if (value is null || !Enum.IsDefined(value.Value))
+            {
+                Fail(field, message);
+            }
+        }
+    }
+
+    private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    /// <summary>
+    /// Title slug plus a random suffix, so events with the same title never collide and the URL
+    /// never needs to change when the title is edited. Non-Latin titles fall back to "event".
+    /// </summary>
+    private static string MakeSlug(string title)
+    {
+        const string alphabet = "abcdefghjkmnpqrstuvwxyz23456789"; // no look-alikes (0/o, 1/l/i)
+        var suffix = new string(Enumerable.Range(0, SlugSuffixLength)
+            .Select(_ => alphabet[RandomNumberGenerator.GetInt32(alphabet.Length)])
+            .ToArray());
+
+        var basePart = Common.Slug.From(title, SlugMaxLength - SlugSuffixLength - 1);
+        return $"{(basePart.Length == 0 ? "event" : basePart)}-{suffix}";
+    }
+
+    private sealed record ValidEventDetails(
+        string Title, string? Summary, string? Description, Guid CategoryId, EventFormat Format, EventMode Mode,
+        string TimeZoneId, DateTimeOffset StartsAtUtc, DateTimeOffset EndsAtUtc, DateTimeOffset? BookingOpensAtUtc,
+        DateTimeOffset? BookingClosesAtUtc, int? Capacity, BookingModel BookingModel, SlotCapacityPolicy SlotCapacityPolicy);
+}
+
+/// <summary>
+/// Draft fields as entered by the organizer. Dates are local wall-clock times in
+/// <see cref="TimeZoneId"/> (no offset); the domain converts them to UTC.
+/// </summary>
+public sealed record EventDraftDetails(
+    string? Title,
+    string? Summary,
+    string? Description,
+    Guid? CategoryId,
+    EventFormat? Format,
+    EventMode? Mode,
+    string? TimeZoneId,
+    DateTime? StartsAtLocal,
+    DateTime? EndsAtLocal,
+    DateTime? BookingOpensAtLocal,
+    DateTime? BookingClosesAtLocal,
+    int? Capacity,
+    BookingModel? BookingModel,
+    SlotCapacityPolicy? SlotCapacityPolicy);
