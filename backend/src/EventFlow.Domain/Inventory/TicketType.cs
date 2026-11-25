@@ -29,9 +29,7 @@ public sealed class TicketType : AuditableEntity, IConcurrencyStamped
     public const int NameMinLength = 2;
     public const int NameMaxLength = 80;
     public const int DescriptionMaxLength = 500;
-    public const decimal MaxPrice = 10_000_000m;
-    public const int MaxQuantity = 100_000;
-    public const int MaxPerOrderLimit = 100;
+    public const int MaxQuantity = InventoryValidation.MaxQuantity;
 
     private TicketType()
     {
@@ -76,7 +74,7 @@ public sealed class TicketType : AuditableEntity, IConcurrencyStamped
     public bool IsFree => Price == 0m;
 
     /// <summary>Creates a ticket type for <paramref name="evt"/>. Throws DomainException listing invalid fields.</summary>
-    public static TicketType Create(Event evt, TicketDetails details, TicketRules rules, int sortOrder)
+    public static TicketType Create(Event evt, TicketDetails details, InventoryRules rules, int sortOrder)
     {
         ArgumentNullException.ThrowIfNull(evt);
         var ticket = new TicketType { EventId = evt.Id, SortOrder = sortOrder };
@@ -84,7 +82,7 @@ public sealed class TicketType : AuditableEntity, IConcurrencyStamped
         return ticket;
     }
 
-    public void Update(Event evt, TicketDetails details, TicketRules rules)
+    public void Update(Event evt, TicketDetails details, InventoryRules rules)
     {
         ArgumentNullException.ThrowIfNull(evt);
         if (evt.Id != EventId)
@@ -94,16 +92,12 @@ public sealed class TicketType : AuditableEntity, IConcurrencyStamped
         Apply(evt, details, rules, isNew: false);
     }
 
-    private void Apply(Event evt, TicketDetails d, TicketRules rules, bool isNew)
+    private void Apply(Event evt, TicketDetails d, InventoryRules rules, bool isNew)
     {
         ArgumentNullException.ThrowIfNull(d);
         ArgumentNullException.ThrowIfNull(rules);
 
-        if (EventStatusRules.IsFinal(evt.Status))
-        {
-            throw new DomainException(
-                ErrorCodes.EventNotEditable, $"Tickets of a {evt.Status.ToString().ToLowerInvariant()} event cannot be changed.", ErrorType.BusinessRule);
-        }
+        InventoryValidation.EnsureEventEditable(evt, "Tickets");
         if (evt.BookingModel == BookingModel.SlotsOnly)
         {
             throw new DomainException(
@@ -113,101 +107,29 @@ public sealed class TicketType : AuditableEntity, IConcurrencyStamped
         var errors = new Dictionary<string, string[]>();
         void Fail(string field, string message) => errors.TryAdd(field, [message]);
 
-        var name = d.Name?.Trim() ?? string.Empty;
-        if (name.Length is < NameMinLength or > NameMaxLength)
-        {
-            Fail("name", $"Name must be {NameMinLength}-{NameMaxLength} characters.");
-        }
-
-        var description = string.IsNullOrWhiteSpace(d.Description) ? null : d.Description.Trim();
-        if (description?.Length > DescriptionMaxLength)
-        {
-            Fail("description", $"Description must be at most {DescriptionMaxLength} characters.");
-        }
-
-        // ---- Money ----------------------------------------------------------------------------
-        var currency = d.CurrencyCode?.Trim().ToUpperInvariant();
-        if (currency is null || !Currencies.IsKnown(currency) || !rules.EnabledCurrencies.Contains(currency))
-        {
-            Fail("currencyCode", $"Choose a supported currency: {string.Join(", ", rules.EnabledCurrencies)}.");
-        }
-        else if (rules.EventCurrency is { } eventCurrency && eventCurrency != currency)
-        {
-            Fail("currencyCode", $"All tickets of an event use one currency ({eventCurrency}).");
-        }
-
-        if (d.Price is null or < 0 or > MaxPrice)
-        {
-            Fail("price", $"Price must be between 0 (free) and {MaxPrice:N0}.");
-        }
-        else if (currency is not null && Currencies.IsKnown(currency) && !Currencies.FitsMinorUnits(d.Price.Value, currency))
-        {
-            Fail("price", $"{currency} prices can have at most {Currencies.DecimalsOf(currency)} decimal places.");
-        }
+        var name = InventoryValidation.Text(d.Name, NameMinLength, NameMaxLength, "name", "Name", Fail, required: true);
+        var description = InventoryValidation.Text(d.Description, 0, DescriptionMaxLength, "description", "Description", Fail, required: false);
+        var currency = InventoryValidation.Money(d.Price, d.CurrencyCode, rules, Fail);
 
         if (d.IsComplimentary && d.Price is > 0)
         {
             Fail("price", "Complimentary tickets are free: set the price to 0.");
         }
 
-        // ---- Quantities ---------------------------------------------------------------------
         if (d.AllocatedQuantity is null or < 1 or > MaxQuantity)
         {
             Fail("allocatedQuantity", $"Quantity must be between 1 and {MaxQuantity}.");
         }
-
-        var min = d.MinPerOrder ?? 1;
-        var max = d.MaxPerOrder ?? Math.Min(10, d.AllocatedQuantity ?? 10);
-        if (min < 1 || min > MaxPerOrderLimit)
-        {
-            Fail("minPerOrder", $"Minimum per order must be between 1 and {MaxPerOrderLimit}.");
-        }
-        if (max < min || max > MaxPerOrderLimit)
-        {
-            Fail("maxPerOrder", $"Maximum per order must be between the minimum and {MaxPerOrderLimit}.");
-        }
-        else if (d.AllocatedQuantity is { } allocated and >= 1 && max > allocated)
-        {
-            Fail("maxPerOrder", "Maximum per order cannot exceed the quantity available.");
-        }
+        var (min, max) = InventoryValidation.PerOrder(d.MinPerOrder, d.MaxPerOrder, d.AllocatedQuantity, "quantity available", Fail);
 
         if (d.Status is null || !Enum.IsDefined(d.Status.Value))
         {
             Fail("status", "Choose a status: Active, Paused, Hidden or Inactive.");
         }
 
-        // ---- Sale window (local times in the event's zone) -------------------------------------
-        var zone = EventTime.FindZone(evt.TimeZoneId) ?? TimeZoneInfo.Utc;
-        DateTimeOffset? Convert(DateTime? local, string field)
-        {
-            if (local is null)
-            {
-                return null;
-            }
-            var (utc, error) = EventTime.ToUtc(local.Value, zone);
-            if (error is not null)
-            {
-                Fail(field, error);
-            }
-            return utc;
-        }
+        var (salesStart, salesEnd) = InventoryValidation.SalesWindow(
+            d.SalesStartAtLocal, d.SalesEndAtLocal, evt, evt.EndsAtUtc, "the event ends", Fail);
 
-        var salesStart = Convert(d.SalesStartAtLocal, "salesStartAtLocal");
-        var salesEnd = Convert(d.SalesEndAtLocal, "salesEndAtLocal");
-        if (salesStart is { } s && salesEnd is { } e && s >= e)
-        {
-            Fail("salesEndAtLocal", "Sales must end after they start.");
-        }
-        if (salesEnd is { } end && end > evt.EndsAtUtc)
-        {
-            Fail("salesEndAtLocal", "Sales cannot continue after the event ends.");
-        }
-        if (salesStart is { } start && start >= evt.EndsAtUtc)
-        {
-            Fail("salesStartAtLocal", "Sales must start before the event ends.");
-        }
-
-        // ---- Rules that apply once the event has been public -----------------------------------
         if (!isNew && evt.HasBeenPublished && currency is not null && currency != CurrencyCode)
         {
             Fail("currencyCode", "The currency cannot change after the event has been published.");
@@ -218,7 +140,7 @@ public sealed class TicketType : AuditableEntity, IConcurrencyStamped
             throw new DomainException(ErrorCodes.ValidationFailed, "The ticket has invalid fields.", ErrorType.Validation, errors);
         }
 
-        Name = name;
+        Name = name!;
         Description = description;
         CurrencyCode = currency!;
         Price = d.Price!.Value;
@@ -245,7 +167,3 @@ public sealed record TicketDetails(
     DateTime? SalesEndAtLocal,
     TicketStatus? Status,
     bool IsComplimentary);
-
-/// <param name="EnabledCurrencies">Currencies the platform currently accepts (configuration).</param>
-/// <param name="EventCurrency">The currency the event's other tickets already use, if any.</param>
-public sealed record TicketRules(IReadOnlyCollection<string> EnabledCurrencies, string? EventCurrency);

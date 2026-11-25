@@ -45,6 +45,10 @@ try
         logger
             .MinimumLevel.Information()
             .MinimumLevel.Override("Microsoft.AspNetCore", LogEventLevel.Warning)
+            // On .NET 8 this middleware logs every exception at Error *before* GlobalExceptionHandler
+            // runs, so routine 4xx business errors looked like server faults. GlobalExceptionHandler
+            // already logs: Warning for domain errors, Error with the exception for real 500s.
+            .MinimumLevel.Override("Microsoft.AspNetCore.Diagnostics.ExceptionHandlerMiddleware", LogEventLevel.Fatal)
             .MinimumLevel.Override("Microsoft.EntityFrameworkCore", LogEventLevel.Warning)
             .ReadFrom.Configuration(context.Configuration)
             .ReadFrom.Services(services)

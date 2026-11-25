@@ -41,6 +41,8 @@ public sealed class AppDbContext
 
     public DbSet<TicketType> TicketTypes => Set<TicketType>();
 
+    public DbSet<EventSlot> EventSlots => Set<EventSlot>();
+
     /// <summary>
     /// Data-protection keys (they sign email-confirmation and password-reset tokens). Stored in the
     /// database so tokens stay valid across restarts and every API instance shares the same keys.

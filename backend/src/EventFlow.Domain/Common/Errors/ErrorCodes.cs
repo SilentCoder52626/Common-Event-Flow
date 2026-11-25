@@ -48,6 +48,8 @@ public static class ErrorCodes
     // Inventory
     public const string TicketsNotUsed = "TICKETS_NOT_USED";
     public const string TicketInUse = "TICKET_IN_USE";
+    public const string SlotsNotUsed = "SLOTS_NOT_USED";
+    public const string SlotInUse = "SLOT_IN_USE";
 
     /// <summary>The record changed since the client read it; reload and reapply the edit.</summary>
     public const string StaleVersion = "STALE_VERSION";

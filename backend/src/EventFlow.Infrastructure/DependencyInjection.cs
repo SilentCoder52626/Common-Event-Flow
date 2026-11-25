@@ -126,6 +126,7 @@ public static class DependencyInjection
         services.AddScoped<IEventMediaService, EventMediaService>();
         services.AddScoped<IEventPolicyService, EventPolicyService>();
         services.AddScoped<ITicketTypeService, TicketTypeService>();
+        services.AddScoped<ISlotService, SlotService>();
         return services;
     }
 

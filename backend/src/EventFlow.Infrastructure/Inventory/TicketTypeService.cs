@@ -47,14 +47,14 @@ public sealed class TicketTypeService : ITicketTypeService
         await _access.EnsureAsync(organizerUserId, eventId, EventOperation.ManageInventory, cancellationToken);
         var evt = await LoadEventAsync(eventId, cancellationToken);
 
-        var siblings = await _db.TicketTypes.AsNoTracking()
+        var sortOrders = await _db.TicketTypes.AsNoTracking()
             .Where(t => t.EventId == eventId)
-            .Select(t => new { t.CurrencyCode, t.SortOrder })
+            .Select(t => t.SortOrder)
             .ToListAsync(cancellationToken);
 
         var ticket = TicketType.Create(
-            evt, details, Rules(siblings.Select(s => s.CurrencyCode).FirstOrDefault()),
-            sortOrder: siblings.Count == 0 ? 0 : siblings.Max(s => s.SortOrder) + 1);
+            evt, details, Rules(await EventCurrency.OfAsync(_db, eventId, null, cancellationToken)),
+            sortOrder: sortOrders.Count == 0 ? 0 : sortOrders.Max() + 1);
 
         _db.TicketTypes.Add(ticket);
         _audit.Record(AuditActions.TicketCreated, nameof(TicketType), ticket.Id, after: Snapshot(ticket));
@@ -85,10 +85,7 @@ public sealed class TicketTypeService : ITicketTypeService
         }
         _db.Entry(ticket).Property(t => t.ConcurrencyStamp).OriginalValue = expected;
 
-        var otherCurrency = await _db.TicketTypes.AsNoTracking()
-            .Where(t => t.EventId == eventId && t.Id != ticketTypeId)
-            .Select(t => t.CurrencyCode)
-            .FirstOrDefaultAsync(cancellationToken);
+        var otherCurrency = await EventCurrency.OfAsync(_db, eventId, ticketTypeId, cancellationToken);
 
         var before = Snapshot(ticket);
         ticket.Update(evt, details, Rules(otherCurrency));
@@ -129,7 +126,7 @@ public sealed class TicketTypeService : ITicketTypeService
         await _db.SaveChangesAsync(cancellationToken);
     }
 
-    private TicketRules Rules(string? eventCurrency) => new(_currencies.EffectiveCurrencies(), eventCurrency);
+    private InventoryRules Rules(string? eventCurrency) => new(_currencies.EffectiveCurrencies(), eventCurrency);
 
     private async Task<Event> LoadEventAsync(Guid eventId, CancellationToken cancellationToken) =>
         await _db.Events.AsNoTracking().SingleAsync(e => e.Id == eventId, cancellationToken);

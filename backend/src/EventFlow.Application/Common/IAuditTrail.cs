@@ -29,6 +29,10 @@ public static class AuditActions
     public const string TicketCreated = "ticket.created";
     public const string TicketUpdated = "ticket.updated";
     public const string TicketDeleted = "ticket.deleted";
+    public const string SlotCreated = "slot.created";
+    public const string SlotUpdated = "slot.updated";
+    public const string SlotCancelled = "slot.cancelled";
+    public const string SlotDeleted = "slot.deleted";
     public const string CategoryCreated = "category.created";
     public const string CategoryUpdated = "category.updated";
     public const string RoleGranted = "role.granted";

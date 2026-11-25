@@ -11,7 +11,7 @@ namespace EventFlow.UnitTests.Inventory;
 public class TicketTypeTests
 {
     private static readonly DateTimeOffset Now = new(2027, 1, 10, 0, 0, 0, TimeSpan.Zero);
-    private static readonly TicketRules Npr = new(["NPR"], null);
+    private static readonly InventoryRules Npr = new(["NPR"], null);
 
     // Event: 20 Mar 2027, 18:00-21:00 Kathmandu (12:15-15:15 UTC).
     internal static Event Draft(BookingModel model = BookingModel.TicketsOnly) =>
@@ -72,7 +72,7 @@ public class TicketTypeTests
         TicketType.Create(Draft(), Details(price: 499.99m), Npr, 0).Price.Should().Be(499.99m);
         ErrorsOf(() => TicketType.Create(Draft(), Details(price: 499.995m), Npr, 0)).Should().ContainKey("price");
 
-        var yen = new TicketRules(["JPY"], null);
+        var yen = new InventoryRules(["JPY"], null);
         ErrorsOf(() => TicketType.Create(Draft(), Details(price: 1000.5m, currency: "JPY"), yen, 0)).Should().ContainKey("price");
         TicketType.Create(Draft(), Details(price: 1000m, currency: "JPY"), yen, 0).Price.Should().Be(1000m);
     }
@@ -86,7 +86,7 @@ public class TicketTypeTests
 
     [Fact]
     public void All_tickets_of_an_event_share_one_currency()
-        => ErrorsOf(() => TicketType.Create(Draft(), Details(currency: "INR"), new TicketRules(["NPR", "INR"], "NPR"), 1))
+        => ErrorsOf(() => TicketType.Create(Draft(), Details(currency: "INR"), new InventoryRules(["NPR", "INR"], "NPR"), 1))
             .Should().ContainKey("currencyCode");
 
     [Theory]
@@ -155,7 +155,7 @@ public class TicketTypeTests
     public void The_currency_is_locked_once_the_event_has_been_published()
     {
         var evt = Draft();
-        var both = new TicketRules(["NPR", "INR"], null);
+        var both = new InventoryRules(["NPR", "INR"], null);
         var ticket = TicketType.Create(evt, Details(), both, 0);
         evt.Publish(Now, true, true);
 

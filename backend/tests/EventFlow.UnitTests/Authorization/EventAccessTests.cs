@@ -129,11 +129,16 @@ public sealed class EventAccessTests : IAsyncDisposable
                         _host.Get<AppDbContext>(), new SpyGuard(), _host.Get<IAuditTrail>(),
                         Microsoft.Extensions.Options.Options.Create(new EventFlow.Application.Inventory.CurrencyOptions()),
                         NullLogger<EventFlow.Infrastructure.Inventory.TicketTypeService>.Instance)
-                    : throw new InvalidOperationException($"Add a factory for {service.Name}.");
+                    : service == typeof(EventFlow.Application.Inventory.ISlotService)
+                        ? new EventFlow.Infrastructure.Inventory.SlotService(
+                            _host.Get<AppDbContext>(), new SpyGuard(), _host.Get<IAuditTrail>(),
+                            Microsoft.Extensions.Options.Options.Create(new EventFlow.Application.Inventory.CurrencyOptions()),
+                            TimeProvider.System, NullLogger<EventFlow.Infrastructure.Inventory.SlotService>.Instance)
+                        : throw new InvalidOperationException($"Add a factory for {service.Name}.");
 
     private static readonly Type[] EventServices =
         [typeof(IOrganizerEventService), typeof(EventFlow.Application.Media.IEventMediaService), typeof(IEventPolicyService),
-         typeof(EventFlow.Application.Inventory.ITicketTypeService)];
+         typeof(EventFlow.Application.Inventory.ITicketTypeService), typeof(EventFlow.Application.Inventory.ISlotService)];
 
     public static TheoryData<string, string> EventSpecificMethods()
     {
@@ -164,7 +169,7 @@ public sealed class EventAccessTests : IAsyncDisposable
 
     [Fact]
     public void The_convention_test_actually_covers_methods()
-        => EventSpecificMethods().Count.Should().BeGreaterThanOrEqualTo(16);
+        => EventSpecificMethods().Count.Should().BeGreaterThanOrEqualTo(22);
 
     private static object? DefaultFor(ParameterInfo p) =>
         p.ParameterType == typeof(Guid) ? Guid.NewGuid()
