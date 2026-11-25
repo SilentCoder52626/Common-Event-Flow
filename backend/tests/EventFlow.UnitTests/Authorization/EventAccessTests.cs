@@ -121,10 +121,12 @@ public sealed class EventAccessTests : IAsyncDisposable
             ? new EventFlow.Infrastructure.Media.EventMediaService(
                 _host.Get<AppDbContext>(), new SpyGuard(), new InMemoryFileStorage(),
                 NullLogger<EventFlow.Infrastructure.Media.EventMediaService>.Instance)
-            : throw new InvalidOperationException($"Add a factory for {service.Name}.");
+            : service == typeof(IEventPolicyService)
+                ? new EventPolicyService(_host.Get<AppDbContext>(), new SpyGuard(), NullLogger<EventPolicyService>.Instance)
+                : throw new InvalidOperationException($"Add a factory for {service.Name}.");
 
     private static readonly Type[] EventServices =
-        [typeof(IOrganizerEventService), typeof(EventFlow.Application.Media.IEventMediaService)];
+        [typeof(IOrganizerEventService), typeof(EventFlow.Application.Media.IEventMediaService), typeof(IEventPolicyService)];
 
     public static TheoryData<string, string> EventSpecificMethods()
     {
@@ -155,7 +157,7 @@ public sealed class EventAccessTests : IAsyncDisposable
 
     [Fact]
     public void The_convention_test_actually_covers_methods()
-        => EventSpecificMethods().Count.Should().BeGreaterThanOrEqualTo(10);
+        => EventSpecificMethods().Count.Should().BeGreaterThanOrEqualTo(12);
 
     private static object? DefaultFor(ParameterInfo p) =>
         p.ParameterType == typeof(Guid) ? Guid.NewGuid()

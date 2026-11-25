@@ -26,7 +26,8 @@ public sealed record PublicEventView(
     VenueView? Venue,
     PublicOnlineAccessView? Online,
     EventFlow.Application.Media.MediaView? CoverImage,
-    IReadOnlyList<EventFlow.Application.Media.MediaView> Gallery);
+    IReadOnlyList<EventFlow.Application.Media.MediaView> Gallery,
+    PublicPolicyView? Policy);
 
 /// <summary>Public side of online access: which platform, and that the link comes with a booking.</summary>
 public sealed record PublicOnlineAccessView(MeetingPlatform Platform, bool JoinDetailsSharedAfterBooking);

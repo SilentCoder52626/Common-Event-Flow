@@ -10,7 +10,8 @@ namespace EventFlow.Application.Catalog;
 /// </summary>
 public static class EventMappings
 {
-    public static OrganizerEventView ToOrganizerView(Event e, EventCategory category, IReadOnlyCollection<EventMedia>? media = null) => new(
+    public static OrganizerEventView ToOrganizerView(
+        Event e, EventCategory category, IReadOnlyCollection<EventMedia>? media = null, EventPolicy? policy = null) => new(
         e.Id,
         e.Slug,
         e.Title,
@@ -32,6 +33,7 @@ public static class EventMappings
         e.Online is { } o ? new OrganizerOnlineAccessView(o.Platform, o.JoinUrl, o.JoinInstructions) : null,
         Cover(media),
         Gallery(media),
+        policy is null ? null : ToPolicyView(policy),
         e.MissingForPublish(),
         EventStatusRules.NextStatuses(e.Status),
         e.PublishedAtUtc,
@@ -42,7 +44,8 @@ public static class EventMappings
         e.ConcurrencyStamp.ToString("N"));
 
     /// <summary>Public view: never includes the join link, join instructions or owner details.</summary>
-    public static PublicEventView ToPublicView(Event e, EventCategory category, IReadOnlyCollection<EventMedia>? media = null) => new(
+    public static PublicEventView ToPublicView(
+        Event e, EventCategory category, IReadOnlyCollection<EventMedia>? media = null, EventPolicy? policy = null) => new(
         e.Id,
         e.Slug,
         e.Title,
@@ -61,7 +64,14 @@ public static class EventMappings
         ToVenueView(e.Venue),
         e.Online is { } o ? new PublicOnlineAccessView(o.Platform, JoinDetailsSharedAfterBooking: true) : null,
         Cover(media),
-        Gallery(media));
+        Gallery(media),
+        policy is null
+            ? null
+            : new PublicPolicyView(policy.AttendeeCancellationAllowed, policy.CancellationDeadlineHours, policy.RefundPercent, policy.Terms, policy.Describe()));
+
+    public static EventPolicyView ToPolicyView(EventPolicy p) => new(
+        p.Id, p.Version, p.AttendeeCancellationAllowed, p.CancellationDeadlineHours, p.RefundPercent,
+        p.OrganizerMayCancelBookings, p.ReleaseInventoryOnCancellation, p.Terms, p.Describe(), p.CreatedAtUtc);
 
     public static EventInstant Instant(DateTimeOffset utc, string timeZoneId)
     {

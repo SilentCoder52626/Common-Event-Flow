@@ -43,6 +43,7 @@ public sealed class OrganizerEventService : IOrganizerEventService
         }
 
         _db.Events.Add(draft);
+        _db.EventPolicies.Add(EventPolicy.CreateDefault(draft.Id)); // every event has a policy from the start
         for (var attempt = 1; ; attempt++)
         {
             try
@@ -256,9 +257,10 @@ public sealed class OrganizerEventService : IOrganizerEventService
 
     private OrganizerEventView ToView(Event e, EventCategory category)
     {
-        // Small, per-event list (cover + at most 10 gallery images).
+        // Small, per-event lists (cover + at most 10 gallery images; the newest policy version).
         var media = _db.EventMedia.AsNoTracking().Where(m => m.EventId == e.Id).ToList();
-        return EventMappings.ToOrganizerView(e, category, media);
+        var policy = _db.EventPolicies.AsNoTracking().Where(p => p.EventId == e.Id).OrderByDescending(p => p.Version).FirstOrDefault();
+        return EventMappings.ToOrganizerView(e, category, media, policy);
     }
 
     private static EventInstant Instant(DateTimeOffset utc, string timeZoneId) => EventMappings.Instant(utc, timeZoneId);

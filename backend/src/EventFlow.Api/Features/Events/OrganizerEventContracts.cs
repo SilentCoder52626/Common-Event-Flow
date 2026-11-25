@@ -134,6 +134,7 @@ public sealed record OrganizerEventResponse(
     OrganizerOnlineAccessResponse? Online,
     MediaResponse? CoverImage,
     IReadOnlyList<MediaResponse> Gallery,
+    EventPolicyResponse? Policy,
     IReadOnlyList<string> MissingForPublish,
     IReadOnlyList<EventStatus> NextStatuses,
     DateTimeOffset? PublishedAtUtc,
@@ -154,6 +155,7 @@ public sealed record OrganizerEventResponse(
         v.Online is { } o ? new OrganizerOnlineAccessResponse(o.Platform, o.JoinUrl, o.JoinInstructions) : null,
         MediaResponse.FromOptional(v.CoverImage),
         v.Gallery.Select(MediaResponse.From).ToList(),
+        EventPolicyResponse.FromOptional(v.Policy),
         v.MissingForPublish, v.NextStatuses, v.PublishedAtUtc, v.CancelledAtUtc, v.CancellationReason,
         v.CreatedAtUtc, v.UpdatedAtUtc, v.Version);
 }
@@ -220,4 +222,50 @@ public sealed record MediaResponse(Guid Id, string Url, int Width, int Height, s
     public static MediaResponse From(MediaView m) => new(m.Id, m.Url, m.Width, m.Height, m.ContentType);
 
     public static MediaResponse? FromOptional(MediaView? m) => m is null ? null : From(m);
+}
+
+public sealed record EventPolicyResponse(
+    Guid Id,
+    int Version,
+    bool AttendeeCancellationAllowed,
+    int? CancellationDeadlineHours,
+    int RefundPercent,
+    bool OrganizerMayCancelBookings,
+    bool ReleaseInventoryOnCancellation,
+    string? Terms,
+    string Summary,
+    DateTimeOffset CreatedAtUtc)
+{
+    public static EventPolicyResponse From(EventPolicyView p) => new(
+        p.Id, p.Version, p.AttendeeCancellationAllowed, p.CancellationDeadlineHours, p.RefundPercent,
+        p.OrganizerMayCancelBookings, p.ReleaseInventoryOnCancellation, p.Terms, p.Summary, p.CreatedAtUtc);
+
+    public static EventPolicyResponse? FromOptional(EventPolicyView? p) => p is null ? null : From(p);
+}
+
+/// <summary>New policy settings. <see cref="Version"/> is the policy version you are replacing.</summary>
+public sealed class UpdatePolicyRequest
+{
+    public Guid EventId { get; set; }
+
+    /// <summary>The current policy "version" (an integer) from your last read.</summary>
+    public int? Version { get; set; }
+
+    public bool AttendeeCancellationAllowed { get; set; }
+
+    /// <summary>Attendees may cancel until this many hours before the start (when cancellation is allowed).</summary>
+    public int? CancellationDeadlineHours { get; set; }
+
+    /// <summary>0-100: share refunded when an attendee cancels in time.</summary>
+    public int RefundPercent { get; set; }
+
+    public bool OrganizerMayCancelBookings { get; set; } = true;
+
+    public bool ReleaseInventoryOnCancellation { get; set; } = true;
+
+    public string? Terms { get; set; }
+
+    public EventFlow.Domain.Catalog.PolicyDetails ToDetails() => new(
+        AttendeeCancellationAllowed, CancellationDeadlineHours, RefundPercent,
+        OrganizerMayCancelBookings, ReleaseInventoryOnCancellation, Terms);
 }

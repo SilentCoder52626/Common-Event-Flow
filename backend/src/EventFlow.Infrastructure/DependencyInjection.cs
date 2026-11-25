@@ -119,6 +119,7 @@ public static class DependencyInjection
         services.AddSingleton<IAuthorizationHandler, EventAccessHandler>();
         services.AddScoped<IEventAccessGuard, EventAccessGuard>();
         services.AddScoped<IEventMediaService, EventMediaService>();
+        services.AddScoped<IEventPolicyService, EventPolicyService>();
         return services;
     }
 

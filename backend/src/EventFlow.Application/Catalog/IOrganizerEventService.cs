@@ -71,6 +71,7 @@ public sealed record OrganizerEventView(
     OrganizerOnlineAccessView? Online,
     EventFlow.Application.Media.MediaView? CoverImage,
     IReadOnlyList<EventFlow.Application.Media.MediaView> Gallery,
+    EventPolicyView? Policy,
     IReadOnlyList<string> MissingForPublish,
     IReadOnlyList<EventStatus> NextStatuses,
     DateTimeOffset? PublishedAtUtc,

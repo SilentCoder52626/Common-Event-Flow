@@ -389,6 +389,62 @@ namespace EventFlow.Infrastructure.Persistence.Migrations
                     b.ToTable("EventMedia", "catalog");
                 });
 
+            modelBuilder.Entity("EventFlow.Domain.Catalog.EventPolicy", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("AttendeeCancellationAllowed")
+                        .HasColumnType("bit");
+
+                    b.Property<int?>("CancellationDeadlineHours")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid?>("CreatedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("EventId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("OrganizerMayCancelBookings")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("RefundPercent")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("ReleaseInventoryOnCancellation")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Terms")
+                        .HasMaxLength(5000)
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTimeOffset?>("UpdatedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid?>("UpdatedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EventId", "Version")
+                        .IsUnique();
+
+                    b.ToTable("EventPolicies", "catalog", t =>
+                        {
+                            t.HasCheckConstraint("CK_EventPolicies_RefundPercent", "[RefundPercent] BETWEEN 0 AND 100");
+
+                            t.HasCheckConstraint("CK_EventPolicies_Version", "[Version] >= 1");
+                        });
+                });
+
             modelBuilder.Entity("EventFlow.Domain.Organizers.OrganizerProfile", b =>
                 {
                     b.Property<Guid>("Id")
@@ -872,6 +928,15 @@ namespace EventFlow.Infrastructure.Persistence.Migrations
                 });
 
             modelBuilder.Entity("EventFlow.Domain.Catalog.EventMedia", b =>
+                {
+                    b.HasOne("EventFlow.Domain.Catalog.Event", null)
+                        .WithMany()
+                        .HasForeignKey("EventId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("EventFlow.Domain.Catalog.EventPolicy", b =>
                 {
                     b.HasOne("EventFlow.Domain.Catalog.Event", null)
                         .WithMany()
