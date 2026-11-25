@@ -3,7 +3,11 @@ using EventFlow.Domain.Catalog;
 
 namespace EventFlow.Application.Catalog;
 
-/// <summary>Events from the organizer's side (FR-EVT-01, FR-ORG-04). Failures throw DomainException.</summary>
+/// <summary>
+/// Events from the organizer's side (FR-EVT-01, FR-ORG-04). Every method that takes an event id
+/// checks <see cref="IEventAccessGuard"/> first (404 if missing, 403 FORBIDDEN_EVENT_ACCESS if not
+/// allowed). Failures throw DomainException.
+/// </summary>
 public interface IOrganizerEventService
 {
     /// <summary>Creates a draft owned by the organizer. The category must exist and be active.</summary>

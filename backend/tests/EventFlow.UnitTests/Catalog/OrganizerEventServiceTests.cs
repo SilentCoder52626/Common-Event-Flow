@@ -56,7 +56,7 @@ public sealed class OrganizerEventServiceTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task Other_users_cannot_see_someone_elses_draft()
+    public async Task Other_users_are_forbidden_from_someone_elses_draft()
     {
         var owner = await OrganizerAsync();
         var other = (await _host.RegisterAsync("bikash@example.com")).Id;
@@ -64,7 +64,8 @@ public sealed class OrganizerEventServiceTests : IAsyncDisposable
 
         var error = await FailsAsync(() => Events.GetAsync(other, created.Id, CancellationToken.None));
 
-        error.Type.Should().Be(ErrorType.NotFound);
+        error.Code.Should().Be(ErrorCodes.ForbiddenEventAccess);
+        error.Type.Should().Be(ErrorType.Forbidden);
         (await Events.ListAsync(other, new PageRequest(), CancellationToken.None)).TotalCount.Should().Be(0);
     }
 
@@ -161,7 +162,8 @@ public sealed class OrganizerEventServiceTests : IAsyncDisposable
         var created = await Events.CreateDraftAsync(owner, Draft(), CancellationToken.None);
 
         (await FailsAsync(() => Events.SetLocationAsync(other, created.Id, EventMode.Online, null, EventLocationTests.Online(), CancellationToken.None)))
-            .Type.Should().Be(ErrorType.NotFound);
+            .Code.Should().Be(ErrorCodes.ForbiddenEventAccess);
+        (await Events.GetAsync(owner, created.Id, CancellationToken.None)).Mode.Should().Be(EventMode.Physical, "nothing changed");
     }
 
     [Fact]

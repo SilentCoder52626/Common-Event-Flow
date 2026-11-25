@@ -13,12 +13,15 @@ public sealed class OrganizerEventService : IOrganizerEventService
     private const int SlugAttempts = 3;
 
     private readonly AppDbContext _db;
+    private readonly IEventAccessGuard _access;
     private readonly TimeProvider _clock;
     private readonly ILogger<OrganizerEventService> _logger;
 
-    public OrganizerEventService(AppDbContext db, TimeProvider clock, ILogger<OrganizerEventService> logger)
+    public OrganizerEventService(
+        AppDbContext db, IEventAccessGuard access, TimeProvider clock, ILogger<OrganizerEventService> logger)
     {
         _db = db;
+        _access = access;
         _clock = clock;
         _logger = logger;
     }
@@ -65,12 +68,12 @@ public sealed class OrganizerEventService : IOrganizerEventService
 
     public async Task<OrganizerEventView> GetAsync(Guid organizerUserId, Guid eventId, CancellationToken cancellationToken)
     {
-        // Filtering by owner means another organizer's event looks exactly like a missing one.
-        // Phase 2.4 replaces this with resource-based authorization (403 FORBIDDEN_EVENT_ACCESS).
+        await _access.EnsureAsync(organizerUserId, eventId, EventOperation.View, cancellationToken);
+
         var found = await (
                 from e in _db.Events.AsNoTracking()
-                join c in _db.EventCategories.AsNoTracking() on e.CategoryId equals c.Id
-                where e.Id == eventId && e.OrganizerUserId == organizerUserId
+                join c in _db.EventCategories on e.CategoryId equals c.Id
+                where e.Id == eventId
                 select new { Event = e, Category = c })
             .SingleOrDefaultAsync(cancellationToken)
             ?? throw new DomainException(ErrorCodes.NotFound, "Event not found.", ErrorType.NotFound);
@@ -104,10 +107,11 @@ public sealed class OrganizerEventService : IOrganizerEventService
         Guid organizerUserId, Guid eventId, EventMode? mode, VenueDetails? venue, OnlineAccessDetails? online,
         CancellationToken cancellationToken)
     {
+        await _access.EnsureAsync(organizerUserId, eventId, EventOperation.EditDetails, cancellationToken);
+
         // Tracked query on its own: AsNoTracking anywhere in a query applies to the whole query,
         // and an untracked event would silently lose the venue/online row changes below.
-        var evt = await _db.Events
-            .SingleOrDefaultAsync(e => e.Id == eventId && e.OrganizerUserId == organizerUserId, cancellationToken)
+        var evt = await _db.Events.SingleOrDefaultAsync(e => e.Id == eventId, cancellationToken)
             ?? throw new DomainException(ErrorCodes.NotFound, "Event not found.", ErrorType.NotFound);
 
         evt.SetLocation(mode, venue, online);

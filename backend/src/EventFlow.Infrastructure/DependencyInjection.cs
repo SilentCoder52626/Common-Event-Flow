@@ -2,6 +2,7 @@ using EventFlow.Application.Catalog;
 using EventFlow.Application.Common.Email;
 using EventFlow.Application.Identity;
 using EventFlow.Application.Organizers;
+using EventFlow.Infrastructure.Authorization;
 using EventFlow.Infrastructure.Catalog;
 using EventFlow.Infrastructure.Email;
 using EventFlow.Infrastructure.Identity;
@@ -10,6 +11,7 @@ using EventFlow.Infrastructure.Identity.Tokens;
 using EventFlow.Infrastructure.Organizers;
 using EventFlow.Infrastructure.Persistence;
 using EventFlow.Infrastructure.Persistence.Interceptors;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -107,6 +109,11 @@ public static class DependencyInjection
         services.AddScoped<IOrganizerProfileService, OrganizerProfileService>();
         services.AddScoped<ICategoryService, CategoryService>();
         services.AddScoped<IOrganizerEventService, OrganizerEventService>();
+
+        // Resource-based event authorization (PRD §4.6).
+        services.AddAuthorizationCore();
+        services.AddSingleton<IAuthorizationHandler, EventAccessHandler>();
+        services.AddScoped<IEventAccessGuard, EventAccessGuard>();
         return services;
     }
 

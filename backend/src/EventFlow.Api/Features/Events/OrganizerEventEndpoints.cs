@@ -60,8 +60,15 @@ public sealed class GetOrganizerEventEndpoint : Endpoint<GetEventRequest, Organi
     {
         Get("/organizer/events/{eventId:guid}");
         Version(1);
-        Description(b => b.WithTags("Organizer events").ProducesProblemDetails(StatusCodes.Status404NotFound));
-        Summary(s => s.Summary = "Get one of my events, including drafts.");
+        Description(b => b
+            .WithTags("Organizer events")
+            .ProducesProblemDetails(StatusCodes.Status403Forbidden)
+            .ProducesProblemDetails(StatusCodes.Status404NotFound));
+        Summary(s =>
+        {
+            s.Summary = "Get one of my events, including drafts.";
+            s.Description = "403 FORBIDDEN_EVENT_ACCESS if the event belongs to someone else.";
+        });
     }
 
     public override async Task HandleAsync(GetEventRequest req, CancellationToken ct) =>
@@ -125,6 +132,7 @@ public sealed class SetEventLocationEndpoint : Endpoint<SetEventLocationRequest,
         Description(b => b
             .WithTags("Organizer events")
             .ProducesProblemDetails(StatusCodes.Status400BadRequest)
+            .ProducesProblemDetails(StatusCodes.Status403Forbidden)
             .ProducesProblemDetails(StatusCodes.Status404NotFound));
         Summary(s =>
         {
