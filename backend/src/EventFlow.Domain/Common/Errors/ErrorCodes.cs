@@ -45,6 +45,10 @@ public static class ErrorCodes
     public const string InvalidImage = "INVALID_IMAGE";
     public const string GalleryFull = "GALLERY_FULL";
 
+    // Inventory
+    public const string TicketsNotUsed = "TICKETS_NOT_USED";
+    public const string TicketInUse = "TICKET_IN_USE";
+
     /// <summary>The record changed since the client read it; reload and reapply the edit.</summary>
     public const string StaleVersion = "STALE_VERSION";
 

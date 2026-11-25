@@ -52,12 +52,12 @@ namespace EventFlow.Infrastructure.Persistence.Migrations
                 unique: true);
 
             // Every event has a policy: give events created before this migration the default
-            // version 1 (cancel until 24 h before, full refund), matching EventPolicy.CreateDefault.
+            // version 1 (cancel until 24 h before, no refund), matching EventPolicy.CreateDefault.
             migrationBuilder.Sql(@"
 INSERT INTO [catalog].[EventPolicies]
     (Id, EventId, Version, AttendeeCancellationAllowed, CancellationDeadlineHours, RefundPercent,
      OrganizerMayCancelBookings, ReleaseInventoryOnCancellation, Terms, CreatedAtUtc)
-SELECT NEWID(), e.Id, 1, 1, 24, 100, 1, 1, NULL, SYSDATETIMEOFFSET()
+SELECT NEWID(), e.Id, 1, 1, 24, 0, 1, 1, NULL, SYSDATETIMEOFFSET()
 FROM [catalog].[Events] e
 WHERE NOT EXISTS (SELECT 1 FROM [catalog].[EventPolicies] p WHERE p.EventId = e.Id);");
         }

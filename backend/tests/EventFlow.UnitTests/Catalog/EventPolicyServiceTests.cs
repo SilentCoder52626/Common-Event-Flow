@@ -39,7 +39,7 @@ public sealed class EventPolicyServiceTests : IAsyncDisposable
         var (owner, e) = await EventAsync();
 
         e.Policy!.Version.Should().Be(1);
-        e.Policy.Summary.Should().StartWith("Free cancellation until 24 hours");
+        e.Policy.Summary.Should().Be("Cancellation allowed until 24 hours before the event starts, without a refund.");
         (await Policies.GetAsync(owner, e.Id, CancellationToken.None)).Should().BeEquivalentTo(e.Policy);
     }
 
@@ -54,7 +54,7 @@ public sealed class EventPolicyServiceTests : IAsyncDisposable
         v2.Summary.Should().Be("Cancellation allowed until 3 days before the event starts, without a refund.");
         var versions = await _host.Get<AppDbContext>().EventPolicies.AsNoTracking()
             .Where(p => p.EventId == e.Id).OrderBy(p => p.Version).ToListAsync();
-        versions.Select(p => p.RefundPercent).Should().Equal(100, 0);
+        versions.Select(p => p.CancellationDeadlineHours).Should().Equal(24, 72);
         (await _host.Get<IOrganizerEventService>().GetAsync(owner, e.Id, CancellationToken.None)).Policy!.Version.Should().Be(2);
     }
 

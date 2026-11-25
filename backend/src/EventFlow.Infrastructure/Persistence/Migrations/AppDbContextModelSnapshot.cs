@@ -445,6 +445,91 @@ namespace EventFlow.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("EventFlow.Domain.Inventory.TicketType", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("AllocatedQuantity")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("ConcurrencyStamp")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid?>("CreatedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("CurrencyCode")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .IsUnicode(false)
+                        .HasColumnType("char(3)")
+                        .IsFixedLength();
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<Guid>("EventId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("IsComplimentary")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("MaxPerOrder")
+                        .HasColumnType("int");
+
+                    b.Property<int>("MinPerOrder")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<decimal>("Price")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<DateTimeOffset?>("SalesEndAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset?>("SalesStartAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<DateTimeOffset?>("UpdatedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid?>("UpdatedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EventId", "SortOrder");
+
+                    b.ToTable("TicketTypes", "inventory", t =>
+                        {
+                            t.HasCheckConstraint("CK_TicketTypes_PerOrderRange", "[MinPerOrder] >= 1 AND [MaxPerOrder] >= [MinPerOrder]");
+
+                            t.HasCheckConstraint("CK_TicketTypes_PriceNotNegative", "[Price] >= 0");
+
+                            t.HasCheckConstraint("CK_TicketTypes_QuantityPositive", "[AllocatedQuantity] > 0");
+                        });
+                });
+
             modelBuilder.Entity("EventFlow.Domain.Organizers.OrganizerProfile", b =>
                 {
                     b.Property<Guid>("Id")
@@ -986,6 +1071,15 @@ namespace EventFlow.Infrastructure.Persistence.Migrations
                 });
 
             modelBuilder.Entity("EventFlow.Domain.Catalog.EventPolicy", b =>
+                {
+                    b.HasOne("EventFlow.Domain.Catalog.Event", null)
+                        .WithMany()
+                        .HasForeignKey("EventId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("EventFlow.Domain.Inventory.TicketType", b =>
                 {
                     b.HasOne("EventFlow.Domain.Catalog.Event", null)
                         .WithMany()

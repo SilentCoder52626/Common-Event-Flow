@@ -152,12 +152,12 @@ public sealed class AuditTrailTests : IAsyncDisposable
         var (owner, e) = await EventAsync();
 
         await _host.Get<IEventPolicyService>().UpdateAsync(
-            owner, e.Id, 1, new PolicyDetails(true, 72, 0, true, false, "No refunds."), CancellationToken.None);
+            owner, e.Id, 1, new PolicyDetails(true, 72, 50, true, false, "Half refund."), CancellationToken.None);
 
         var entry = (await EntriesAsync(AuditActions.EventPolicyChanged)).Single();
-        Json(entry.BeforeJson).GetProperty("refundPercent").GetInt32().Should().Be(100);
+        Json(entry.BeforeJson).GetProperty("refundPercent").GetInt32().Should().Be(0);
         Json(entry.AfterJson).GetProperty("version").GetInt32().Should().Be(2);
-        Json(entry.AfterJson).GetProperty("refundPercent").GetInt32().Should().Be(0);
+        Json(entry.AfterJson).GetProperty("refundPercent").GetInt32().Should().Be(50);
     }
 
     [Fact]

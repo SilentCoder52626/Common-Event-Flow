@@ -14,16 +14,16 @@ public class EventPolicyTests
         new(allowed, hours, refund, organizerMayCancel, release, terms);
 
     [Fact]
-    public void The_default_policy_allows_cancelling_until_24_hours_before_with_a_full_refund()
+    public void The_default_policy_allows_cancelling_until_24_hours_before_without_a_refund()
     {
         var policy = EventPolicy.CreateDefault(EventId);
 
         policy.Version.Should().Be(1);
         policy.CancellationDeadlineHours.Should().Be(24);
-        policy.RefundPercent.Should().Be(100);
+        policy.RefundPercent.Should().Be(0, "refunds are opt-in for organizers");
         policy.OrganizerMayCancelBookings.Should().BeTrue();
         policy.ReleaseInventoryOnCancellation.Should().BeTrue();
-        policy.Describe().Should().Be("Free cancellation until 24 hours before the event starts (full refund).");
+        policy.Describe().Should().Be("Cancellation allowed until 24 hours before the event starts, without a refund.");
     }
 
     [Fact]
@@ -38,7 +38,7 @@ public class EventPolicyTests
         v2.EventId.Should().Be(EventId);
         v2.RefundPercent.Should().Be(80);
         v2.Terms.Should().Be("Bring your ticket.");
-        v1.RefundPercent.Should().Be(100, "earlier versions are never modified");
+        v1.RefundPercent.Should().Be(0, "earlier versions are never modified");
         v2.Next(Details()).Version.Should().Be(3);
     }
 

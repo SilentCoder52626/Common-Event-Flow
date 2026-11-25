@@ -35,7 +35,7 @@ public class AppDbContextModelTests
                 "organizers.OrganizerProfiles",
                 "catalog.EventCategories", "catalog.Events", "catalog.EventVenues", "catalog.EventOnlineAccess",
                 "catalog.EventMedia", "catalog.EventPolicies",
-                "audit.AuditLog");
+                "audit.AuditLog", "inventory.TicketTypes");
     }
 
     [Fact]

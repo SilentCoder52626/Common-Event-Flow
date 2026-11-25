@@ -47,14 +47,18 @@ public sealed class EventPolicy : AuditableEntity
 
     public string? Terms { get; private set; }
 
-    /// <summary>The policy every new event starts with: cancel until 24 h before, full refund.</summary>
+    /// <summary>
+    /// The policy every new event starts with: attendees may cancel until 24 h before the start,
+    /// without a refund. Deliberately cautious (product decision on PRD open decision 8): an
+    /// organizer who never reviews the policy does not owe refunds; they opt in to refunds.
+    /// </summary>
     public static EventPolicy CreateDefault(Guid eventId) => new()
     {
         EventId = eventId,
         Version = 1,
         AttendeeCancellationAllowed = true,
         CancellationDeadlineHours = DefaultDeadlineHours,
-        RefundPercent = 100,
+        RefundPercent = 0,
         OrganizerMayCancelBookings = true,
         ReleaseInventoryOnCancellation = true,
     };

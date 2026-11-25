@@ -1,4 +1,5 @@
 using EventFlow.Domain.Catalog;
+using EventFlow.Domain.Inventory;
 using EventFlow.Domain.Organizers;
 using EventFlow.Infrastructure.Audit;
 using EventFlow.Infrastructure.Identity;
@@ -37,6 +38,8 @@ public sealed class AppDbContext
     public DbSet<EventPolicy> EventPolicies => Set<EventPolicy>();
 
     public DbSet<AuditEntry> AuditLog => Set<AuditEntry>();
+
+    public DbSet<TicketType> TicketTypes => Set<TicketType>();
 
     /// <summary>
     /// Data-protection keys (they sign email-confirmation and password-reset tokens). Stored in the
