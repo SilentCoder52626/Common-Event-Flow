@@ -51,7 +51,7 @@ public static class DependencyInjection
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(sqlConnectionString);
 
-        services.AddScoped<AuditableEntityInterceptor>();
+        services.AddSaveInterceptors();
         services.AddDbContext<AppDbContext>((sp, options) =>
         {
             options.UseSqlServer(sqlConnectionString, sql =>
@@ -61,7 +61,7 @@ public static class DependencyInjection
                 // through Database.CreateExecutionStrategy().ExecuteAsync(...) (needed from Phase 3.7).
                 sql.EnableRetryOnFailure(maxRetryCount: 3);
             });
-            options.AddInterceptors(sp.GetRequiredService<AuditableEntityInterceptor>());
+            options.UseSaveInterceptors(sp);
         });
         return services;
     }

@@ -179,3 +179,33 @@ public sealed class CancelEventRequest
     /// <summary>Shown to attendees, 10-500 characters.</summary>
     public string? Reason { get; set; }
 }
+
+/// <summary>
+/// Full replacement of an event's details (not its location, which has its own endpoint).
+/// <see cref="Version"/> must be the "version" from the last read of the event.
+/// </summary>
+public sealed class UpdateEventRequest
+{
+    public Guid EventId { get; set; }
+
+    /// <summary>The event's "version" when you loaded it; protects against overwriting someone else's change.</summary>
+    public string? Version { get; set; }
+
+    public string? Title { get; set; }
+    public string? Summary { get; set; }
+    public string? Description { get; set; }
+    public Guid? CategoryId { get; set; }
+    public EventFormat? Format { get; set; }
+    public string? TimeZoneId { get; set; }
+    public DateTime? StartsAtLocal { get; set; }
+    public DateTime? EndsAtLocal { get; set; }
+    public DateTime? BookingOpensAtLocal { get; set; }
+    public DateTime? BookingClosesAtLocal { get; set; }
+    public int? Capacity { get; set; }
+    public BookingModel? BookingModel { get; set; }
+    public SlotCapacityPolicy? SlotCapacityPolicy { get; set; }
+
+    public EventDraftDetails ToDetails() => new(
+        Title, Summary, Description, CategoryId, Format, Mode: null, TimeZoneId, StartsAtLocal, EndsAtLocal,
+        BookingOpensAtLocal, BookingClosesAtLocal, Capacity, BookingModel, SlotCapacityPolicy);
+}

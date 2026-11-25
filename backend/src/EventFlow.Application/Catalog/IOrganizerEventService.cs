@@ -19,6 +19,13 @@ public interface IOrganizerEventService
     /// <summary>The organizer's events, soonest first.</summary>
     Task<PagedResult<OrganizerEventSummary>> ListAsync(Guid organizerUserId, PageRequest page, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Replaces the event's details. <paramref name="version"/> must be the version the editor last
+    /// read; if the event changed since, STALE_VERSION (409) is thrown instead of overwriting.
+    /// </summary>
+    Task<OrganizerEventView> UpdateDetailsAsync(
+        Guid organizerUserId, Guid eventId, EventDraftDetails details, string? version, CancellationToken cancellationToken);
+
     /// <summary>Publishes or re-publishes; all blockers are reported together (EVENT_NOT_PUBLISHABLE).</summary>
     Task<OrganizerEventView> PublishAsync(Guid organizerUserId, Guid eventId, CancellationToken cancellationToken);
 

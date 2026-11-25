@@ -36,7 +36,7 @@ public static class EventMappings
         e.CancellationReason,
         e.CreatedAtUtc,
         e.UpdatedAtUtc,
-        Convert.ToBase64String(e.RowVersion));
+        e.ConcurrencyStamp.ToString("N"));
 
     /// <summary>Public view: never includes the join link, join instructions or owner details.</summary>
     public static PublicEventView ToPublicView(Event e, EventCategory category) => new(

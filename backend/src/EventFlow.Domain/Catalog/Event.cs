@@ -8,7 +8,7 @@ namespace EventFlow.Domain.Catalog;
 /// An event an organizer runs (PRD §5.1, §12.2). Created as a draft; details, inventory and
 /// publishing are added in later phases. Times are stored in UTC with the event's time zone.
 /// </summary>
-public sealed class Event : AuditableEntity
+public sealed class Event : AuditableEntity, IConcurrencyStamped
 {
     public const int TitleMinLength = 3;
     public const int TitleMaxLength = 150;
@@ -85,8 +85,16 @@ public sealed class Event : AuditableEntity
     /// <summary>What still blocks publishing (Phase 2.5 enforces this).</summary>
     public IReadOnlyList<string> MissingForPublish() => EventLocationRules.MissingForPublish(Mode, Venue, Online);
 
-    /// <summary>Optimistic-concurrency token (SQL Server rowversion), used for safe edits.</summary>
-    public byte[] RowVersion { get; private set; } = [];
+    /// <summary>Optimistic-concurrency token; renewed on every save (see <see cref="IConcurrencyStamped"/>).</summary>
+    public Guid ConcurrencyStamp { get; private set; } = Guid.NewGuid();
+
+    public void RenewConcurrencyStamp() => ConcurrencyStamp = Guid.NewGuid();
+
+    /// <summary>Fields that cannot change once the event has been published (bookings depend on them).</summary>
+    public static readonly IReadOnlyList<string> FieldsLockedAfterPublish = ["bookingModel", "slotCapacityPolicy", "timeZoneId"];
+
+    /// <summary>True once the event has ever been public, so bookings may exist.</summary>
+    public bool HasBeenPublished => PublishedAtUtc is not null;
 
     /// <summary>
     /// Creates a draft. Throws DomainException listing every invalid field. The category's existence
@@ -99,7 +107,7 @@ public sealed class Event : AuditableEntity
             throw new ArgumentException("An event must have an owner.", nameof(organizerUserId));
         }
 
-        var valid = Validate(details, now);
+        var valid = Validate(details, now, requireFutureStart: true);
         return new Event
         {
             OrganizerUserId = organizerUserId,
@@ -152,6 +160,68 @@ public sealed class Event : AuditableEntity
         Mode = mode!.Value;
         Venue = validVenue;
         Online = validOnline;
+    }
+
+    /// <summary>
+    /// Replaces the event's details (FR-EVT-12); location has its own method. Once published,
+    /// <see cref="FieldsLockedAfterPublish"/> cannot change, and a changed start must still be in
+    /// the future. Returns true when the schedule changed on a published event, which attendees
+    /// must be told about (FR-EVT-14).
+    /// </summary>
+    public bool UpdateDetails(EventDraftDetails details, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(details);
+        if (EventStatusRules.IsFinal(Status))
+        {
+            throw new DomainException(ErrorCodes.EventNotEditable, $"A {Describe(Status)} event cannot be changed.", ErrorType.BusinessRule);
+        }
+
+        // Location is not part of this update: validate against the current mode, without venue/online.
+        var input = details with { Mode = Mode, Venue = null, Online = null };
+        var zone = EventTime.FindZone(input.TimeZoneId);
+        var startChanged = zone is null || input.StartsAtLocal is null
+            || EventTime.ToUtc(input.StartsAtLocal.Value, zone).Utc != StartsAtUtc;
+        var valid = Validate(input, now, requireFutureStart: startChanged);
+
+        if (HasBeenPublished)
+        {
+            var locked = new Dictionary<string, string[]>();
+            if (valid.BookingModel != BookingModel)
+            {
+                locked["bookingModel"] = ["The booking model cannot change after the event has been published."];
+            }
+            if (valid.SlotCapacityPolicy != SlotCapacityPolicy)
+            {
+                locked["slotCapacityPolicy"] = ["The slot capacity rule cannot change after the event has been published."];
+            }
+            if (valid.TimeZoneId != TimeZoneId)
+            {
+                locked["timeZoneId"] = ["The time zone cannot change after the event has been published."];
+            }
+            if (locked.Count > 0)
+            {
+                throw new DomainException(
+                    ErrorCodes.EventFieldLocked, "Some fields can no longer change because the event has been published.",
+                    ErrorType.BusinessRule, locked);
+            }
+        }
+
+        var scheduleChanged = HasBeenPublished && (valid.StartsAtUtc != StartsAtUtc || valid.EndsAtUtc != EndsAtUtc);
+
+        Title = valid.Title;
+        Summary = valid.Summary;
+        Description = valid.Description;
+        CategoryId = valid.CategoryId;
+        Format = valid.Format;
+        TimeZoneId = valid.TimeZoneId;
+        StartsAtUtc = valid.StartsAtUtc;
+        EndsAtUtc = valid.EndsAtUtc;
+        BookingOpensAtUtc = valid.BookingOpensAtUtc;
+        BookingClosesAtUtc = valid.BookingClosesAtUtc;
+        Capacity = valid.Capacity;
+        BookingModel = valid.BookingModel;
+        SlotCapacityPolicy = valid.SlotCapacityPolicy;
+        return scheduleChanged;
     }
 
     /// <summary>
@@ -268,7 +338,7 @@ public sealed class Event : AuditableEntity
     /// <summary>Gives the event a fresh random slug suffix (used only if a slug collision occurs on insert).</summary>
     public void RegenerateSlug() => Slug = MakeSlug(Title);
 
-    private static ValidEventDetails Validate(EventDraftDetails d, DateTimeOffset now)
+    private static ValidEventDetails Validate(EventDraftDetails d, DateTimeOffset now, bool requireFutureStart)
     {
         ArgumentNullException.ThrowIfNull(d);
         var errors = new Dictionary<string, string[]>();
@@ -345,7 +415,7 @@ public sealed class Event : AuditableEntity
 
         if (starts is { } s)
         {
-            if (s <= now)
+            if (requireFutureStart && s <= now)
             {
                 Fail("startsAtLocal", "The event must start in the future.");
             }

@@ -103,6 +103,60 @@ public sealed class OrganizerEventService : IOrganizerEventService
         return new PagedResult<OrganizerEventSummary>(items, page.Page, page.PageSize, total);
     }
 
+    public async Task<OrganizerEventView> UpdateDetailsAsync(
+        Guid organizerUserId, Guid eventId, EventDraftDetails details, string? version, CancellationToken cancellationToken)
+    {
+        await _access.EnsureAsync(organizerUserId, eventId, EventOperation.EditDetails, cancellationToken);
+
+        if (!Guid.TryParseExact(version, "N", out var expected))
+        {
+            throw new DomainException(
+                ErrorCodes.ValidationFailed, "Send the version you last loaded.", ErrorType.Validation,
+                new Dictionary<string, string[]> { ["version"] = ["Required: the 'version' from the event you are editing."] });
+        }
+
+        var evt = await _db.Events.SingleOrDefaultAsync(e => e.Id == eventId, cancellationToken)
+            ?? throw new DomainException(ErrorCodes.NotFound, "Event not found.", ErrorType.NotFound);
+
+        if (evt.ConcurrencyStamp != expected)
+        {
+            throw StaleVersion();
+        }
+
+        // Make the UPDATE conditional on the version the editor saw, so a change that lands
+        // between this read and the save is also caught.
+        _db.Entry(evt).Property(e => e.ConcurrencyStamp).OriginalValue = expected;
+
+        var scheduleChanged = evt.UpdateDetails(details, _clock.GetUtcNow());
+
+        var category = await _db.EventCategories.AsNoTracking()
+            .SingleOrDefaultAsync(c => c.Id == evt.CategoryId, cancellationToken);
+        var categoryChanged = _db.Entry(evt).Property(e => e.CategoryId).IsModified;
+        if (category is null || (categoryChanged && !category.IsActive))
+        {
+            throw new DomainException(
+                ErrorCodes.ValidationFailed, "The event has invalid fields.", ErrorType.Validation,
+                new Dictionary<string, string[]> { ["categoryId"] = ["Choose one of the available categories."] });
+        }
+
+        try
+        {
+            await _db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            throw StaleVersion();
+        }
+
+        if (scheduleChanged)
+        {
+            // Attendees are notified of material schedule changes in Phase 8.2 (FR-EVT-14).
+            _logger.LogWarning("Schedule of published event {EventId} changed", eventId);
+        }
+        _logger.LogInformation("Event {EventId} details updated", eventId);
+        return ToView(evt, category);
+    }
+
     public async Task<OrganizerEventView> PublishAsync(Guid organizerUserId, Guid eventId, CancellationToken cancellationToken)
     {
         await _access.EnsureAsync(organizerUserId, eventId, EventOperation.Publish, cancellationToken);
@@ -153,8 +207,7 @@ public sealed class OrganizerEventService : IOrganizerEventService
         }
         catch (DbUpdateConcurrencyException)
         {
-            throw new DomainException(
-                ErrorCodes.Conflict, "The event was changed at the same time. Reload and try again.", ErrorType.Conflict);
+            throw StaleVersion();
         }
 
         // Audit records for status changes arrive in Phase 2.9; the log keeps a trace until then.
@@ -192,6 +245,11 @@ public sealed class OrganizerEventService : IOrganizerEventService
         var category = await _db.EventCategories.AsNoTracking().SingleAsync(c => c.Id == evt.CategoryId, cancellationToken);
         return ToView(evt, category);
     }
+
+    private static DomainException StaleVersion() => new(
+        ErrorCodes.StaleVersion,
+        "This event was changed since you opened it. Reload to see the latest version, then reapply your edit.",
+        ErrorType.Conflict);
 
     private Task<bool> SlugTakenAsync(string slug, CancellationToken cancellationToken) =>
         _db.Events.AsNoTracking().AnyAsync(e => e.Slug == slug, cancellationToken);

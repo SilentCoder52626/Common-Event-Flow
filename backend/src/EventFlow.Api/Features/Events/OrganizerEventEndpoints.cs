@@ -150,3 +150,43 @@ public sealed class SetEventLocationEndpoint : Endpoint<SetEventLocationRequest,
         await Send.OkAsync(OrganizerEventResponse.From(updated), ct);
     }
 }
+
+public sealed class UpdateEventEndpoint : Endpoint<UpdateEventRequest, OrganizerEventResponse>
+{
+    private readonly IOrganizerEventService _events;
+    private readonly ICurrentUser _currentUser;
+
+    public UpdateEventEndpoint(IOrganizerEventService events, ICurrentUser currentUser)
+    {
+        _events = events;
+        _currentUser = currentUser;
+    }
+
+    public override void Configure()
+    {
+        Put("/organizer/events/{eventId:guid}");
+        Version(1);
+        Description(b => b
+            .WithTags("Organizer events")
+            .ProducesProblemDetails(StatusCodes.Status400BadRequest)
+            .ProducesProblemDetails(StatusCodes.Status403Forbidden)
+            .ProducesProblemDetails(StatusCodes.Status404NotFound)
+            .ProducesProblemDetails(StatusCodes.Status409Conflict)
+            .ProducesProblemDetails(StatusCodes.Status422UnprocessableEntity));
+        Summary(s =>
+        {
+            s.Summary = "Edit an event's details.";
+            s.Description =
+                "Replaces title, texts, category, format, times, booking window, capacity and booking setup (location has " +
+                "its own endpoint). Include \"version\" from your last read: 409 STALE_VERSION if the event changed since. " +
+                "After publishing, bookingModel, slotCapacityPolicy and timeZoneId are locked (422 EVENT_FIELD_LOCKED). " +
+                "A changed start must be in the future.";
+        });
+    }
+
+    public override async Task HandleAsync(UpdateEventRequest req, CancellationToken ct)
+    {
+        var updated = await _events.UpdateDetailsAsync(_currentUser.RequireUserId(), req.EventId, req.ToDetails(), req.Version, ct);
+        await Send.OkAsync(OrganizerEventResponse.From(updated), ct);
+    }
+}

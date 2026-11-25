@@ -43,11 +43,9 @@ public sealed class IdentityTestHost : IAsyncDisposable
         services.AddSingleton<TimeProvider>(Clock);
         services.AddSingleton<ICurrentUser>(new TestCurrentUser());
         var databaseName = Guid.NewGuid().ToString();
-        // Same audit interceptor as production, so created/updated stamps behave identically.
-        services.AddScoped<AuditableEntityInterceptor>();
-        services.AddDbContext<AppDbContext>((sp, o) => o
-            .UseInMemoryDatabase(databaseName)
-            .AddInterceptors(sp.GetRequiredService<AuditableEntityInterceptor>()));
+        // Same save interceptors as production (audit stamps, concurrency stamps).
+        services.AddSaveInterceptors();
+        services.AddDbContext<AppDbContext>((sp, o) => o.UseInMemoryDatabase(databaseName).UseSaveInterceptors(sp));
         services.AddDistributedMemoryCache();
         services.AddIdentityServices(configuration);
         services.AddOrganizerServices();

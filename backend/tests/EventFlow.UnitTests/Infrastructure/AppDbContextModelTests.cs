@@ -105,7 +105,8 @@ public class AppDbContextModelTests
         var events = BuildModel().FindEntityType(typeof(EventFlow.Domain.Catalog.Event))!;
 
         events.GetCheckConstraints().Select(c => c.Name).Should().BeEquivalentTo("CK_Events_EndsAfterStart", "CK_Events_CapacityPositive");
-        events.FindProperty("RowVersion")!.IsConcurrencyToken.Should().BeTrue();
+        events.FindProperty("ConcurrencyStamp")!.IsConcurrencyToken.Should().BeTrue();
+        events.FindProperty("RowVersion").Should().BeNull("replaced by the application-managed stamp");
         events.GetIndexes().Should().Contain(i => i.IsUnique && i.Properties.Single().Name == "Slug");
         events.GetForeignKeys().Should().HaveCount(2).And.OnlyContain(fk => fk.DeleteBehavior == DeleteBehavior.Restrict);
     }

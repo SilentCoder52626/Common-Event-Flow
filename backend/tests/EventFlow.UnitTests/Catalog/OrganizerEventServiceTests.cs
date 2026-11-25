@@ -263,4 +263,96 @@ public sealed class OrganizerEventServiceTests : IAsyncDisposable
             .Code.Should().Be(ErrorCodes.ForbiddenEventAccess);
         (await Events.GetAsync(owner, draft.Id, CancellationToken.None)).Status.Should().Be(EventStatus.Draft);
     }
+
+    // ---- Editing with version checks -----------------------------------------------------------
+
+    [Fact]
+    public async Task Editing_with_the_current_version_succeeds_and_returns_a_new_version()
+    {
+        var organizer = await OrganizerAsync();
+        var created = await Events.CreateDraftAsync(organizer, Draft(), CancellationToken.None);
+
+        var updated = await Events.UpdateDetailsAsync(
+            organizer, created.Id, Draft("Kathmandu Tech Meetup: March"), created.Version, CancellationToken.None);
+
+        updated.Title.Should().Be("Kathmandu Tech Meetup: March");
+        updated.Version.Should().NotBe(created.Version);
+    }
+
+    [Fact]
+    public async Task Editing_from_an_outdated_version_is_refused()
+    {
+        var organizer = await OrganizerAsync();
+        var created = await Events.CreateDraftAsync(organizer, Draft(), CancellationToken.None);
+        await Events.UpdateDetailsAsync(organizer, created.Id, Draft("First edit"), created.Version, CancellationToken.None);
+
+        var error = await FailsAsync(() => Events.UpdateDetailsAsync(
+            organizer, created.Id, Draft("Second edit, from a stale screen"), created.Version, CancellationToken.None));
+
+        error.Code.Should().Be(ErrorCodes.StaleVersion);
+        error.Type.Should().Be(ErrorType.Conflict);
+        (await Events.GetAsync(organizer, created.Id, CancellationToken.None)).Title.Should().Be("First edit");
+    }
+
+    [Fact]
+    public async Task Two_editors_saving_from_the_same_version_cannot_both_win()
+    {
+        var organizer = await OrganizerAsync();
+        var created = await Events.CreateDraftAsync(organizer, Draft(), CancellationToken.None);
+        await using var editorA = _host.NewScope();
+        await using var editorB = _host.NewScope();
+        var a = editorA.ServiceProvider.GetRequiredService<IOrganizerEventService>();
+        var b = editorB.ServiceProvider.GetRequiredService<IOrganizerEventService>();
+
+        await a.UpdateDetailsAsync(organizer, created.Id, Draft("Editor A"), created.Version, CancellationToken.None);
+        var error = await FailsAsync(() => b.UpdateDetailsAsync(organizer, created.Id, Draft("Editor B"), created.Version, CancellationToken.None));
+
+        error.Code.Should().Be(ErrorCodes.StaleVersion);
+        (await Events.GetAsync(organizer, created.Id, CancellationToken.None)).Title.Should().Be("Editor A");
+    }
+
+    [Fact]
+    public async Task Location_and_status_changes_also_move_the_version_forward()
+    {
+        var organizer = await OrganizerAsync();
+        var created = await Events.CreateDraftAsync(organizer, Draft(), CancellationToken.None);
+
+        var located = await Events.SetLocationAsync(organizer, created.Id, EventMode.Physical, EventLocationTests.Venue(), null, CancellationToken.None);
+        await CreateOrganizerProfileAsync(organizer);
+        var published = await Events.PublishAsync(organizer, created.Id, CancellationToken.None);
+
+        new[] { created.Version, located.Version, published.Version }.Should().OnlyHaveUniqueItems();
+        (await FailsAsync(() => Events.UpdateDetailsAsync(organizer, created.Id, Draft("Stale"), located.Version, CancellationToken.None)))
+            .Code.Should().Be(ErrorCodes.StaleVersion);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("not-a-version")]
+    public async Task Edits_without_a_valid_version_are_rejected(string? version)
+    {
+        var organizer = await OrganizerAsync();
+        var created = await Events.CreateDraftAsync(organizer, Draft(), CancellationToken.None);
+
+        (await FailsAsync(() => Events.UpdateDetailsAsync(organizer, created.Id, Draft(), version, CancellationToken.None)))
+            .Errors.Should().ContainKey("version");
+    }
+
+    [Fact]
+    public async Task Switching_to_an_inactive_category_is_refused_but_keeping_one_is_fine()
+    {
+        var organizer = await OrganizerAsync();
+        var categories = _host.Get<ICategoryService>();
+        var retiring = await categories.CreateAsync(new CategoryDetails("Retiring Soon", null, null, 5, true), CancellationToken.None);
+        var hidden = await categories.CreateAsync(new CategoryDetails("Already Hidden", null, null, 5, false), CancellationToken.None);
+        var created = await Events.CreateDraftAsync(organizer, Draft(categoryId: retiring.Id), CancellationToken.None);
+        await categories.UpdateAsync(retiring.Id, new CategoryDetails("Retiring Soon", null, null, 5, false), CancellationToken.None);
+
+        var kept = await Events.UpdateDetailsAsync(organizer, created.Id, Draft("Renamed", categoryId: retiring.Id), created.Version, CancellationToken.None);
+        kept.Title.Should().Be("Renamed");
+
+        (await FailsAsync(() => Events.UpdateDetailsAsync(organizer, created.Id, Draft(categoryId: hidden.Id), kept.Version, CancellationToken.None)))
+            .Errors.Should().ContainKey("categoryId");
+    }
 }

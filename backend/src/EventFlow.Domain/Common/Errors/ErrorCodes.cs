@@ -40,6 +40,10 @@ public static class ErrorCodes
     public const string EventNotEditable = "EVENT_NOT_EDITABLE";
     public const string EventNotPublishable = "EVENT_NOT_PUBLISHABLE";
     public const string InvalidStatusTransition = "INVALID_STATUS_TRANSITION";
+    public const string EventFieldLocked = "EVENT_FIELD_LOCKED";
+
+    /// <summary>The record changed since the client read it; reload and reapply the edit.</summary>
+    public const string StaleVersion = "STALE_VERSION";
 
     // Booking and inventory
     public const string EventNotBookable = "EVENT_NOT_BOOKABLE";
