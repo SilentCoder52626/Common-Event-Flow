@@ -25,14 +25,15 @@ public class AppDbContextModelTests
         var model = BuildModel();
 
         model.GetEntityTypes()
-            .Where(e => e.GetTableName() is not null && !e.IsOwned()) // owned JSON types share their owner's table
+            .Where(e => e.GetTableName() is not null)
             .Select(e => $"{e.GetSchema()}.{e.GetTableName()}")
+            .Distinct() // owned JSON types (social links) share their owner's table
             .Should().BeEquivalentTo(
                 "identity.Users", "identity.Roles", "identity.UserRoles", "identity.UserClaims",
                 "identity.UserLogins", "identity.RoleClaims", "identity.UserTokens",
                 "identity.UserSessions", "identity.RefreshTokens", "identity.DataProtectionKeys",
                 "organizers.OrganizerProfiles",
-                "catalog.EventCategories", "catalog.Events");
+                "catalog.EventCategories", "catalog.Events", "catalog.EventVenues", "catalog.EventOnlineAccess");
     }
 
     [Fact]

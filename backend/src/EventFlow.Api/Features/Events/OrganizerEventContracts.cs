@@ -37,10 +37,70 @@ public sealed class CreateEventRequest
     /// <summary>Optional; defaults to SharedEventCapacity.</summary>
     public SlotCapacityPolicy? SlotCapacityPolicy { get; set; }
 
+    /// <summary>Physical or hybrid events. Can also be added later.</summary>
+    public VenueRequest? Venue { get; set; }
+
+    /// <summary>Online or hybrid events. The join link is private. Can also be added later.</summary>
+    public OnlineAccessRequest? Online { get; set; }
+
     public EventDraftDetails ToDetails() => new(
         Title, Summary, Description, CategoryId, Format, Mode, TimeZoneId, StartsAtLocal, EndsAtLocal,
-        BookingOpensAtLocal, BookingClosesAtLocal, Capacity, BookingModel, SlotCapacityPolicy);
+        BookingOpensAtLocal, BookingClosesAtLocal, Capacity, BookingModel, SlotCapacityPolicy,
+        Venue?.ToDetails(), Online?.ToDetails());
 }
+
+public sealed class VenueRequest
+{
+    public string? VenueName { get; set; }
+    public string? AddressLine { get; set; }
+    public string? City { get; set; }
+    public string? Region { get; set; }
+
+    /// <summary>ISO 3166-1 alpha-2, e.g. "NP".</summary>
+    public string? CountryCode { get; set; }
+
+    public decimal? Latitude { get; set; }
+    public decimal? Longitude { get; set; }
+
+    /// <summary>Public directions for attendees.</summary>
+    public string? Instructions { get; set; }
+
+    public VenueDetails ToDetails() => new(VenueName, AddressLine, City, Region, CountryCode, Latitude, Longitude, Instructions);
+}
+
+public sealed class OnlineAccessRequest
+{
+    public MeetingPlatform? Platform { get; set; }
+
+    /// <summary>Private https join link; shown only to the organizer (and, later, booked attendees).</summary>
+    public string? JoinUrl { get; set; }
+
+    /// <summary>Private, e.g. passcode or dial-in details.</summary>
+    public string? JoinInstructions { get; set; }
+
+    public OnlineAccessDetails ToDetails() => new(Platform, JoinUrl, JoinInstructions);
+}
+
+/// <summary>Replaces mode, venue and online access together.</summary>
+public sealed class SetEventLocationRequest
+{
+    public Guid EventId { get; set; }
+    public EventMode? Mode { get; set; }
+    public VenueRequest? Venue { get; set; }
+    public OnlineAccessRequest? Online { get; set; }
+}
+
+public sealed record VenueResponse(
+    string VenueName, string AddressLine, string City, string? Region, string CountryCode,
+    decimal? Latitude, decimal? Longitude, string? Instructions)
+{
+    public static VenueResponse? From(VenueView? v) => v is null
+        ? null
+        : new(v.VenueName, v.AddressLine, v.City, v.Region, v.CountryCode, v.Latitude, v.Longitude, v.Instructions);
+}
+
+/// <summary>Organizer view of online access, including the private join details.</summary>
+public sealed record OrganizerOnlineAccessResponse(MeetingPlatform Platform, string? JoinUrl, string? JoinInstructions);
 
 public sealed record EventInstantResponse(DateTimeOffset Utc, DateTimeOffset Local)
 {
@@ -69,6 +129,9 @@ public sealed record OrganizerEventResponse(
     int? Capacity,
     BookingModel BookingModel,
     SlotCapacityPolicy SlotCapacityPolicy,
+    VenueResponse? Venue,
+    OrganizerOnlineAccessResponse? Online,
+    IReadOnlyList<string> MissingForPublish,
     DateTimeOffset CreatedAtUtc,
     DateTimeOffset? UpdatedAtUtc,
     string Version)
@@ -79,7 +142,10 @@ public sealed record OrganizerEventResponse(
         v.Format, v.Mode, v.Status, v.TimeZoneId,
         EventInstantResponse.From(v.StartsAt), EventInstantResponse.From(v.EndsAt),
         EventInstantResponse.FromOptional(v.BookingOpensAt), EventInstantResponse.FromOptional(v.BookingClosesAt),
-        v.Capacity, v.BookingModel, v.SlotCapacityPolicy, v.CreatedAtUtc, v.UpdatedAtUtc, v.Version);
+        v.Capacity, v.BookingModel, v.SlotCapacityPolicy,
+        VenueResponse.From(v.Venue),
+        v.Online is { } o ? new OrganizerOnlineAccessResponse(o.Platform, o.JoinUrl, o.JoinInstructions) : null,
+        v.MissingForPublish, v.CreatedAtUtc, v.UpdatedAtUtc, v.Version);
 }
 
 public sealed record OrganizerEventSummaryResponse(

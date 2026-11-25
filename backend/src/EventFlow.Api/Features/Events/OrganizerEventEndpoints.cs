@@ -106,3 +106,39 @@ public sealed class ListOrganizerEventsEndpoint : Endpoint<ListMyEventsRequest, 
             ct);
     }
 }
+
+public sealed class SetEventLocationEndpoint : Endpoint<SetEventLocationRequest, OrganizerEventResponse>
+{
+    private readonly IOrganizerEventService _events;
+    private readonly ICurrentUser _currentUser;
+
+    public SetEventLocationEndpoint(IOrganizerEventService events, ICurrentUser currentUser)
+    {
+        _events = events;
+        _currentUser = currentUser;
+    }
+
+    public override void Configure()
+    {
+        Put("/organizer/events/{eventId:guid}/location");
+        Version(1);
+        Description(b => b
+            .WithTags("Organizer events")
+            .ProducesProblemDetails(StatusCodes.Status400BadRequest)
+            .ProducesProblemDetails(StatusCodes.Status404NotFound));
+        Summary(s =>
+        {
+            s.Summary = "Set where the event happens.";
+            s.Description =
+                "Replaces mode, venue and online access together. Physical: venue only. Online: online access only. " +
+                "Hybrid: both. The join link and join instructions are private and never appear in public event views.";
+        });
+    }
+
+    public override async Task HandleAsync(SetEventLocationRequest req, CancellationToken ct)
+    {
+        var updated = await _events.SetLocationAsync(
+            _currentUser.RequireUserId(), req.EventId, req.Mode, req.Venue?.ToDetails(), req.Online?.ToDetails(), ct);
+        await Send.OkAsync(OrganizerEventResponse.From(updated), ct);
+    }
+}

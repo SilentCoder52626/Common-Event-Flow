@@ -29,6 +29,32 @@ internal sealed class EventConfiguration : IEntityTypeConfiguration<Event>
         builder.HasIndex(e => new { e.Status, e.StartsAtUtc });         // public listings (Phase 4)
         builder.HasIndex(e => e.CategoryId);
 
+        // Venue and online access sit in their own tables (one row per event at most), keeping the
+        // events table lean for listings and the private join link out of listing queries' rows.
+        builder.OwnsOne(e => e.Venue, venue =>
+        {
+            venue.ToTable("EventVenues", Schemas.Catalog);
+            venue.WithOwner().HasForeignKey("EventId");
+            venue.Property(v => v.VenueName).HasMaxLength(EventVenue.NameMaxLength).IsRequired();
+            venue.Property(v => v.AddressLine).HasMaxLength(EventVenue.AddressMaxLength).IsRequired();
+            venue.Property(v => v.City).HasMaxLength(EventVenue.CityMaxLength).IsRequired();
+            venue.Property(v => v.Region).HasMaxLength(EventVenue.RegionMaxLength);
+            venue.Property(v => v.CountryCode).HasMaxLength(2).IsFixedLength().IsUnicode(false).IsRequired();
+            venue.Property(v => v.Latitude).HasPrecision(9, 6);
+            venue.Property(v => v.Longitude).HasPrecision(9, 6);
+            venue.Property(v => v.Instructions).HasMaxLength(EventVenue.InstructionsMaxLength);
+            venue.HasIndex(v => v.City); // location filter (Phase 4.1)
+        });
+
+        builder.OwnsOne(e => e.Online, online =>
+        {
+            online.ToTable("EventOnlineAccess", Schemas.Catalog);
+            online.WithOwner().HasForeignKey("EventId");
+            online.Property(o => o.Platform).HasConversion<string>().HasMaxLength(30);
+            online.Property(o => o.JoinUrl).HasMaxLength(EventOnlineAccess.JoinUrlMaxLength);
+            online.Property(o => o.JoinInstructions).HasMaxLength(EventOnlineAccess.JoinInstructionsMaxLength);
+        });
+
         // Restrict: neither an account nor a category can be deleted out from under its events.
         builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(e => e.OrganizerUserId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<EventCategory>().WithMany().HasForeignKey(e => e.CategoryId).OnDelete(DeleteBehavior.Restrict);

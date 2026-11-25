@@ -37,6 +37,7 @@ public static class ErrorCodes
     // Catalog
     public const string CategoryNameTaken = "CATEGORY_NAME_TAKEN";
     public const string CategorySlugTaken = "CATEGORY_SLUG_TAKEN";
+    public const string EventNotEditable = "EVENT_NOT_EDITABLE";
 
     // Booking and inventory
     public const string EventNotBookable = "EVENT_NOT_BOOKABLE";

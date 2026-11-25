@@ -14,6 +14,11 @@ public interface IOrganizerEventService
 
     /// <summary>The organizer's events, soonest first.</summary>
     Task<PagedResult<OrganizerEventSummary>> ListAsync(Guid organizerUserId, PageRequest page, CancellationToken cancellationToken);
+
+    /// <summary>Replaces the event's mode, venue and online access together.</summary>
+    Task<OrganizerEventView> SetLocationAsync(
+        Guid organizerUserId, Guid eventId, EventMode? mode, VenueDetails? venue, OnlineAccessDetails? online,
+        CancellationToken cancellationToken);
 }
 
 /// <summary>A point in time in UTC and in the event's own zone (with offset, e.g. +05:45).</summary>
@@ -39,9 +44,19 @@ public sealed record OrganizerEventView(
     int? Capacity,
     BookingModel BookingModel,
     SlotCapacityPolicy SlotCapacityPolicy,
+    VenueView? Venue,
+    OrganizerOnlineAccessView? Online,
+    IReadOnlyList<string> MissingForPublish,
     DateTimeOffset CreatedAtUtc,
     DateTimeOffset? UpdatedAtUtc,
     string Version);
+
+public sealed record VenueView(
+    string VenueName, string AddressLine, string City, string? Region, string CountryCode,
+    decimal? Latitude, decimal? Longitude, string? Instructions);
+
+/// <summary>Organizer-only: includes the private join link and instructions.</summary>
+public sealed record OrganizerOnlineAccessView(MeetingPlatform Platform, string? JoinUrl, string? JoinInstructions);
 
 public sealed record OrganizerEventSummary(
     Guid Id,

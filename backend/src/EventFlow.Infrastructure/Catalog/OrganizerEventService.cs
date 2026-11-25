@@ -1,7 +1,6 @@
 using EventFlow.Application.Catalog;
 using EventFlow.Application.Common;
 using EventFlow.Domain.Catalog;
-using EventFlow.Domain.Common;
 using EventFlow.Domain.Common.Errors;
 using EventFlow.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -101,34 +100,38 @@ public sealed class OrganizerEventService : IOrganizerEventService
         return new PagedResult<OrganizerEventSummary>(items, page.Page, page.PageSize, total);
     }
 
+    public async Task<OrganizerEventView> SetLocationAsync(
+        Guid organizerUserId, Guid eventId, EventMode? mode, VenueDetails? venue, OnlineAccessDetails? online,
+        CancellationToken cancellationToken)
+    {
+        // Tracked query on its own: AsNoTracking anywhere in a query applies to the whole query,
+        // and an untracked event would silently lose the venue/online row changes below.
+        var evt = await _db.Events
+            .SingleOrDefaultAsync(e => e.Id == eventId && e.OrganizerUserId == organizerUserId, cancellationToken)
+            ?? throw new DomainException(ErrorCodes.NotFound, "Event not found.", ErrorType.NotFound);
+
+        evt.SetLocation(mode, venue, online);
+
+        // Venue and online access live in their own tables. When only they change, mark the event
+        // modified too, so its update time and concurrency version still move forward.
+        var eventEntry = _db.Entry(evt);
+        eventEntry.DetectChanges();
+        if (eventEntry.State == EntityState.Unchanged)
+        {
+            eventEntry.State = EntityState.Modified;
+        }
+
+        await _db.SaveChangesAsync(cancellationToken);
+        _logger.LogInformation("Location of event {EventId} updated ({Mode})", eventId, evt.Mode);
+
+        var category = await _db.EventCategories.AsNoTracking().SingleAsync(c => c.Id == evt.CategoryId, cancellationToken);
+        return ToView(evt, category);
+    }
+
     private Task<bool> SlugTakenAsync(string slug, CancellationToken cancellationToken) =>
         _db.Events.AsNoTracking().AnyAsync(e => e.Slug == slug, cancellationToken);
 
-    private static OrganizerEventView ToView(Event e, EventCategory category) => new(
-        e.Id,
-        e.Slug,
-        e.Title,
-        e.Summary,
-        e.Description,
-        new CategoryRef(category.Id, category.Name, category.Slug),
-        e.Format,
-        e.Mode,
-        e.Status,
-        e.TimeZoneId,
-        Instant(e.StartsAtUtc, e.TimeZoneId),
-        Instant(e.EndsAtUtc, e.TimeZoneId),
-        e.BookingOpensAtUtc is { } opens ? Instant(opens, e.TimeZoneId) : null,
-        e.BookingClosesAtUtc is { } closes ? Instant(closes, e.TimeZoneId) : null,
-        e.Capacity,
-        e.BookingModel,
-        e.SlotCapacityPolicy,
-        e.CreatedAtUtc,
-        e.UpdatedAtUtc,
-        Convert.ToBase64String(e.RowVersion));
+    private static OrganizerEventView ToView(Event e, EventCategory category) => EventMappings.ToOrganizerView(e, category);
 
-    private static EventInstant Instant(DateTimeOffset utc, string timeZoneId)
-    {
-        var zone = EventTime.FindZone(timeZoneId) ?? TimeZoneInfo.Utc;
-        return new EventInstant(utc.ToUniversalTime(), EventTime.ToLocal(utc, zone));
-    }
+    private static EventInstant Instant(DateTimeOffset utc, string timeZoneId) => EventMappings.Instant(utc, timeZoneId);
 }

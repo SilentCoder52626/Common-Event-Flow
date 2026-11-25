@@ -67,6 +67,15 @@ public sealed class Event : AuditableEntity
 
     public DateTimeOffset? PublishedAtUtc { get; private set; }
 
+    /// <summary>Physical/hybrid events: where it happens (public).</summary>
+    public EventVenue? Venue { get; private set; }
+
+    /// <summary>Online/hybrid events: how to join. The join link inside is private.</summary>
+    public EventOnlineAccess? Online { get; private set; }
+
+    /// <summary>What still blocks publishing (Phase 2.5 enforces this).</summary>
+    public IReadOnlyList<string> MissingForPublish() => EventLocationRules.MissingForPublish(Mode, Venue, Online);
+
     /// <summary>Optimistic-concurrency token (SQL Server rowversion), used for safe edits.</summary>
     public byte[] RowVersion { get; private set; } = [];
 
@@ -101,7 +110,39 @@ public sealed class Event : AuditableEntity
             Capacity = valid.Capacity,
             BookingModel = valid.BookingModel,
             SlotCapacityPolicy = valid.SlotCapacityPolicy,
+            Venue = valid.Venue,
+            Online = valid.Online,
         };
+    }
+
+    /// <summary>
+    /// Replaces mode, venue and online access together, so they can never disagree. Not allowed
+    /// once the event is cancelled or completed.
+    /// </summary>
+    public void SetLocation(EventMode? mode, VenueDetails? venue, OnlineAccessDetails? online)
+    {
+        if (Status is EventStatus.Cancelled or EventStatus.Completed)
+        {
+            throw new DomainException(ErrorCodes.EventNotEditable, $"A {Status.ToString().ToLowerInvariant()} event cannot be changed.", ErrorType.BusinessRule);
+        }
+
+        var errors = new Dictionary<string, string[]>();
+        void Fail(string field, string message) => errors.TryAdd(field, [message]);
+
+        if (mode is null || !Enum.IsDefined(mode.Value))
+        {
+            Fail("mode", "Choose physical, online or hybrid.");
+        }
+        var (validVenue, validOnline) = EventLocationRules.Validate(mode, venue, online, Fail);
+
+        if (errors.Count > 0)
+        {
+            throw new DomainException(ErrorCodes.ValidationFailed, "The location has invalid fields.", ErrorType.Validation, errors);
+        }
+
+        Mode = mode!.Value;
+        Venue = validVenue;
+        Online = validOnline;
     }
 
     /// <summary>Gives the event a fresh random slug suffix (used only if a slug collision occurs on insert).</summary>
@@ -140,6 +181,8 @@ public sealed class Event : AuditableEntity
         CheckEnum(d.Mode, "mode", "Choose physical, online or hybrid.");
         CheckEnum(d.BookingModel, "bookingModel", "Choose how attendees book: tickets, slots or both.");
         CheckEnum<SlotCapacityPolicy>(d.SlotCapacityPolicy ?? SlotCapacityPolicy.SharedEventCapacity, "slotCapacityPolicy", "Unknown slot capacity policy.");
+
+        var (venue, online) = EventLocationRules.Validate(d.Mode, d.Venue, d.Online, Fail);
 
         if (d.Capacity is < 1 or > MaxCapacity)
         {
@@ -218,7 +261,7 @@ public sealed class Event : AuditableEntity
         return new ValidEventDetails(
             title, summary, description, d.CategoryId!.Value, d.Format!.Value, d.Mode!.Value, zone!.Id,
             starts!.Value, ends!.Value, opens, closes, d.Capacity, d.BookingModel!.Value,
-            d.SlotCapacityPolicy ?? SlotCapacityPolicy.SharedEventCapacity);
+            d.SlotCapacityPolicy ?? SlotCapacityPolicy.SharedEventCapacity, venue, online);
 
         void CheckEnum<T>(T? value, string field, string message)
             where T : struct, Enum
@@ -250,7 +293,8 @@ public sealed class Event : AuditableEntity
     private sealed record ValidEventDetails(
         string Title, string? Summary, string? Description, Guid CategoryId, EventFormat Format, EventMode Mode,
         string TimeZoneId, DateTimeOffset StartsAtUtc, DateTimeOffset EndsAtUtc, DateTimeOffset? BookingOpensAtUtc,
-        DateTimeOffset? BookingClosesAtUtc, int? Capacity, BookingModel BookingModel, SlotCapacityPolicy SlotCapacityPolicy);
+        DateTimeOffset? BookingClosesAtUtc, int? Capacity, BookingModel BookingModel, SlotCapacityPolicy SlotCapacityPolicy,
+        EventVenue? Venue, EventOnlineAccess? Online);
 }
 
 /// <summary>
@@ -271,4 +315,6 @@ public sealed record EventDraftDetails(
     DateTime? BookingClosesAtLocal,
     int? Capacity,
     BookingModel? BookingModel,
-    SlotCapacityPolicy? SlotCapacityPolicy);
+    SlotCapacityPolicy? SlotCapacityPolicy,
+    VenueDetails? Venue = null,
+    OnlineAccessDetails? Online = null);

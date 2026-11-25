@@ -4,6 +4,7 @@ using EventFlow.Domain.Catalog;
 using EventFlow.Domain.Common.Errors;
 using EventFlow.UnitTests.TestDoubles;
 using FluentAssertions;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace EventFlow.UnitTests.Catalog;
 
@@ -110,5 +111,75 @@ public sealed class OrganizerEventServiceTests : IAsyncDisposable
 
         request.Page.Should().Be(expectedPage);
         request.PageSize.Should().Be(expectedSize);
+    }
+
+    [Fact]
+    public async Task A_hybrid_event_keeps_its_venue_and_online_access_when_read_back()
+    {
+        var organizer = await OrganizerAsync();
+        var created = await Events.CreateDraftAsync(
+            organizer,
+            Draft() with { Mode = EventMode.Hybrid, Venue = EventLocationTests.Venue(), Online = EventLocationTests.Online() },
+            CancellationToken.None);
+
+        await using var scope = _host.NewScope();
+        var fresh = await scope.ServiceProvider.GetRequiredService<IOrganizerEventService>()
+            .GetAsync(organizer, created.Id, CancellationToken.None);
+
+        fresh.Venue!.VenueName.Should().Be("Hotel Annapurna");
+        fresh.Online!.JoinUrl.Should().StartWith("https://zoom.us/j/");
+        fresh.MissingForPublish.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Changing_the_location_switches_mode_and_records_the_update()
+    {
+        var organizer = await OrganizerAsync();
+        var created = await Events.CreateDraftAsync(organizer, Draft() with { Venue = EventLocationTests.Venue() }, CancellationToken.None);
+        _host.Clock.Advance(TimeSpan.FromMinutes(10));
+
+        // A separate request, as in production (each request has its own database context).
+        await using var request = _host.NewScope();
+        var updated = await request.ServiceProvider.GetRequiredService<IOrganizerEventService>().SetLocationAsync(
+            organizer, created.Id, EventMode.Online, null, EventLocationTests.Online(), CancellationToken.None);
+
+        updated.Mode.Should().Be(EventMode.Online);
+        updated.Venue.Should().BeNull();
+        updated.Online!.Platform.Should().Be(MeetingPlatform.Zoom);
+        updated.UpdatedAtUtc.Should().Be(_host.Clock.Now);
+
+        await using var scope = _host.NewScope();
+        (await scope.ServiceProvider.GetRequiredService<IOrganizerEventService>().GetAsync(organizer, created.Id, CancellationToken.None))
+            .Venue.Should().BeNull("the venue row is removed, not just hidden");
+    }
+
+    [Fact]
+    public async Task Only_the_owner_can_change_the_location()
+    {
+        var owner = await OrganizerAsync();
+        var other = (await _host.RegisterAsync("bikash@example.com")).Id;
+        var created = await Events.CreateDraftAsync(owner, Draft(), CancellationToken.None);
+
+        (await FailsAsync(() => Events.SetLocationAsync(other, created.Id, EventMode.Online, null, EventLocationTests.Online(), CancellationToken.None)))
+            .Type.Should().Be(ErrorType.NotFound);
+    }
+
+    [Fact]
+    public async Task Changing_only_the_venue_still_records_the_update()
+    {
+        var organizer = await OrganizerAsync();
+        var created = await Events.CreateDraftAsync(organizer, Draft() with { Venue = EventLocationTests.Venue() }, CancellationToken.None);
+        _host.Clock.Advance(TimeSpan.FromMinutes(3));
+
+        var moved = await Events.SetLocationAsync(
+            organizer, created.Id, EventMode.Physical,
+            EventLocationTests.Venue() with { VenueName = "Nepal Academy Hall", City = "Lalitpur" }, null, CancellationToken.None);
+
+        moved.Venue!.City.Should().Be("Lalitpur");
+        moved.UpdatedAtUtc.Should().Be(_host.Clock.Now, "the event itself is marked changed when only its venue changes");
+
+        await using var scope = _host.NewScope();
+        (await scope.ServiceProvider.GetRequiredService<IOrganizerEventService>().GetAsync(organizer, created.Id, CancellationToken.None))
+            .Venue!.VenueName.Should().Be("Nepal Academy Hall");
     }
 }
