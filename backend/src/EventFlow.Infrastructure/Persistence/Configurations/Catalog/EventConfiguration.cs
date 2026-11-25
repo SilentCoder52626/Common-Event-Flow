@@ -23,6 +23,7 @@ internal sealed class EventConfiguration : IEntityTypeConfiguration<Event>
         builder.Property(e => e.Description).HasMaxLength(Event.DescriptionMaxLength);
         builder.Property(e => e.TimeZoneId).HasMaxLength(64).IsUnicode(false).IsRequired();
         builder.Property(e => e.RowVersion).IsRowVersion();
+        builder.Property(e => e.CancellationReason).HasMaxLength(Event.CancellationReasonMaxLength);
 
         builder.HasIndex(e => e.Slug).IsUnique();
         builder.HasIndex(e => new { e.OrganizerUserId, e.StartsAtUtc }); // "my events"

@@ -103,6 +103,67 @@ public sealed class OrganizerEventService : IOrganizerEventService
         return new PagedResult<OrganizerEventSummary>(items, page.Page, page.PageSize, total);
     }
 
+    public async Task<OrganizerEventView> PublishAsync(Guid organizerUserId, Guid eventId, CancellationToken cancellationToken)
+    {
+        await _access.EnsureAsync(organizerUserId, eventId, EventOperation.Publish, cancellationToken);
+        return await ChangeStatusAsync(eventId, async evt =>
+        {
+            var hasProfile = await _db.OrganizerProfiles.AnyAsync(p => p.UserId == evt.OrganizerUserId, cancellationToken);
+            var categoryActive = await _db.EventCategories.AnyAsync(c => c.Id == evt.CategoryId && c.IsActive, cancellationToken);
+            evt.Publish(_clock.GetUtcNow(), hasProfile, categoryActive);
+        }, cancellationToken);
+    }
+
+    public async Task<OrganizerEventView> UnpublishAsync(Guid organizerUserId, Guid eventId, CancellationToken cancellationToken)
+    {
+        await _access.EnsureAsync(organizerUserId, eventId, EventOperation.Publish, cancellationToken);
+        return await ChangeStatusAsync(eventId, evt => { evt.Unpublish(); return Task.CompletedTask; }, cancellationToken);
+    }
+
+    public async Task<OrganizerEventView> CancelAsync(
+        Guid organizerUserId, Guid eventId, string? reason, CancellationToken cancellationToken)
+    {
+        await _access.EnsureAsync(organizerUserId, eventId, EventOperation.Cancel, cancellationToken);
+        // Attendee notifications and refunds attach to this in Phase 8.4 (FR-EVT-14, §13.6).
+        return await ChangeStatusAsync(eventId, evt => { evt.Cancel(reason, _clock.GetUtcNow()); return Task.CompletedTask; }, cancellationToken);
+    }
+
+    public async Task<OrganizerEventView> CompleteAsync(Guid organizerUserId, Guid eventId, CancellationToken cancellationToken)
+    {
+        await _access.EnsureAsync(organizerUserId, eventId, EventOperation.Publish, cancellationToken);
+        return await ChangeStatusAsync(eventId, evt => { evt.Complete(_clock.GetUtcNow()); return Task.CompletedTask; }, cancellationToken);
+    }
+
+    /// <summary>
+    /// Loads the event (tracked), applies a status change and saves. The rowversion makes two
+    /// simultaneous changes impossible: the second gets 409 instead of overwriting the first.
+    /// </summary>
+    private async Task<OrganizerEventView> ChangeStatusAsync(
+        Guid eventId, Func<Event, Task> change, CancellationToken cancellationToken)
+    {
+        var evt = await _db.Events.SingleOrDefaultAsync(e => e.Id == eventId, cancellationToken)
+            ?? throw new DomainException(ErrorCodes.NotFound, "Event not found.", ErrorType.NotFound);
+        var from = evt.Status;
+
+        await change(evt);
+
+        try
+        {
+            await _db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            throw new DomainException(
+                ErrorCodes.Conflict, "The event was changed at the same time. Reload and try again.", ErrorType.Conflict);
+        }
+
+        // Audit records for status changes arrive in Phase 2.9; the log keeps a trace until then.
+        _logger.LogWarning("Event {EventId} moved from {From} to {To}", eventId, from, evt.Status);
+
+        var category = await _db.EventCategories.AsNoTracking().SingleAsync(c => c.Id == evt.CategoryId, cancellationToken);
+        return ToView(evt, category);
+    }
+
     public async Task<OrganizerEventView> SetLocationAsync(
         Guid organizerUserId, Guid eventId, EventMode? mode, VenueDetails? venue, OnlineAccessDetails? online,
         CancellationToken cancellationToken)

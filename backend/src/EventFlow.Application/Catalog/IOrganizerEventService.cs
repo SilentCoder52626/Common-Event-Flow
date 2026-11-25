@@ -19,6 +19,18 @@ public interface IOrganizerEventService
     /// <summary>The organizer's events, soonest first.</summary>
     Task<PagedResult<OrganizerEventSummary>> ListAsync(Guid organizerUserId, PageRequest page, CancellationToken cancellationToken);
 
+    /// <summary>Publishes or re-publishes; all blockers are reported together (EVENT_NOT_PUBLISHABLE).</summary>
+    Task<OrganizerEventView> PublishAsync(Guid organizerUserId, Guid eventId, CancellationToken cancellationToken);
+
+    /// <summary>Hides a published event from the public.</summary>
+    Task<OrganizerEventView> UnpublishAsync(Guid organizerUserId, Guid eventId, CancellationToken cancellationToken);
+
+    /// <summary>Cancels for good, with a reason attendees will see.</summary>
+    Task<OrganizerEventView> CancelAsync(Guid organizerUserId, Guid eventId, string? reason, CancellationToken cancellationToken);
+
+    /// <summary>Marks an event that has ended as completed.</summary>
+    Task<OrganizerEventView> CompleteAsync(Guid organizerUserId, Guid eventId, CancellationToken cancellationToken);
+
     /// <summary>Replaces the event's mode, venue and online access together.</summary>
     Task<OrganizerEventView> SetLocationAsync(
         Guid organizerUserId, Guid eventId, EventMode? mode, VenueDetails? venue, OnlineAccessDetails? online,
@@ -51,6 +63,10 @@ public sealed record OrganizerEventView(
     VenueView? Venue,
     OrganizerOnlineAccessView? Online,
     IReadOnlyList<string> MissingForPublish,
+    IReadOnlyList<EventStatus> NextStatuses,
+    DateTimeOffset? PublishedAtUtc,
+    DateTimeOffset? CancelledAtUtc,
+    string? CancellationReason,
     DateTimeOffset CreatedAtUtc,
     DateTimeOffset? UpdatedAtUtc,
     string Version);

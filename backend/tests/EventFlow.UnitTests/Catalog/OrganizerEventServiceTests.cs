@@ -184,4 +184,83 @@ public sealed class OrganizerEventServiceTests : IAsyncDisposable
         (await scope.ServiceProvider.GetRequiredService<IOrganizerEventService>().GetAsync(organizer, created.Id, CancellationToken.None))
             .Venue!.VenueName.Should().Be("Nepal Academy Hall");
     }
+
+    // ---- Status changes ------------------------------------------------------------------------
+
+    private async Task<OrganizerEventView> PublishableDraftAsync(Guid organizer) =>
+        await Events.CreateDraftAsync(organizer, Draft() with { Venue = EventLocationTests.Venue() }, CancellationToken.None);
+
+    private async Task CreateOrganizerProfileAsync(Guid organizer) =>
+        await _host.Get<EventFlow.Application.Organizers.IOrganizerProfileService>().CreateAsync(
+            organizer, new EventFlow.Domain.Organizers.OrganizerProfileDetails("KTM Tech", null, null, null, null, null, null),
+            CancellationToken.None);
+
+    [Fact]
+    public async Task Publishing_requires_an_organizer_profile()
+    {
+        var organizer = await OrganizerAsync();
+        var draft = await PublishableDraftAsync(organizer);
+
+        var error = await FailsAsync(() => Events.PublishAsync(organizer, draft.Id, CancellationToken.None));
+
+        error.Code.Should().Be(ErrorCodes.EventNotPublishable);
+        error.Errors["publish"].Should().ContainSingle(m => m.Contains("organizer profile"));
+    }
+
+    [Fact]
+    public async Task A_complete_draft_publishes_and_offers_the_next_moves()
+    {
+        var organizer = await OrganizerAsync();
+        await CreateOrganizerProfileAsync(organizer);
+        var draft = await PublishableDraftAsync(organizer);
+        draft.NextStatuses.Should().Equal(EventStatus.Published, EventStatus.Cancelled);
+
+        var published = await Events.PublishAsync(organizer, draft.Id, CancellationToken.None);
+
+        published.Status.Should().Be(EventStatus.Published);
+        published.PublishedAtUtc.Should().Be(_host.Clock.Now);
+        published.NextStatuses.Should().Equal(EventStatus.Unpublished, EventStatus.Cancelled, EventStatus.Completed);
+    }
+
+    [Fact]
+    public async Task Publishing_fails_if_the_category_was_deactivated_meanwhile()
+    {
+        var organizer = await OrganizerAsync();
+        await CreateOrganizerProfileAsync(organizer);
+        var categories = _host.Get<ICategoryService>();
+        var temp = await categories.CreateAsync(new CategoryDetails("Pop-up Markets", null, null, 5, true), CancellationToken.None);
+        var draft = await Events.CreateDraftAsync(
+            organizer, Draft(categoryId: temp.Id) with { Venue = EventLocationTests.Venue() }, CancellationToken.None);
+        await categories.UpdateAsync(temp.Id, new CategoryDetails("Pop-up Markets", null, null, 5, false), CancellationToken.None);
+
+        (await FailsAsync(() => Events.PublishAsync(organizer, draft.Id, CancellationToken.None)))
+            .Errors["publish"].Should().ContainSingle(m => m.Contains("category"));
+    }
+
+    [Fact]
+    public async Task Cancel_is_persisted_with_its_reason_and_is_final()
+    {
+        var organizer = await OrganizerAsync();
+        var draft = await PublishableDraftAsync(organizer);
+
+        var cancelled = await Events.CancelAsync(organizer, draft.Id, "Speaker unavailable; we will reschedule.", CancellationToken.None);
+
+        cancelled.Status.Should().Be(EventStatus.Cancelled);
+        cancelled.CancellationReason.Should().Be("Speaker unavailable; we will reschedule.");
+        cancelled.NextStatuses.Should().BeEmpty();
+        (await FailsAsync(() => Events.PublishAsync(organizer, draft.Id, CancellationToken.None)))
+            .Code.Should().Be(ErrorCodes.InvalidStatusTransition);
+    }
+
+    [Fact]
+    public async Task Other_users_cannot_change_the_status()
+    {
+        var owner = await OrganizerAsync();
+        var other = (await _host.RegisterAsync("bikash@example.com")).Id;
+        var draft = await PublishableDraftAsync(owner);
+
+        (await FailsAsync(() => Events.CancelAsync(other, draft.Id, "Not my event but cancelling.", CancellationToken.None)))
+            .Code.Should().Be(ErrorCodes.ForbiddenEventAccess);
+        (await Events.GetAsync(owner, draft.Id, CancellationToken.None)).Status.Should().Be(EventStatus.Draft);
+    }
 }

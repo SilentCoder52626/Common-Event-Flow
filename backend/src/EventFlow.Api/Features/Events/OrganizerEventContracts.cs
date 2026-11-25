@@ -132,6 +132,10 @@ public sealed record OrganizerEventResponse(
     VenueResponse? Venue,
     OrganizerOnlineAccessResponse? Online,
     IReadOnlyList<string> MissingForPublish,
+    IReadOnlyList<EventStatus> NextStatuses,
+    DateTimeOffset? PublishedAtUtc,
+    DateTimeOffset? CancelledAtUtc,
+    string? CancellationReason,
     DateTimeOffset CreatedAtUtc,
     DateTimeOffset? UpdatedAtUtc,
     string Version)
@@ -145,7 +149,8 @@ public sealed record OrganizerEventResponse(
         v.Capacity, v.BookingModel, v.SlotCapacityPolicy,
         VenueResponse.From(v.Venue),
         v.Online is { } o ? new OrganizerOnlineAccessResponse(o.Platform, o.JoinUrl, o.JoinInstructions) : null,
-        v.MissingForPublish, v.CreatedAtUtc, v.UpdatedAtUtc, v.Version);
+        v.MissingForPublish, v.NextStatuses, v.PublishedAtUtc, v.CancelledAtUtc, v.CancellationReason,
+        v.CreatedAtUtc, v.UpdatedAtUtc, v.Version);
 }
 
 public sealed record OrganizerEventSummaryResponse(
@@ -165,4 +170,12 @@ public static class PageResponse
 {
     public static PageResponse<T> From<TSource, T>(PagedResult<TSource> page, Func<TSource, T> map) =>
         new(page.Items.Select(map).ToList(), page.Page, page.PageSize, page.TotalCount, page.TotalPages, page.HasNextPage);
+}
+
+public sealed class CancelEventRequest
+{
+    public Guid EventId { get; set; }
+
+    /// <summary>Shown to attendees, 10-500 characters.</summary>
+    public string? Reason { get; set; }
 }

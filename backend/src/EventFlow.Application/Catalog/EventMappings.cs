@@ -30,6 +30,10 @@ public static class EventMappings
         ToVenueView(e.Venue),
         e.Online is { } o ? new OrganizerOnlineAccessView(o.Platform, o.JoinUrl, o.JoinInstructions) : null,
         e.MissingForPublish(),
+        EventStatusRules.NextStatuses(e.Status),
+        e.PublishedAtUtc,
+        e.CancelledAtUtc,
+        e.CancellationReason,
         e.CreatedAtUtc,
         e.UpdatedAtUtc,
         Convert.ToBase64String(e.RowVersion));

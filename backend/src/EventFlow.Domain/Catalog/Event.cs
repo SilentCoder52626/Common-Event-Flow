@@ -65,7 +65,16 @@ public sealed class Event : AuditableEntity
 
     public SlotCapacityPolicy SlotCapacityPolicy { get; private set; }
 
+    /// <summary>When the event was first published; kept through unpublish/republish.</summary>
     public DateTimeOffset? PublishedAtUtc { get; private set; }
+
+    public DateTimeOffset? CancelledAtUtc { get; private set; }
+
+    /// <summary>Shown to attendees in cancellation notices (FR-EVT-13).</summary>
+    public string? CancellationReason { get; private set; }
+
+    public const int CancellationReasonMinLength = 10;
+    public const int CancellationReasonMaxLength = 500;
 
     /// <summary>Physical/hybrid events: where it happens (public).</summary>
     public EventVenue? Venue { get; private set; }
@@ -121,9 +130,9 @@ public sealed class Event : AuditableEntity
     /// </summary>
     public void SetLocation(EventMode? mode, VenueDetails? venue, OnlineAccessDetails? online)
     {
-        if (Status is EventStatus.Cancelled or EventStatus.Completed)
+        if (EventStatusRules.IsFinal(Status))
         {
-            throw new DomainException(ErrorCodes.EventNotEditable, $"A {Status.ToString().ToLowerInvariant()} event cannot be changed.", ErrorType.BusinessRule);
+            throw new DomainException(ErrorCodes.EventNotEditable, $"A {Describe(Status)} event cannot be changed.", ErrorType.BusinessRule);
         }
 
         var errors = new Dictionary<string, string[]>();
@@ -144,6 +153,117 @@ public sealed class Event : AuditableEntity
         Venue = validVenue;
         Online = validOnline;
     }
+
+    /// <summary>
+    /// Everything that currently prevents publishing (FR-EVT-11). The caller supplies facts that
+    /// need the database: whether the organizer has a public profile and the category is active.
+    /// </summary>
+    public IReadOnlyList<string> PublishBlockers(DateTimeOffset now, bool organizerHasProfile, bool categoryIsActive)
+    {
+        var blockers = new List<string>(MissingForPublish());
+        if (!organizerHasProfile)
+        {
+            blockers.Add("Create your organizer profile first; it is shown on the public event page.");
+        }
+        if (!categoryIsActive)
+        {
+            blockers.Add("The category is no longer available. Choose another category.");
+        }
+        if (StartsAtUtc <= now)
+        {
+            blockers.Add("The event has already started. Change the date first.");
+        }
+        else if (BookingClosesAtUtc is { } closes && closes <= now)
+        {
+            blockers.Add("The booking window has already closed. Change it first.");
+        }
+        return blockers;
+    }
+
+    /// <summary>Publishes (or re-publishes) the event, if nothing blocks it.</summary>
+    public void Publish(DateTimeOffset now, bool organizerHasProfile, bool categoryIsActive)
+    {
+        EnsureCanMove(EventStatus.Published);
+
+        var blockers = PublishBlockers(now, organizerHasProfile, categoryIsActive);
+        if (blockers.Count > 0)
+        {
+            throw new DomainException(
+                ErrorCodes.EventNotPublishable,
+                "The event cannot be published yet.",
+                ErrorType.BusinessRule,
+                new Dictionary<string, string[]> { ["publish"] = [.. blockers] });
+        }
+
+        Status = EventStatus.Published;
+        PublishedAtUtc ??= now;
+    }
+
+    /// <summary>Hides a published event from the public; existing bookings stay valid.</summary>
+    public void Unpublish()
+    {
+        EnsureCanMove(EventStatus.Unpublished);
+        Status = EventStatus.Unpublished;
+    }
+
+    /// <summary>Cancels the event for good (FR-EVT-13). The reason is shown to attendees.</summary>
+    public void Cancel(string? reason, DateTimeOffset now)
+    {
+        EnsureCanMove(EventStatus.Cancelled);
+
+        var clean = reason?.Trim();
+        if (clean is null || clean.Length is < CancellationReasonMinLength or > CancellationReasonMaxLength)
+        {
+            throw new DomainException(
+                ErrorCodes.ValidationFailed,
+                "Explain why the event is cancelled.",
+                ErrorType.Validation,
+                new Dictionary<string, string[]>
+                {
+                    ["reason"] = [$"Give a reason of {CancellationReasonMinLength}-{CancellationReasonMaxLength} characters; attendees will see it."],
+                });
+        }
+
+        Status = EventStatus.Cancelled;
+        CancelledAtUtc = now;
+        CancellationReason = clean;
+    }
+
+    /// <summary>Marks a finished event as completed. Only possible once it has ended.</summary>
+    public void Complete(DateTimeOffset now)
+    {
+        EnsureCanMove(EventStatus.Completed);
+        if (now < EndsAtUtc)
+        {
+            throw new DomainException(
+                ErrorCodes.InvalidStatusTransition,
+                "An event can only be completed after it has ended.",
+                ErrorType.BusinessRule);
+        }
+        Status = EventStatus.Completed;
+    }
+
+    private void EnsureCanMove(EventStatus target)
+    {
+        if (!EventStatusRules.CanMove(Status, target))
+        {
+            throw new DomainException(
+                ErrorCodes.InvalidStatusTransition,
+                $"A {Describe(Status)} event cannot be {Verb(target)}.",
+                ErrorType.Conflict);
+        }
+    }
+
+    private static string Describe(EventStatus status) => status.ToString().ToLowerInvariant();
+
+    private static string Verb(EventStatus target) => target switch
+    {
+        EventStatus.Published => "published",
+        EventStatus.Unpublished => "unpublished",
+        EventStatus.Cancelled => "cancelled",
+        EventStatus.Completed => "marked completed",
+        _ => "moved to " + Describe(target),
+    };
 
     /// <summary>Gives the event a fresh random slug suffix (used only if a slug collision occurs on insert).</summary>
     public void RegenerateSlug() => Slug = MakeSlug(Title);

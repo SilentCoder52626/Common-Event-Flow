@@ -38,6 +38,8 @@ public static class ErrorCodes
     public const string CategoryNameTaken = "CATEGORY_NAME_TAKEN";
     public const string CategorySlugTaken = "CATEGORY_SLUG_TAKEN";
     public const string EventNotEditable = "EVENT_NOT_EDITABLE";
+    public const string EventNotPublishable = "EVENT_NOT_PUBLISHABLE";
+    public const string InvalidStatusTransition = "INVALID_STATUS_TRANSITION";
 
     // Booking and inventory
     public const string EventNotBookable = "EVENT_NOT_BOOKABLE";

@@ -39,6 +39,13 @@ namespace EventFlow.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset?>("BookingOpensAtUtc")
                         .HasColumnType("datetimeoffset");
 
+                    b.Property<string>("CancellationReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTimeOffset?>("CancelledAtUtc")
+                        .HasColumnType("datetimeoffset");
+
                     b.Property<int?>("Capacity")
                         .HasColumnType("int");
 
