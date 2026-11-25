@@ -1,6 +1,8 @@
+using EventFlow.Application.Catalog;
 using EventFlow.Application.Common.Email;
 using EventFlow.Application.Identity;
 using EventFlow.Application.Organizers;
+using EventFlow.Infrastructure.Catalog;
 using EventFlow.Infrastructure.Email;
 using EventFlow.Infrastructure.Identity;
 using EventFlow.Infrastructure.Identity.Sessions;
@@ -99,10 +101,11 @@ public static class DependencyInjection
         return services;
     }
 
-    /// <summary>Organizer profiles. Requires <see cref="AppDbContext"/>.</summary>
+    /// <summary>Organizer profiles and the event catalog. Requires <see cref="AppDbContext"/>.</summary>
     public static IServiceCollection AddOrganizerServices(this IServiceCollection services)
     {
         services.AddScoped<IOrganizerProfileService, OrganizerProfileService>();
+        services.AddScoped<ICategoryService, CategoryService>();
         return services;
     }
 

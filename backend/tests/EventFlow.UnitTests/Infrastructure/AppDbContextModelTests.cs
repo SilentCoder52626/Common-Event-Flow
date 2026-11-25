@@ -31,7 +31,8 @@ public class AppDbContextModelTests
                 "identity.Users", "identity.Roles", "identity.UserRoles", "identity.UserClaims",
                 "identity.UserLogins", "identity.RoleClaims", "identity.UserTokens",
                 "identity.UserSessions", "identity.RefreshTokens", "identity.DataProtectionKeys",
-                "organizers.OrganizerProfiles");
+                "organizers.OrganizerProfiles",
+                "catalog.EventCategories");
     }
 
     [Fact]

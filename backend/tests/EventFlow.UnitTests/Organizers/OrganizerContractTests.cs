@@ -34,4 +34,9 @@ public class OrganizerContractTests
     [Fact]
     public void The_owner_view_adds_only_the_last_update_time()
         => PropertiesOf(typeof(OwnOrganizerResponse)).Except(PublicFields).Should().Equal("UpdatedAtUtc");
+
+    [Fact]
+    public void Public_category_view_exposes_only_display_fields()
+        => PropertiesOf(typeof(EventFlow.Api.Features.Catalog.CategoryResponse))
+            .Should().BeEquivalentTo("Id", "Name", "Slug", "Description");
 }

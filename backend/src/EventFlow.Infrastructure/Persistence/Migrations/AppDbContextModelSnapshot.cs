@@ -22,6 +22,186 @@ namespace EventFlow.Infrastructure.Persistence.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("EventFlow.Domain.Catalog.EventCategory", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid?>("CreatedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<string>("NormalizedName")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<string>("Slug")
+                        .IsRequired()
+                        .HasMaxLength(70)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(70)");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset?>("UpdatedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid?>("UpdatedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("NormalizedName")
+                        .IsUnique();
+
+                    b.HasIndex("Slug")
+                        .IsUnique();
+
+                    b.HasIndex("IsActive", "SortOrder");
+
+                    b.ToTable("EventCategories", "catalog");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("0b6c1f0a-1d1e-4c51-9a01-000000000001"),
+                            CreatedAtUtc = new DateTimeOffset(new DateTime(2026, 11, 25, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Description = "Software, startups, AI, data and digital skills.",
+                            IsActive = true,
+                            Name = "Technology",
+                            NormalizedName = "TECHNOLOGY",
+                            Slug = "technology",
+                            SortOrder = 10
+                        },
+                        new
+                        {
+                            Id = new Guid("0b6c1f0a-1d1e-4c51-9a01-000000000002"),
+                            CreatedAtUtc = new DateTimeOffset(new DateTime(2026, 11, 25, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Description = "Entrepreneurship, finance, marketing and careers.",
+                            IsActive = true,
+                            Name = "Business & Professional",
+                            NormalizedName = "BUSINESS & PROFESSIONAL",
+                            Slug = "business-professional",
+                            SortOrder = 20
+                        },
+                        new
+                        {
+                            Id = new Guid("0b6c1f0a-1d1e-4c51-9a01-000000000003"),
+                            CreatedAtUtc = new DateTimeOffset(new DateTime(2026, 11, 25, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Description = "Courses, workshops, seminars and certifications.",
+                            IsActive = true,
+                            Name = "Education & Training",
+                            NormalizedName = "EDUCATION & TRAINING",
+                            Slug = "education-training",
+                            SortOrder = 30
+                        },
+                        new
+                        {
+                            Id = new Guid("0b6c1f0a-1d1e-4c51-9a01-000000000004"),
+                            CreatedAtUtc = new DateTimeOffset(new DateTime(2026, 11, 25, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Description = "Exhibitions, film, literature, heritage and festivals.",
+                            IsActive = true,
+                            Name = "Arts & Culture",
+                            NormalizedName = "ARTS & CULTURE",
+                            Slug = "arts-culture",
+                            SortOrder = 40
+                        },
+                        new
+                        {
+                            Id = new Guid("0b6c1f0a-1d1e-4c51-9a01-000000000005"),
+                            CreatedAtUtc = new DateTimeOffset(new DateTime(2026, 11, 25, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Description = "Concerts, theatre, dance and comedy.",
+                            IsActive = true,
+                            Name = "Music & Performance",
+                            NormalizedName = "MUSIC & PERFORMANCE",
+                            Slug = "music-performance",
+                            SortOrder = 50
+                        },
+                        new
+                        {
+                            Id = new Guid("0b6c1f0a-1d1e-4c51-9a01-000000000006"),
+                            CreatedAtUtc = new DateTimeOffset(new DateTime(2026, 11, 25, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Description = "Health talks, yoga, meditation and mental wellbeing.",
+                            IsActive = true,
+                            Name = "Health & Wellness",
+                            NormalizedName = "HEALTH & WELLNESS",
+                            Slug = "health-wellness",
+                            SortOrder = 60
+                        },
+                        new
+                        {
+                            Id = new Guid("0b6c1f0a-1d1e-4c51-9a01-000000000007"),
+                            CreatedAtUtc = new DateTimeOffset(new DateTime(2026, 11, 25, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Description = "Tournaments, runs, classes and outdoor fitness.",
+                            IsActive = true,
+                            Name = "Sports & Fitness",
+                            NormalizedName = "SPORTS & FITNESS",
+                            Slug = "sports-fitness",
+                            SortOrder = 70
+                        },
+                        new
+                        {
+                            Id = new Guid("0b6c1f0a-1d1e-4c51-9a01-000000000008"),
+                            CreatedAtUtc = new DateTimeOffset(new DateTime(2026, 11, 25, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Description = "Meetups, volunteering, networking and social causes.",
+                            IsActive = true,
+                            Name = "Community & Social",
+                            NormalizedName = "COMMUNITY & SOCIAL",
+                            Slug = "community-social",
+                            SortOrder = 80
+                        },
+                        new
+                        {
+                            Id = new Guid("0b6c1f0a-1d1e-4c51-9a01-000000000009"),
+                            CreatedAtUtc = new DateTimeOffset(new DateTime(2026, 11, 25, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Description = "Tastings, cooking classes and food festivals.",
+                            IsActive = true,
+                            Name = "Food & Drink",
+                            NormalizedName = "FOOD & DRINK",
+                            Slug = "food-drink",
+                            SortOrder = 90
+                        },
+                        new
+                        {
+                            Id = new Guid("0b6c1f0a-1d1e-4c51-9a01-00000000000a"),
+                            CreatedAtUtc = new DateTimeOffset(new DateTime(2026, 11, 25, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Description = "Treks, tours, camps and nature experiences.",
+                            IsActive = true,
+                            Name = "Travel & Outdoors",
+                            NormalizedName = "TRAVEL & OUTDOORS",
+                            Slug = "travel-outdoors",
+                            SortOrder = 100
+                        },
+                        new
+                        {
+                            Id = new Guid("0b6c1f0a-1d1e-4c51-9a01-00000000000b"),
+                            CreatedAtUtc = new DateTimeOffset(new DateTime(2026, 11, 25, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Description = "Events that do not fit another category.",
+                            IsActive = true,
+                            Name = "Other",
+                            NormalizedName = "OTHER",
+                            Slug = "other",
+                            SortOrder = 1000
+                        });
+                });
+
             modelBuilder.Entity("EventFlow.Domain.Organizers.OrganizerProfile", b =>
                 {
                     b.Property<Guid>("Id")

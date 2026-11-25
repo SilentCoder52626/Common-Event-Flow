@@ -1,3 +1,4 @@
+using EventFlow.Domain.Catalog;
 using EventFlow.Domain.Organizers;
 using EventFlow.Infrastructure.Identity;
 using EventFlow.Infrastructure.Identity.Sessions;
@@ -25,6 +26,8 @@ public sealed class AppDbContext
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
 
     public DbSet<OrganizerProfile> OrganizerProfiles => Set<OrganizerProfile>();
+
+    public DbSet<EventCategory> EventCategories => Set<EventCategory>();
 
     /// <summary>
     /// Data-protection keys (they sign email-confirmation and password-reset tokens). Stored in the

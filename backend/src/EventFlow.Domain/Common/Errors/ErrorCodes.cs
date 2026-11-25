@@ -34,6 +34,10 @@ public static class ErrorCodes
     public const string OrganizerProfileExists = "ORGANIZER_PROFILE_EXISTS";
     public const string OrganizerProfileNotFound = "ORGANIZER_PROFILE_NOT_FOUND";
 
+    // Catalog
+    public const string CategoryNameTaken = "CATEGORY_NAME_TAKEN";
+    public const string CategorySlugTaken = "CATEGORY_SLUG_TAKEN";
+
     // Booking and inventory
     public const string EventNotBookable = "EVENT_NOT_BOOKABLE";
     public const string BookingWindowClosed = "BOOKING_WINDOW_CLOSED";
