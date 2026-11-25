@@ -1,5 +1,6 @@
 using EventFlow.Application.Catalog;
 using EventFlow.Application.Common;
+using EventFlow.Application.Media;
 using EventFlow.Domain.Catalog;
 
 namespace EventFlow.Api.Features.Events;
@@ -131,6 +132,8 @@ public sealed record OrganizerEventResponse(
     SlotCapacityPolicy SlotCapacityPolicy,
     VenueResponse? Venue,
     OrganizerOnlineAccessResponse? Online,
+    MediaResponse? CoverImage,
+    IReadOnlyList<MediaResponse> Gallery,
     IReadOnlyList<string> MissingForPublish,
     IReadOnlyList<EventStatus> NextStatuses,
     DateTimeOffset? PublishedAtUtc,
@@ -149,6 +152,8 @@ public sealed record OrganizerEventResponse(
         v.Capacity, v.BookingModel, v.SlotCapacityPolicy,
         VenueResponse.From(v.Venue),
         v.Online is { } o ? new OrganizerOnlineAccessResponse(o.Platform, o.JoinUrl, o.JoinInstructions) : null,
+        MediaResponse.FromOptional(v.CoverImage),
+        v.Gallery.Select(MediaResponse.From).ToList(),
         v.MissingForPublish, v.NextStatuses, v.PublishedAtUtc, v.CancelledAtUtc, v.CancellationReason,
         v.CreatedAtUtc, v.UpdatedAtUtc, v.Version);
 }
@@ -208,4 +213,11 @@ public sealed class UpdateEventRequest
     public EventDraftDetails ToDetails() => new(
         Title, Summary, Description, CategoryId, Format, Mode: null, TimeZoneId, StartsAtLocal, EndsAtLocal,
         BookingOpensAtLocal, BookingClosesAtLocal, Capacity, BookingModel, SlotCapacityPolicy);
+}
+
+public sealed record MediaResponse(Guid Id, string Url, int Width, int Height, string ContentType)
+{
+    public static MediaResponse From(MediaView m) => new(m.Id, m.Url, m.Width, m.Height, m.ContentType);
+
+    public static MediaResponse? FromOptional(MediaView? m) => m is null ? null : From(m);
 }

@@ -4,6 +4,7 @@ using EventFlow.Api.Infrastructure.Authorization;
 using EventFlow.Api.Infrastructure.Cli;
 using EventFlow.Api.Infrastructure.Correlation;
 using EventFlow.Api.Infrastructure.Errors;
+using EventFlow.Api.Infrastructure.Http;
 using EventFlow.Api.Infrastructure.Identity;
 using EventFlow.Api.Infrastructure.RateLimiting;
 using EventFlow.Application.Common;
@@ -151,6 +152,7 @@ try
     app.UseAuthentication();
     app.UseRateLimiter();
     app.UseAuthorization();
+    app.UseMiddleware<RequestSizeGuardMiddleware>(); // clear 413 for oversized uploads
 
     app.UseFastEndpoints(c =>
     {

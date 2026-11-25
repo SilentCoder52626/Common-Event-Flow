@@ -50,6 +50,7 @@ public sealed class IdentityTestHost : IAsyncDisposable
         services.AddIdentityServices(configuration);
         services.AddOrganizerServices();
         services.AddSingleton<IEmailSender>(Email);
+        services.AddSingleton<EventFlow.Application.Media.IFileStorage>(new InMemoryFileStorage());
 
         _root = services.BuildServiceProvider(validateScopes: true);
         _scope = _root.CreateAsyncScope();

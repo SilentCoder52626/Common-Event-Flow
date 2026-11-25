@@ -69,6 +69,8 @@ public sealed record OrganizerEventView(
     SlotCapacityPolicy SlotCapacityPolicy,
     VenueView? Venue,
     OrganizerOnlineAccessView? Online,
+    EventFlow.Application.Media.MediaView? CoverImage,
+    IReadOnlyList<EventFlow.Application.Media.MediaView> Gallery,
     IReadOnlyList<string> MissingForPublish,
     IReadOnlyList<EventStatus> NextStatuses,
     DateTimeOffset? PublishedAtUtc,

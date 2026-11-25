@@ -103,6 +103,7 @@ public static class ApiProblems
         StatusCodes.Status405MethodNotAllowed => ErrorCodes.MethodNotAllowed,
         StatusCodes.Status409Conflict => ErrorCodes.Conflict,
         StatusCodes.Status422UnprocessableEntity => ErrorCodes.ValidationFailed,
+        StatusCodes.Status413PayloadTooLarge => ErrorCodes.PayloadTooLarge,
         StatusCodes.Status429TooManyRequests => ErrorCodes.RateLimited,
         _ when status >= 500 => ErrorCodes.InternalError,
         _ => ErrorCodes.BadRequest,
@@ -116,6 +117,7 @@ public static class ApiProblems
         StatusCodes.Status404NotFound => "Not Found",
         StatusCodes.Status409Conflict => "Conflict",
         StatusCodes.Status422UnprocessableEntity => "Business rule violation",
+        StatusCodes.Status413PayloadTooLarge => "Payload Too Large",
         StatusCodes.Status429TooManyRequests => "Too Many Requests",
         _ => "An error occurred",
     };

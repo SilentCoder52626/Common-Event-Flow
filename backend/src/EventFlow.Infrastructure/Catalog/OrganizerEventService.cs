@@ -254,7 +254,12 @@ public sealed class OrganizerEventService : IOrganizerEventService
     private Task<bool> SlugTakenAsync(string slug, CancellationToken cancellationToken) =>
         _db.Events.AsNoTracking().AnyAsync(e => e.Slug == slug, cancellationToken);
 
-    private static OrganizerEventView ToView(Event e, EventCategory category) => EventMappings.ToOrganizerView(e, category);
+    private OrganizerEventView ToView(Event e, EventCategory category)
+    {
+        // Small, per-event list (cover + at most 10 gallery images).
+        var media = _db.EventMedia.AsNoTracking().Where(m => m.EventId == e.Id).ToList();
+        return EventMappings.ToOrganizerView(e, category, media);
+    }
 
     private static EventInstant Instant(DateTimeOffset utc, string timeZoneId) => EventMappings.Instant(utc, timeZoneId);
 }

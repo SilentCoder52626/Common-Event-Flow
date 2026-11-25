@@ -33,7 +33,8 @@ public class AppDbContextModelTests
                 "identity.UserLogins", "identity.RoleClaims", "identity.UserTokens",
                 "identity.UserSessions", "identity.RefreshTokens", "identity.DataProtectionKeys",
                 "organizers.OrganizerProfiles",
-                "catalog.EventCategories", "catalog.Events", "catalog.EventVenues", "catalog.EventOnlineAccess");
+                "catalog.EventCategories", "catalog.Events", "catalog.EventVenues", "catalog.EventOnlineAccess",
+                "catalog.EventMedia");
     }
 
     [Fact]

@@ -100,7 +100,7 @@ public class RateLimitingTests
         new RateLimitingOptionsValidator().Validate(null, new RateLimitingOptions()).Succeeded.Should().BeTrue();
         new RateLimitingOptions().All().Select(p => p.Policy).Should().OnlyHaveUniqueItems()
             .And.BeEquivalentTo(RateLimitPolicies.Login, RateLimitPolicies.Register, RateLimitPolicies.AccountEmail,
-                RateLimitPolicies.AccountToken, RateLimitPolicies.Session);
+                RateLimitPolicies.AccountToken, RateLimitPolicies.Session, RateLimitPolicies.Uploads);
     }
 
     [Fact]

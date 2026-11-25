@@ -15,6 +15,7 @@ public static class ErrorCodes
     public const string MethodNotAllowed = "METHOD_NOT_ALLOWED";
     public const string Conflict = "CONFLICT";
     public const string RateLimited = "RATE_LIMITED";
+    public const string PayloadTooLarge = "PAYLOAD_TOO_LARGE";
     public const string InternalError = "INTERNAL_ERROR";
 
     // Identity and accounts
@@ -41,6 +42,8 @@ public static class ErrorCodes
     public const string EventNotPublishable = "EVENT_NOT_PUBLISHABLE";
     public const string InvalidStatusTransition = "INVALID_STATUS_TRANSITION";
     public const string EventFieldLocked = "EVENT_FIELD_LOCKED";
+    public const string InvalidImage = "INVALID_IMAGE";
+    public const string GalleryFull = "GALLERY_FULL";
 
     /// <summary>The record changed since the client read it; reload and reapply the edit.</summary>
     public const string StaleVersion = "STALE_VERSION";

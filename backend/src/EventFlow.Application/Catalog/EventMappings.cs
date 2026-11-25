@@ -1,3 +1,4 @@
+using EventFlow.Application.Media;
 using EventFlow.Domain.Catalog;
 using EventFlow.Domain.Common;
 
@@ -9,7 +10,7 @@ namespace EventFlow.Application.Catalog;
 /// </summary>
 public static class EventMappings
 {
-    public static OrganizerEventView ToOrganizerView(Event e, EventCategory category) => new(
+    public static OrganizerEventView ToOrganizerView(Event e, EventCategory category, IReadOnlyCollection<EventMedia>? media = null) => new(
         e.Id,
         e.Slug,
         e.Title,
@@ -29,6 +30,8 @@ public static class EventMappings
         e.SlotCapacityPolicy,
         ToVenueView(e.Venue),
         e.Online is { } o ? new OrganizerOnlineAccessView(o.Platform, o.JoinUrl, o.JoinInstructions) : null,
+        Cover(media),
+        Gallery(media),
         e.MissingForPublish(),
         EventStatusRules.NextStatuses(e.Status),
         e.PublishedAtUtc,
@@ -39,7 +42,7 @@ public static class EventMappings
         e.ConcurrencyStamp.ToString("N"));
 
     /// <summary>Public view: never includes the join link, join instructions or owner details.</summary>
-    public static PublicEventView ToPublicView(Event e, EventCategory category) => new(
+    public static PublicEventView ToPublicView(Event e, EventCategory category, IReadOnlyCollection<EventMedia>? media = null) => new(
         e.Id,
         e.Slug,
         e.Title,
@@ -56,7 +59,9 @@ public static class EventMappings
         e.Capacity,
         e.BookingModel,
         ToVenueView(e.Venue),
-        e.Online is { } o ? new PublicOnlineAccessView(o.Platform, JoinDetailsSharedAfterBooking: true) : null);
+        e.Online is { } o ? new PublicOnlineAccessView(o.Platform, JoinDetailsSharedAfterBooking: true) : null,
+        Cover(media),
+        Gallery(media));
 
     public static EventInstant Instant(DateTimeOffset utc, string timeZoneId)
     {
@@ -66,6 +71,14 @@ public static class EventMappings
 
     private static EventInstant? OptionalInstant(DateTimeOffset? utc, string timeZoneId) =>
         utc is { } value ? Instant(value, timeZoneId) : null;
+
+    private static MediaView? Cover(IReadOnlyCollection<EventMedia>? media) =>
+        media?.Where(m => m.Kind == EventMediaKind.Cover).Select(ToMediaView).FirstOrDefault();
+
+    private static List<MediaView> Gallery(IReadOnlyCollection<EventMedia>? media) =>
+        media?.Where(m => m.Kind == EventMediaKind.Gallery).OrderBy(m => m.SortOrder).Select(ToMediaView).ToList() ?? [];
+
+    private static MediaView ToMediaView(EventMedia m) => new(m.Id, MediaUrls.For(m.StorageKey), m.Width, m.Height, m.ContentType);
 
     private static CategoryRef ToRef(EventCategory c) => new(c.Id, c.Name, c.Slug);
 

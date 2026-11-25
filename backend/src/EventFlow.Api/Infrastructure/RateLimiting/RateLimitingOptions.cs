@@ -25,6 +25,9 @@ public sealed class RateLimitingOptions
     /// <summary>Token refresh and sign-out. Several tabs refresh independently, so this is higher.</summary>
     public WindowLimit Session { get; set; } = new(60, 60);
 
+    /// <summary>File uploads: each can be several megabytes, so these are limited more tightly.</summary>
+    public WindowLimit Uploads { get; set; } = new(30, 600);
+
     public IEnumerable<(string Policy, WindowLimit Limit)> All() =>
     [
         (RateLimitPolicies.Login, Login),
@@ -32,6 +35,7 @@ public sealed class RateLimitingOptions
         (RateLimitPolicies.AccountEmail, AccountEmail),
         (RateLimitPolicies.AccountToken, AccountToken),
         (RateLimitPolicies.Session, Session),
+        (RateLimitPolicies.Uploads, Uploads),
     ];
 
     public WindowLimit For(string policy) => All().Single(p => p.Policy == policy).Limit;

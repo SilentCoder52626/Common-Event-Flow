@@ -8,4 +8,5 @@ public static class RateLimitPolicies
     public const string AccountEmail = "AccountEmail";
     public const string AccountToken = "AccountToken";
     public const string Session = "Session";
+    public const string Uploads = "Uploads";
 }

@@ -111,28 +111,51 @@ public sealed class EventAccessTests : IAsyncDisposable
             throw new GuardCalled();
     }
 
-    public static TheoryData<string> EventSpecificMethods() => new(
-        typeof(IOrganizerEventService).GetMethods()
-            .Where(m => m.GetParameters().Any(p => p.Name == "eventId"))
-            .Select(m => m.Name));
+    /// <summary>
+    /// Every service that acts on a specific event, built with the spy guard. Add new event services
+    /// here; their event-id methods are then checked automatically.
+    /// </summary>
+    private object CreateWithSpyGuard(Type service) => service == typeof(IOrganizerEventService)
+        ? new OrganizerEventService(_host.Get<AppDbContext>(), new SpyGuard(), TimeProvider.System, NullLogger<OrganizerEventService>.Instance)
+        : service == typeof(EventFlow.Application.Media.IEventMediaService)
+            ? new EventFlow.Infrastructure.Media.EventMediaService(
+                _host.Get<AppDbContext>(), new SpyGuard(), new InMemoryFileStorage(),
+                NullLogger<EventFlow.Infrastructure.Media.EventMediaService>.Instance)
+            : throw new InvalidOperationException($"Add a factory for {service.Name}.");
+
+    private static readonly Type[] EventServices =
+        [typeof(IOrganizerEventService), typeof(EventFlow.Application.Media.IEventMediaService)];
+
+    public static TheoryData<string, string> EventSpecificMethods()
+    {
+        var data = new TheoryData<string, string>();
+        foreach (var service in EventServices)
+        {
+            foreach (var method in service.GetMethods().Where(m => m.GetParameters().Any(p => p.Name == "eventId")))
+            {
+                data.Add(service.Name, method.Name);
+            }
+        }
+        return data;
+    }
 
     [Theory]
     [MemberData(nameof(EventSpecificMethods))]
-    public async Task Every_method_taking_an_event_id_checks_access_before_anything_else(string methodName)
+    public async Task Every_method_taking_an_event_id_checks_access_before_anything_else(string serviceName, string methodName)
     {
-        var service = new OrganizerEventService(
-            _host.Get<AppDbContext>(), new SpyGuard(), TimeProvider.System, NullLogger<OrganizerEventService>.Instance);
-        var method = typeof(IOrganizerEventService).GetMethod(methodName)!;
+        var serviceType = EventServices.Single(t => t.Name == serviceName);
+        var service = CreateWithSpyGuard(serviceType);
+        var method = serviceType.GetMethod(methodName)!;
         var args = method.GetParameters().Select(DefaultFor).ToArray();
 
         var act = async () => await (Task)method.Invoke(service, args)!;
 
-        await act.Should().ThrowAsync<GuardCalled>($"{methodName} must call IEventAccessGuard before doing anything else");
+        await act.Should().ThrowAsync<GuardCalled>($"{serviceName}.{methodName} must call IEventAccessGuard before doing anything else");
     }
 
     [Fact]
     public void The_convention_test_actually_covers_methods()
-        => EventSpecificMethods().Count.Should().BeGreaterThanOrEqualTo(2);
+        => EventSpecificMethods().Count.Should().BeGreaterThanOrEqualTo(10);
 
     private static object? DefaultFor(ParameterInfo p) =>
         p.ParameterType == typeof(Guid) ? Guid.NewGuid()

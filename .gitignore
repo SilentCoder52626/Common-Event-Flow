@@ -437,3 +437,6 @@ backend/src/EventFlow.Api/appsettings.json
 
 # Test output (CI writes trx + coverage here)
 TestResults/
+
+# Uploaded files in local development (Storage:LocalRoot)
+backend/src/EventFlow.Api/storage/

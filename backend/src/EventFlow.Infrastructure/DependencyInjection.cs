@@ -1,6 +1,7 @@
 using EventFlow.Application.Catalog;
 using EventFlow.Application.Common.Email;
 using EventFlow.Application.Identity;
+using EventFlow.Application.Media;
 using EventFlow.Application.Organizers;
 using EventFlow.Infrastructure.Authorization;
 using EventFlow.Infrastructure.Catalog;
@@ -8,6 +9,7 @@ using EventFlow.Infrastructure.Email;
 using EventFlow.Infrastructure.Identity;
 using EventFlow.Infrastructure.Identity.Sessions;
 using EventFlow.Infrastructure.Identity.Tokens;
+using EventFlow.Infrastructure.Media;
 using EventFlow.Infrastructure.Organizers;
 using EventFlow.Infrastructure.Persistence;
 using EventFlow.Infrastructure.Persistence.Interceptors;
@@ -44,6 +46,8 @@ public static class DependencyInjection
         services.AddIdentityServices(configuration);
         services.AddOrganizerServices();
         services.AddSmtpEmail(configuration);
+        services.Configure<StorageOptions>(configuration.GetSection(StorageOptions.SectionName));
+        services.AddSingleton<IFileStorage, LocalFileStorage>();
         return services;
     }
 
@@ -114,6 +118,7 @@ public static class DependencyInjection
         services.AddAuthorizationCore();
         services.AddSingleton<IAuthorizationHandler, EventAccessHandler>();
         services.AddScoped<IEventAccessGuard, EventAccessGuard>();
+        services.AddScoped<IEventMediaService, EventMediaService>();
         return services;
     }
 
