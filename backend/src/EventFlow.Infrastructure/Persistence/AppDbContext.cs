@@ -1,5 +1,6 @@
 using EventFlow.Domain.Catalog;
 using EventFlow.Domain.Organizers;
+using EventFlow.Infrastructure.Audit;
 using EventFlow.Infrastructure.Identity;
 using EventFlow.Infrastructure.Identity.Sessions;
 using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
@@ -34,6 +35,8 @@ public sealed class AppDbContext
     public DbSet<EventMedia> EventMedia => Set<EventMedia>();
 
     public DbSet<EventPolicy> EventPolicies => Set<EventPolicy>();
+
+    public DbSet<AuditEntry> AuditLog => Set<AuditEntry>();
 
     /// <summary>
     /// Data-protection keys (they sign email-confirmation and password-reset tokens). Stored in the

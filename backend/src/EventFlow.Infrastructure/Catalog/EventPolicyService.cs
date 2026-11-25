@@ -1,4 +1,5 @@
 using EventFlow.Application.Catalog;
+using EventFlow.Application.Common;
 using EventFlow.Domain.Catalog;
 using EventFlow.Domain.Common.Errors;
 using EventFlow.Infrastructure.Persistence;
@@ -11,12 +12,14 @@ public sealed class EventPolicyService : IEventPolicyService
 {
     private readonly AppDbContext _db;
     private readonly IEventAccessGuard _access;
+    private readonly IAuditTrail _audit;
     private readonly ILogger<EventPolicyService> _logger;
 
-    public EventPolicyService(AppDbContext db, IEventAccessGuard access, ILogger<EventPolicyService> logger)
+    public EventPolicyService(AppDbContext db, IEventAccessGuard access, IAuditTrail audit, ILogger<EventPolicyService> logger)
     {
         _db = db;
         _access = access;
+        _audit = audit;
         _logger = logger;
     }
 
@@ -53,6 +56,7 @@ public sealed class EventPolicyService : IEventPolicyService
 
         var next = current.Next(details);
         _db.EventPolicies.Add(next);
+        _audit.Record(AuditActions.EventPolicyChanged, nameof(Event), eventId, Snapshot(current), Snapshot(next));
         try
         {
             await _db.SaveChangesAsync(cancellationToken);
@@ -64,7 +68,7 @@ public sealed class EventPolicyService : IEventPolicyService
             throw StaleVersion();
         }
 
-        _logger.LogWarning("Policy of event {EventId} changed to version {Version}", eventId, next.Version);
+        _logger.LogInformation("Policy of event {EventId} changed to version {Version}", eventId, next.Version);
         return ToView(next);
     }
 
@@ -77,6 +81,17 @@ public sealed class EventPolicyService : IEventPolicyService
         ?? throw new InvalidOperationException($"Event {eventId} has no policy.");
 
     private static EventPolicyView ToView(EventPolicy p) => EventMappings.ToPolicyView(p);
+
+    private static object Snapshot(EventPolicy p) => new
+    {
+        version = p.Version,
+        attendeeCancellationAllowed = p.AttendeeCancellationAllowed,
+        cancellationDeadlineHours = p.CancellationDeadlineHours,
+        refundPercent = p.RefundPercent,
+        organizerMayCancelBookings = p.OrganizerMayCancelBookings,
+        releaseInventoryOnCancellation = p.ReleaseInventoryOnCancellation,
+        termsLength = p.Terms?.Length ?? 0,
+    };
 
     private static DomainException StaleVersion() => new(
         ErrorCodes.StaleVersion,

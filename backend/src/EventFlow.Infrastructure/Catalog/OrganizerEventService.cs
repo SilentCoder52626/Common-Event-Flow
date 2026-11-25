@@ -14,14 +14,16 @@ public sealed class OrganizerEventService : IOrganizerEventService
 
     private readonly AppDbContext _db;
     private readonly IEventAccessGuard _access;
+    private readonly IAuditTrail _audit;
     private readonly TimeProvider _clock;
     private readonly ILogger<OrganizerEventService> _logger;
 
     public OrganizerEventService(
-        AppDbContext db, IEventAccessGuard access, TimeProvider clock, ILogger<OrganizerEventService> logger)
+        AppDbContext db, IEventAccessGuard access, IAuditTrail audit, TimeProvider clock, ILogger<OrganizerEventService> logger)
     {
         _db = db;
         _access = access;
+        _audit = audit;
         _clock = clock;
         _logger = logger;
     }
@@ -44,6 +46,7 @@ public sealed class OrganizerEventService : IOrganizerEventService
 
         _db.Events.Add(draft);
         _db.EventPolicies.Add(EventPolicy.CreateDefault(draft.Id)); // every event has a policy from the start
+        _audit.Record(AuditActions.EventCreated, nameof(Event), draft.Id, after: DetailsSnapshot(draft));
         for (var attempt = 1; ; attempt++)
         {
             try
@@ -128,7 +131,9 @@ public sealed class OrganizerEventService : IOrganizerEventService
         // between this read and the save is also caught.
         _db.Entry(evt).Property(e => e.ConcurrencyStamp).OriginalValue = expected;
 
+        var before = DetailsSnapshot(evt);
         var scheduleChanged = evt.UpdateDetails(details, _clock.GetUtcNow());
+        RecordChanges(AuditActions.EventDetailsUpdated, evt.Id, before, DetailsSnapshot(evt));
 
         var category = await _db.EventCategories.AsNoTracking()
             .SingleOrDefaultAsync(c => c.Id == evt.CategoryId, cancellationToken);
@@ -201,6 +206,10 @@ public sealed class OrganizerEventService : IOrganizerEventService
         var from = evt.Status;
 
         await change(evt);
+        _audit.Record(
+            AuditActions.EventStatusChanged, nameof(Event), evt.Id,
+            before: new { status = from },
+            after: new { status = evt.Status, reason = evt.Status == EventStatus.Cancelled ? evt.CancellationReason : null });
 
         try
         {
@@ -211,8 +220,7 @@ public sealed class OrganizerEventService : IOrganizerEventService
             throw StaleVersion();
         }
 
-        // Audit records for status changes arrive in Phase 2.9; the log keeps a trace until then.
-        _logger.LogWarning("Event {EventId} moved from {From} to {To}", eventId, from, evt.Status);
+        _logger.LogInformation("Event {EventId} moved from {From} to {To}", eventId, from, evt.Status);
 
         var category = await _db.EventCategories.AsNoTracking().SingleAsync(c => c.Id == evt.CategoryId, cancellationToken);
         return ToView(evt, category);
@@ -229,7 +237,9 @@ public sealed class OrganizerEventService : IOrganizerEventService
         var evt = await _db.Events.SingleOrDefaultAsync(e => e.Id == eventId, cancellationToken)
             ?? throw new DomainException(ErrorCodes.NotFound, "Event not found.", ErrorType.NotFound);
 
+        var before = LocationSnapshot(evt);
         evt.SetLocation(mode, venue, online);
+        RecordChanges(AuditActions.EventLocationUpdated, evt.Id, before, LocationSnapshot(evt));
 
         // Venue and online access live in their own tables. When only they change, mark the event
         // modified too, so its update time and concurrency version still move forward.
@@ -246,6 +256,51 @@ public sealed class OrganizerEventService : IOrganizerEventService
         var category = await _db.EventCategories.AsNoTracking().SingleAsync(c => c.Id == evt.CategoryId, cancellationToken);
         return ToView(evt, category);
     }
+
+    private void RecordChanges(
+        string action, Guid eventId, IReadOnlyDictionary<string, object?> before, IReadOnlyDictionary<string, object?> after)
+    {
+        var (changedBefore, changedAfter) = AuditDiff.Changes(before, after);
+        if (changedAfter is not null)
+        {
+            _audit.Record(action, nameof(Event), eventId, changedBefore, changedAfter);
+        }
+    }
+
+    /// <summary>Audit view of an event's details. The description is recorded by length only.</summary>
+    private static Dictionary<string, object?> DetailsSnapshot(Event e) => new()
+    {
+        ["title"] = e.Title,
+        ["summary"] = e.Summary,
+        ["descriptionLength"] = e.Description?.Length ?? 0,
+        ["categoryId"] = e.CategoryId,
+        ["format"] = e.Format,
+        ["mode"] = e.Mode,
+        ["timeZoneId"] = e.TimeZoneId,
+        ["startsAtUtc"] = e.StartsAtUtc,
+        ["endsAtUtc"] = e.EndsAtUtc,
+        ["bookingOpensAtUtc"] = e.BookingOpensAtUtc,
+        ["bookingClosesAtUtc"] = e.BookingClosesAtUtc,
+        ["capacity"] = e.Capacity,
+        ["bookingModel"] = e.BookingModel,
+        ["slotCapacityPolicy"] = e.SlotCapacityPolicy,
+    };
+
+    /// <summary>Audit view of the location. The private join link is never recorded, only whether it changed.</summary>
+    private static Dictionary<string, object?> LocationSnapshot(Event e) => new()
+    {
+        ["mode"] = e.Mode,
+        ["venueName"] = e.Venue?.VenueName,
+        ["venueAddress"] = e.Venue?.AddressLine,
+        ["venueCity"] = e.Venue?.City,
+        ["venueCountry"] = e.Venue?.CountryCode,
+        ["onlinePlatform"] = e.Online?.Platform,
+        ["joinLinkFingerprint"] = e.Online?.JoinUrl is { } url ? Fingerprint(url) : null,
+    };
+
+    /// <summary>Short one-way fingerprint: shows that a value changed without revealing it.</summary>
+    private static string Fingerprint(string value) =>
+        Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(value)))[..8].ToLowerInvariant();
 
     private static DomainException StaleVersion() => new(
         ErrorCodes.StaleVersion,

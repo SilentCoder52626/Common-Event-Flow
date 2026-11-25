@@ -1,4 +1,5 @@
 using EventFlow.Application.Catalog;
+using EventFlow.Application.Common;
 using EventFlow.Domain.Catalog;
 using EventFlow.Domain.Common.Errors;
 using EventFlow.Infrastructure.Persistence;
@@ -10,11 +11,13 @@ namespace EventFlow.Infrastructure.Catalog;
 public sealed class CategoryService : ICategoryService
 {
     private readonly AppDbContext _db;
+    private readonly IAuditTrail _audit;
     private readonly ILogger<CategoryService> _logger;
 
-    public CategoryService(AppDbContext db, ILogger<CategoryService> logger)
+    public CategoryService(AppDbContext db, IAuditTrail audit, ILogger<CategoryService> logger)
     {
         _db = db;
+        _audit = audit;
         _logger = logger;
     }
 
@@ -39,8 +42,9 @@ public sealed class CategoryService : ICategoryService
         await EnsureUniqueAsync(category, cancellationToken);
 
         _db.EventCategories.Add(category);
+        _audit.Record(AuditActions.CategoryCreated, nameof(EventCategory), category.Id, after: Snapshot(category));
         await SaveAsync(category, cancellationToken);
-        _logger.LogWarning("Category {CategoryId} \"{Name}\" created", category.Id, category.Name);
+        _logger.LogInformation("Category {CategoryId} \"{Name}\" created", category.Id, category.Name);
         return ToAdminView(category);
     }
 
@@ -49,10 +53,16 @@ public sealed class CategoryService : ICategoryService
         var category = await _db.EventCategories.SingleOrDefaultAsync(c => c.Id == categoryId, cancellationToken)
             ?? throw new DomainException(ErrorCodes.NotFound, "Category not found.", ErrorType.NotFound);
 
+        var before = Snapshot(category);
         category.Update(details);
         await EnsureUniqueAsync(category, cancellationToken);
+        var (changedBefore, changedAfter) = AuditDiff.Changes(before, Snapshot(category));
+        if (changedAfter is not null)
+        {
+            _audit.Record(AuditActions.CategoryUpdated, nameof(EventCategory), category.Id, changedBefore, changedAfter);
+        }
         await SaveAsync(category, cancellationToken);
-        _logger.LogWarning("Category {CategoryId} updated (active: {IsActive})", category.Id, category.IsActive);
+        _logger.LogInformation("Category {CategoryId} updated (active: {IsActive})", category.Id, category.IsActive);
         return ToAdminView(category);
     }
 
@@ -87,6 +97,15 @@ public sealed class CategoryService : ICategoryService
 
     private static DomainException Conflict(string code, string field, string message) =>
         new(code, message, ErrorType.Conflict, new Dictionary<string, string[]> { [field] = [message] });
+
+    private static Dictionary<string, object?> Snapshot(EventCategory c) => new()
+    {
+        ["name"] = c.Name,
+        ["slug"] = c.Slug,
+        ["description"] = c.Description,
+        ["sortOrder"] = c.SortOrder,
+        ["isActive"] = c.IsActive,
+    };
 
     private static CategoryAdminView ToAdminView(EventCategory c) =>
         new(c.Id, c.Name, c.Slug, c.Description, c.SortOrder, c.IsActive, c.CreatedAtUtc, c.UpdatedAtUtc);

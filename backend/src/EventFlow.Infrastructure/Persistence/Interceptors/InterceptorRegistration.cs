@@ -13,11 +13,13 @@ public static class InterceptorRegistration
     {
         services.AddScoped<AuditableEntityInterceptor>();
         services.AddScoped<ConcurrencyStampInterceptor>();
+        services.AddScoped<AppendOnlyAuditInterceptor>();
         return services;
     }
 
     public static DbContextOptionsBuilder UseSaveInterceptors(this DbContextOptionsBuilder options, IServiceProvider services) =>
         options.AddInterceptors(
             services.GetRequiredService<AuditableEntityInterceptor>(),
-            services.GetRequiredService<ConcurrencyStampInterceptor>());
+            services.GetRequiredService<ConcurrencyStampInterceptor>(),
+            services.GetRequiredService<AppendOnlyAuditInterceptor>());
 }

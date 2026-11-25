@@ -1,3 +1,4 @@
+using EventFlow.Application.Common;
 using EventFlow.Application.Identity;
 using EventFlow.Domain.Common.Errors;
 using EventFlow.Domain.Identity;
@@ -9,11 +10,13 @@ namespace EventFlow.Infrastructure.Identity;
 public sealed class UserProfileService : IUserProfileService, IRoleAdministration
 {
     private readonly UserManager<ApplicationUser> _users;
+    private readonly IAuditTrail _audit;
     private readonly ILogger<UserProfileService> _logger;
 
-    public UserProfileService(UserManager<ApplicationUser> users, ILogger<UserProfileService> logger)
+    public UserProfileService(UserManager<ApplicationUser> users, IAuditTrail audit, ILogger<UserProfileService> logger)
     {
         _users = users;
+        _audit = audit;
         _logger = logger;
     }
 
@@ -66,6 +69,8 @@ public sealed class UserProfileService : IUserProfileService, IRoleAdministratio
             return false;
         }
 
+        // Recorded first: Identity's save of the role change also saves this audit entry, atomically.
+        _audit.Record(AuditActions.RoleGranted, "User", user.Id, after: new { role });
         EnsureSucceeded(await _users.AddToRoleAsync(user, role), "grant");
         _logger.LogWarning("Role {Role} granted to user {UserId}", role, user.Id);
         return true;
@@ -82,6 +87,7 @@ public sealed class UserProfileService : IUserProfileService, IRoleAdministratio
             return false;
         }
 
+        _audit.Record(AuditActions.RoleRevoked, "User", user.Id, before: new { role });
         EnsureSucceeded(await _users.RemoveFromRoleAsync(user, role), "revoke");
         _logger.LogWarning("Role {Role} removed from user {UserId}", role, user.Id);
         return true;

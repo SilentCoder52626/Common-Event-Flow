@@ -41,7 +41,9 @@ public sealed class IdentityTestHost : IAsyncDisposable
         services.AddHttpContextAccessor();
         services.AddAuthentication();
         services.AddSingleton<TimeProvider>(Clock);
-        services.AddSingleton<ICurrentUser>(new TestCurrentUser());
+        services.AddSingleton<ICurrentUser>(CurrentUser);
+        services.AddSingleton<ICorrelationIdAccessor>(new TestCorrelation());
+        services.AddAuditTrail();
         var databaseName = Guid.NewGuid().ToString();
         // Same save interceptors as production (audit stamps, concurrency stamps).
         services.AddSaveInterceptors();
@@ -59,6 +61,9 @@ public sealed class IdentityTestHost : IAsyncDisposable
     public TestClock Clock { get; } = new(DateTimeOffset.UtcNow);
 
     public TestEmailSender Email { get; } = new();
+
+    /// <summary>The "signed-in" user for audit attribution; null by default (system).</summary>
+    public TestCurrentUser CurrentUser { get; } = new();
 
     public IServiceProvider Services => _scope.ServiceProvider;
 
@@ -107,4 +112,9 @@ public sealed class IdentityTestHost : IAsyncDisposable
         await _scope.DisposeAsync();
         await _root.DisposeAsync();
     }
+}
+
+public sealed class TestCorrelation : ICorrelationIdAccessor
+{
+    public string? CorrelationId => "test-correlation-id";
 }

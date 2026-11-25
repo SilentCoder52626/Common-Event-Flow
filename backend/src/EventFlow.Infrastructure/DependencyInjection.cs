@@ -1,4 +1,5 @@
 using EventFlow.Application.Catalog;
+using EventFlow.Application.Common;
 using EventFlow.Application.Common.Email;
 using EventFlow.Application.Identity;
 using EventFlow.Application.Media;
@@ -54,6 +55,7 @@ public static class DependencyInjection
     public static IServiceCollection AddPersistence(this IServiceCollection services, string sqlConnectionString)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(sqlConnectionString);
+        services.AddAuditTrail();
 
         services.AddSaveInterceptors();
         services.AddDbContext<AppDbContext>((sp, options) =>
@@ -127,6 +129,13 @@ public static class DependencyInjection
     {
         services.AddValidatedOptions<SmtpOptions, SmtpOptionsValidator>(configuration, SmtpOptions.SectionName);
         services.AddSingleton<IEmailSender, SmtpEmailSender>();
+        return services;
+    }
+
+    /// <summary>Audit trail; requires AppDbContext, ICurrentUser, ICorrelationIdAccessor and TimeProvider.</summary>
+    public static IServiceCollection AddAuditTrail(this IServiceCollection services)
+    {
+        services.AddScoped<IAuditTrail, EventFlow.Infrastructure.Audit.AuditTrail>();
         return services;
     }
 

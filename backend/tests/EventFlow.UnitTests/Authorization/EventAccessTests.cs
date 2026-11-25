@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Security.Claims;
 using EventFlow.Application.Catalog;
+using EventFlow.Application.Common;
 using EventFlow.Domain.Common.Errors;
 using EventFlow.Infrastructure.Authorization;
 using EventFlow.Infrastructure.Catalog;
@@ -116,13 +117,13 @@ public sealed class EventAccessTests : IAsyncDisposable
     /// here; their event-id methods are then checked automatically.
     /// </summary>
     private object CreateWithSpyGuard(Type service) => service == typeof(IOrganizerEventService)
-        ? new OrganizerEventService(_host.Get<AppDbContext>(), new SpyGuard(), TimeProvider.System, NullLogger<OrganizerEventService>.Instance)
+        ? new OrganizerEventService(_host.Get<AppDbContext>(), new SpyGuard(), _host.Get<IAuditTrail>(), TimeProvider.System, NullLogger<OrganizerEventService>.Instance)
         : service == typeof(EventFlow.Application.Media.IEventMediaService)
             ? new EventFlow.Infrastructure.Media.EventMediaService(
                 _host.Get<AppDbContext>(), new SpyGuard(), new InMemoryFileStorage(),
                 NullLogger<EventFlow.Infrastructure.Media.EventMediaService>.Instance)
             : service == typeof(IEventPolicyService)
-                ? new EventPolicyService(_host.Get<AppDbContext>(), new SpyGuard(), NullLogger<EventPolicyService>.Instance)
+                ? new EventPolicyService(_host.Get<AppDbContext>(), new SpyGuard(), _host.Get<IAuditTrail>(), NullLogger<EventPolicyService>.Instance)
                 : throw new InvalidOperationException($"Add a factory for {service.Name}.");
 
     private static readonly Type[] EventServices =

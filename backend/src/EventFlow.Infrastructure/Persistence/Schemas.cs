@@ -6,4 +6,5 @@ public static class Schemas
     public const string Identity = "identity";
     public const string Organizers = "organizers";
     public const string Catalog = "catalog";
+    public const string Audit = "audit";
 }
