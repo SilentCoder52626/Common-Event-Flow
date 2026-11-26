@@ -1,0 +1,129 @@
+/** Mirrors the backend enums, which travel as their names (JsonStringEnumConverter). */
+export type EventStatus = 'Draft' | 'Published' | 'Unpublished' | 'Cancelled' | 'Completed';
+export type EventFormat =
+    | 'Conference'
+    | 'Workshop'
+    | 'Seminar'
+    | 'Webinar'
+    | 'Training'
+    | 'Appointment'
+    | 'Community'
+    | 'Other';
+export type EventMode = 'Physical' | 'Online' | 'Hybrid';
+export type BookingModel = 'TicketsOnly' | 'SlotsOnly' | 'TicketsAndSlots';
+export type SlotCapacityPolicy = 'SharedEventCapacity' | 'IndependentSessions';
+export type MeetingPlatform = 'Zoom' | 'GoogleMeet' | 'MicrosoftTeams' | 'YouTubeLive' | 'Other';
+
+/** A moment shown both as UTC and as wall-clock time in the event's zone (ISO strings). */
+export interface EventInstant {
+    utc: string;
+    local: string;
+}
+
+export interface CategoryRef {
+    id: string;
+    name: string;
+    slug: string;
+}
+
+export interface Venue {
+    venueName: string;
+    addressLine: string;
+    city: string;
+    region: string | null;
+    countryCode: string;
+    latitude: number | null;
+    longitude: number | null;
+    instructions: string | null;
+}
+
+export interface OnlineAccess {
+    platform: MeetingPlatform;
+    joinUrl: string | null;
+    joinInstructions: string | null;
+}
+
+export interface Media {
+    id: string;
+    url: string;
+    width: number;
+    height: number;
+    contentType: string;
+}
+
+/** GET /organizer/events/{id} (backend OrganizerEventResponse). Organizer-only fields included. */
+export interface OrganizerEvent {
+    id: string;
+    slug: string;
+    title: string;
+    summary: string | null;
+    description: string | null;
+    category: CategoryRef;
+    format: EventFormat;
+    mode: EventMode;
+    status: EventStatus;
+    timeZoneId: string;
+    startsAt: EventInstant;
+    endsAt: EventInstant;
+    bookingOpensAt: EventInstant | null;
+    bookingClosesAt: EventInstant | null;
+    capacity: number | null;
+    bookingModel: BookingModel;
+    slotCapacityPolicy: SlotCapacityPolicy;
+    venue: Venue | null;
+    online: OnlineAccess | null;
+    coverImage: Media | null;
+    gallery: Media[];
+    /** Everything that still blocks publishing, as sentences for the organizer. */
+    missingForPublish: string[];
+    nextStatuses: EventStatus[];
+    publishedAtUtc: string | null;
+    cancelledAtUtc: string | null;
+    cancellationReason: string | null;
+    createdAtUtc: string;
+    updatedAtUtc: string | null;
+    /** Send back with edits; a stale one gets 409 STALE_VERSION. */
+    version: string;
+}
+
+/** GET /organizer/events item. */
+export interface OrganizerEventSummary {
+    id: string;
+    slug: string;
+    title: string;
+    status: EventStatus;
+    mode: EventMode;
+    categoryName: string;
+    timeZoneId: string;
+    startsAt: EventInstant;
+}
+
+export interface Page<T> {
+    items: T[];
+    page: number;
+    pageSize: number;
+    totalCount: number;
+    totalPages: number;
+    hasNextPage: boolean;
+}
+
+/**
+ * POST /organizer/events. Dates are wall-clock times in `timeZoneId` without an offset, exactly as
+ * an `<input type="datetime-local">` produces them (e.g. "2027-03-20T18:00").
+ */
+export interface CreateEventRequest {
+    title: string;
+    summary: string | null;
+    description: string | null;
+    categoryId: string;
+    format: EventFormat;
+    mode: EventMode;
+    timeZoneId: string;
+    startsAtLocal: string;
+    endsAtLocal: string;
+    bookingOpensAtLocal: string | null;
+    bookingClosesAtLocal: string | null;
+    capacity: number | null;
+    bookingModel: BookingModel;
+    slotCapacityPolicy: SlotCapacityPolicy | null;
+}

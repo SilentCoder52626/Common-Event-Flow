@@ -1,4 +1,5 @@
 import AccountCircleOutlined from '@mui/icons-material/AccountCircleOutlined';
+import EventOutlined from '@mui/icons-material/EventOutlined';
 import {
     Avatar,
     Box,
@@ -85,6 +86,12 @@ export const UserMenu: React.FC = () => {
                     </Typography>
                 </Box>
                 <Divider />
+                <MenuItem component={Link} to='/organizer/events' onClick={close}>
+                    <ListItemIcon>
+                        <EventOutlined fontSize='small' />
+                    </ListItemIcon>
+                    My events
+                </MenuItem>
                 <MenuItem component={Link} to='/account' onClick={close}>
                     <ListItemIcon>
                         <AccountCircleOutlined fontSize='small' />

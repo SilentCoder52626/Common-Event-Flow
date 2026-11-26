@@ -17,6 +17,9 @@ import { Route as RegisterRouteImport } from './routes/register'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as VerifyEmailRouteImport } from './routes/verify-email'
 import { Route as AuthenticatedAccountRouteImport } from './routes/_authenticated/account'
+import { Route as AuthenticatedOrganizerEventsIndexRouteImport } from './routes/_authenticated/organizer/events/index'
+import { Route as AuthenticatedOrganizerEventsEventIdRouteImport } from './routes/_authenticated/organizer/events/$eventId'
+import { Route as AuthenticatedOrganizerEventsNewRouteImport } from './routes/_authenticated/organizer/events/new'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -57,6 +60,24 @@ const AuthenticatedAccountRoute = AuthenticatedAccountRouteImport.update({
   path: '/account',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
+const AuthenticatedOrganizerEventsIndexRoute =
+  AuthenticatedOrganizerEventsIndexRouteImport.update({
+    id: '/organizer/events/',
+    path: '/organizer/events/',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
+const AuthenticatedOrganizerEventsEventIdRoute =
+  AuthenticatedOrganizerEventsEventIdRouteImport.update({
+    id: '/organizer/events/$eventId',
+    path: '/organizer/events/$eventId',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
+const AuthenticatedOrganizerEventsNewRoute =
+  AuthenticatedOrganizerEventsNewRouteImport.update({
+    id: '/organizer/events/new',
+    path: '/organizer/events/new',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -66,6 +87,9 @@ export interface FileRoutesByFullPath {
   '/reset-password': typeof ResetPasswordRoute
   '/verify-email': typeof VerifyEmailRoute
   '/account': typeof AuthenticatedAccountRoute
+  '/organizer/events/$eventId': typeof AuthenticatedOrganizerEventsEventIdRoute
+  '/organizer/events/new': typeof AuthenticatedOrganizerEventsNewRoute
+  '/organizer/events/': typeof AuthenticatedOrganizerEventsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -75,6 +99,9 @@ export interface FileRoutesByTo {
   '/reset-password': typeof ResetPasswordRoute
   '/verify-email': typeof VerifyEmailRoute
   '/account': typeof AuthenticatedAccountRoute
+  '/organizer/events/$eventId': typeof AuthenticatedOrganizerEventsEventIdRoute
+  '/organizer/events/new': typeof AuthenticatedOrganizerEventsNewRoute
+  '/organizer/events': typeof AuthenticatedOrganizerEventsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -86,6 +113,9 @@ export interface FileRoutesById {
   '/reset-password': typeof ResetPasswordRoute
   '/verify-email': typeof VerifyEmailRoute
   '/_authenticated/account': typeof AuthenticatedAccountRoute
+  '/_authenticated/organizer/events/$eventId': typeof AuthenticatedOrganizerEventsEventIdRoute
+  '/_authenticated/organizer/events/new': typeof AuthenticatedOrganizerEventsNewRoute
+  '/_authenticated/organizer/events/': typeof AuthenticatedOrganizerEventsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -97,6 +127,9 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/verify-email'
     | '/account'
+    | '/organizer/events/$eventId'
+    | '/organizer/events/new'
+    | '/organizer/events/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -106,6 +139,9 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/verify-email'
     | '/account'
+    | '/organizer/events/$eventId'
+    | '/organizer/events/new'
+    | '/organizer/events'
   id:
     | '__root__'
     | '/'
@@ -116,6 +152,9 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/verify-email'
     | '/_authenticated/account'
+    | '/_authenticated/organizer/events/$eventId'
+    | '/_authenticated/organizer/events/new'
+    | '/_authenticated/organizer/events/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -186,15 +225,44 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAccountRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/organizer/events/': {
+      id: '/_authenticated/organizer/events/'
+      path: '/organizer/events'
+      fullPath: '/organizer/events/'
+      preLoaderRoute: typeof AuthenticatedOrganizerEventsIndexRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/organizer/events/$eventId': {
+      id: '/_authenticated/organizer/events/$eventId'
+      path: '/organizer/events/$eventId'
+      fullPath: '/organizer/events/$eventId'
+      preLoaderRoute: typeof AuthenticatedOrganizerEventsEventIdRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/organizer/events/new': {
+      id: '/_authenticated/organizer/events/new'
+      path: '/organizer/events/new'
+      fullPath: '/organizer/events/new'
+      preLoaderRoute: typeof AuthenticatedOrganizerEventsNewRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
   }
 }
 
 interface AuthenticatedRouteChildren {
   AuthenticatedAccountRoute: typeof AuthenticatedAccountRoute
+  AuthenticatedOrganizerEventsEventIdRoute: typeof AuthenticatedOrganizerEventsEventIdRoute
+  AuthenticatedOrganizerEventsNewRoute: typeof AuthenticatedOrganizerEventsNewRoute
+  AuthenticatedOrganizerEventsIndexRoute: typeof AuthenticatedOrganizerEventsIndexRoute
 }
 
 const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedAccountRoute: AuthenticatedAccountRoute,
+  AuthenticatedOrganizerEventsEventIdRoute:
+    AuthenticatedOrganizerEventsEventIdRoute,
+  AuthenticatedOrganizerEventsNewRoute: AuthenticatedOrganizerEventsNewRoute,
+  AuthenticatedOrganizerEventsIndexRoute:
+    AuthenticatedOrganizerEventsIndexRoute,
 }
 
 const AuthenticatedRouteWithChildren = AuthenticatedRoute._addFileChildren(

@@ -1,0 +1,69 @@
+const dateTimeOptions: Intl.DateTimeFormatOptions = {
+    weekday: 'short',
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+};
+
+/**
+ * A moment as wall-clock time in the event's own zone, with the zone's short name, e.g.
+ * "Sat, Mar 20, 2027, 6:00 PM GMT+5:45". Organizers think in the event's local time, wherever
+ * they are. (Explicit fields: some engines reject `dateStyle` together with `timeZoneName`.)
+ */
+export function formatEventDateTime(utc: string, timeZoneId: string): string {
+    const date = new Date(utc);
+    try {
+        return new Intl.DateTimeFormat(undefined, {
+            ...dateTimeOptions,
+            timeZone: timeZoneId,
+            timeZoneName: 'short',
+        }).format(date);
+    } catch {
+        return new Intl.DateTimeFormat(undefined, dateTimeOptions).format(date); // unknown zone
+    }
+}
+
+/**
+ * V8 (Chrome, Edge, Node) still reports some zones by names IANA has since replaced, e.g.
+ * "Asia/Katmandu". Both resolve to the same rules everywhere (including the server), but organizers
+ * expect the current spelling, and storing one spelling keeps data consistent.
+ */
+const renamedZones: Record<string, string> = {
+    'Asia/Katmandu': 'Asia/Kathmandu',
+    'Asia/Calcutta': 'Asia/Kolkata',
+    'Asia/Saigon': 'Asia/Ho_Chi_Minh',
+    'Asia/Rangoon': 'Asia/Yangon',
+    'Europe/Kiev': 'Europe/Kyiv',
+    'America/Godthab': 'America/Nuuk',
+    'Atlantic/Faeroe': 'Atlantic/Faroe',
+    'America/Buenos_Aires': 'America/Argentina/Buenos_Aires',
+    'America/Indianapolis': 'America/Indiana/Indianapolis',
+    'America/Louisville': 'America/Kentucky/Louisville',
+    'Pacific/Ponape': 'Pacific/Pohnpei',
+    'Pacific/Truk': 'Pacific/Chuuk',
+    'Pacific/Enderbury': 'Pacific/Kanton',
+};
+
+export const currentZoneName = (zone: string): string => renamedZones[zone] ?? zone;
+
+/** The browser's own zone (current IANA name), used as the default for new events. */
+export function browserTimeZone(): string {
+    return currentZoneName(Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC');
+}
+
+/** Every IANA zone the browser knows, by current name, sorted, for the time-zone picker. */
+export function timeZoneOptions(): string[] {
+    const supported = (Intl as { supportedValuesOf?: (key: string) => string[] }).supportedValuesOf;
+    const zones = new Set((supported ? supported('timeZone') : []).map(currentZoneName));
+    zones.add(browserTimeZone());
+    return [...zones].sort((a, b) => a.localeCompare(b));
+}
+
+/** Whole days between two `datetime-local` values (fractional), or null if either is unreadable. */
+export function daysBetween(fromLocal: string, toLocal: string): number | null {
+    const from = Date.parse(fromLocal);
+    const to = Date.parse(toLocal);
+    return Number.isNaN(from) || Number.isNaN(to) ? null : (to - from) / 86_400_000;
+}
