@@ -1,6 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
-    Alert,
     Button,
     Checkbox,
     Dialog,
@@ -35,6 +34,7 @@ import {
     type TicketFormValues,
 } from '../helpers/ticketForm';
 import type { OrganizerEvent, TicketType } from '../types';
+import { StaleVersionAlert } from './StaleVersionAlert';
 
 const dateInput = { inputLabel: { shrink: true } } as const;
 
@@ -127,26 +127,15 @@ export const TicketFormDialog: React.FC<TicketFormDialogProps> = ({
                 <DialogContent>
                     <Stack spacing={2.5} sx={{ pt: 1 }}>
                         {stale ? (
-                            <Alert
-                                severity='warning'
-                                action={
-                                    <Button
-                                        color='inherit'
-                                        size='small'
-                                        onClick={() => {
-                                            save.reset();
-                                            void queryClient.invalidateQueries({
-                                                queryKey: ticketKeys.list(event.id),
-                                            });
-                                        }}
-                                    >
-                                        Load latest
-                                    </Button>
-                                }
-                            >
-                                This ticket was changed elsewhere since you opened it. Load the
-                                latest version, then make your change again.
-                            </Alert>
+                            <StaleVersionAlert
+                                what='ticket'
+                                onLoadLatest={() => {
+                                    save.reset();
+                                    void queryClient.invalidateQueries({
+                                        queryKey: ticketKeys.list(event.id),
+                                    });
+                                }}
+                            />
                         ) : null}
                         <ApiErrorAlert
                             error={generalError}

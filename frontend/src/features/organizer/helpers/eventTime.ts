@@ -67,3 +67,34 @@ export function daysBetween(fromLocal: string, toLocal: string): number | null {
     const to = Date.parse(toLocal);
     return Number.isNaN(from) || Number.isNaN(to) ? null : (to - from) / 86_400_000;
 }
+
+/** Formats with the event's zone, falling back to the viewer's zone if it is unknown. */
+function inZone(utc: string, timeZoneId: string, options: Intl.DateTimeFormatOptions): string {
+    try {
+        return new Intl.DateTimeFormat(undefined, { ...options, timeZone: timeZoneId }).format(
+            new Date(utc),
+        );
+    } catch {
+        const { timeZoneName: _ignored, ...rest } = options;
+        return new Intl.DateTimeFormat(undefined, rest).format(new Date(utc));
+    }
+}
+
+/**
+ * A start–end range in the event's zone. Same day: "Sat, Mar 20, 2027, 6:00 PM – 7:00 PM GMT+5:45";
+ * otherwise both ends in full.
+ */
+export function formatEventTimeRange(startUtc: string, endUtc: string, timeZoneId: string): string {
+    const day = (utc: string): string =>
+        inZone(utc, timeZoneId, { year: 'numeric', month: '2-digit', day: '2-digit' });
+    if (day(startUtc) !== day(endUtc)) {
+        return `${formatEventDateTime(startUtc, timeZoneId)} – ${formatEventDateTime(endUtc, timeZoneId)}`;
+    }
+    const start = inZone(startUtc, timeZoneId, dateTimeOptions);
+    const end = inZone(endUtc, timeZoneId, {
+        hour: 'numeric',
+        minute: '2-digit',
+        timeZoneName: 'short',
+    });
+    return `${start} – ${end}`;
+}

@@ -1,4 +1,4 @@
-import type { OrganizerEvent, OrganizerProfile, TicketType } from '../types';
+import type { EventSlot, OrganizerEvent, OrganizerProfile, TicketType } from '../types';
 
 /** A draft as the API returns it: 10 Apr 2027, 10:00-16:00 in Kathmandu. */
 export const draftEvent = (overrides: Partial<OrganizerEvent> = {}): OrganizerEvent => ({
@@ -75,5 +75,28 @@ export const ticket = (overrides: Partial<TicketType> = {}): TicketType => ({
     sortOrder: 0,
     inventory: { reserved: 0, confirmed: 0, available: 50 },
     version: 't1',
+    ...overrides,
+});
+
+/** "Workshop A", 10:00-12:00 on 10 Apr 2027 in Kathmandu (inside draftEvent), 25 places, NPR 300. */
+export const slot = (overrides: Partial<EventSlot> = {}): EventSlot => ({
+    id: 'slot-1',
+    name: 'Workshop A',
+    description: null,
+    room: 'Hall B',
+    hostName: 'Asha Rai',
+    startsAt: { utc: '2027-04-10T04:15:00Z', local: '2027-04-10T10:00:00+05:45' },
+    endsAt: { utc: '2027-04-10T06:15:00Z', local: '2027-04-10T12:00:00+05:45' },
+    capacity: 25,
+    price: 300,
+    currencyCode: 'NPR',
+    minPerOrder: 1,
+    maxPerOrder: 10,
+    salesStartAt: null,
+    salesEndAt: null,
+    status: 'Open',
+    cancellationReason: null,
+    inventory: { reserved: 0, confirmed: 0, available: 25 },
+    version: 's1',
     ...overrides,
 });

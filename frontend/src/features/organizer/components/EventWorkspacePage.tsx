@@ -34,6 +34,7 @@ import { EventDetailsForm } from './EventDetailsForm';
 import { EventLocationForm } from './EventLocationForm';
 import { EventStatusActions } from './EventStatusActions';
 import { OrganizerProfileDialog } from './OrganizerProfileDialog';
+import { SlotsTab } from './SlotsTab';
 import { TicketsTab } from './TicketsTab';
 
 const isFinal = (event: OrganizerEvent): boolean =>
@@ -212,6 +213,12 @@ const Workspace: React.FC<{ eventId: string; tab: WorkspaceTab }> = ({ eventId, 
                         id='tab-tickets'
                         aria-controls='panel-tickets'
                     />
+                    <Tab
+                        label='Time slots'
+                        value='slots'
+                        id='tab-slots'
+                        aria-controls='panel-slots'
+                    />
                 </Tabs>
                 <CardContent role='tabpanel' id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
                     {tab === 'details' ? <DetailsTab event={event} /> : null}
@@ -222,6 +229,13 @@ const Workspace: React.FC<{ eventId: string; tab: WorkspaceTab }> = ({ eventId, 
                         <QueryErrorBoundary fallbackTitle='Could not load the tickets.'>
                             <SuspenseLoader minHeight={200} label='Loading tickets'>
                                 <TicketsTab event={event} readOnly={isFinal(event)} />
+                            </SuspenseLoader>
+                        </QueryErrorBoundary>
+                    ) : null}
+                    {tab === 'slots' ? (
+                        <QueryErrorBoundary fallbackTitle='Could not load the time slots.'>
+                            <SuspenseLoader minHeight={200} label='Loading time slots'>
+                                <SlotsTab event={event} readOnly={isFinal(event)} />
                             </SuspenseLoader>
                         </QueryErrorBoundary>
                     ) : null}

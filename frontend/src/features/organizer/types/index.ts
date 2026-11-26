@@ -227,3 +227,46 @@ export interface TicketRequest {
     status: TicketStatus;
     isComplimentary: boolean;
 }
+
+export type SlotStatus = 'Open' | 'Closed' | 'Cancelled';
+
+/** GET /organizer/events/{id}/slots item (backend SlotResponse). */
+export interface EventSlot {
+    id: string;
+    name: string;
+    description: string | null;
+    room: string | null;
+    hostName: string | null;
+    startsAt: EventInstant;
+    endsAt: EventInstant;
+    capacity: number;
+    /** Slot-only events: the slot's price. Ticket-and-slot events: null (the ticket sets it). */
+    price: number | null;
+    currencyCode: string | null;
+    minPerOrder: number;
+    maxPerOrder: number;
+    salesStartAt: EventInstant | null;
+    salesEndAt: EventInstant | null;
+    status: SlotStatus;
+    cancellationReason: string | null;
+    inventory: InventoryCounts;
+    version: string;
+}
+
+/** POST/PUT slot body. Times are wall-clock times in the event's zone (no offset). */
+export interface SlotRequest {
+    name: string;
+    description: string | null;
+    room: string | null;
+    hostName: string | null;
+    startsAtLocal: string;
+    endsAtLocal: string;
+    capacity: number;
+    price: number | null;
+    currencyCode: string | null;
+    minPerOrder: number | null;
+    maxPerOrder: number | null;
+    salesStartAtLocal: string | null;
+    salesEndAtLocal: string | null;
+    status: Exclude<SlotStatus, 'Cancelled'>;
+}
