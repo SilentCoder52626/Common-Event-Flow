@@ -1,7 +1,9 @@
+using EventFlow.Domain.Common;
+
 namespace EventFlow.Infrastructure.Audit;
 
 /// <summary>One audit record (PRD §12.7). Append-only: never updated or deleted by the application.</summary>
-public sealed class AuditEntry
+public sealed class AuditEntry : IAppendOnly
 {
     public Guid Id { get; set; } = Guid.NewGuid();
 

@@ -182,7 +182,7 @@ public sealed class SlotService : ISlotService
         s.Capacity, s.Price, s.CurrencyCode, s.MinPerOrder, s.MaxPerOrder,
         s.SalesStartAtUtc is { } a ? EventMappings.Instant(a, zone) : null,
         s.SalesEndAtUtc is { } b ? EventMappings.Instant(b, zone) : null,
-        s.Status, s.CancellationReason, s.ConcurrencyStamp.ToString("N"));
+        s.Status, s.CancellationReason, InventoryCountsView.From(s.Counts), s.ConcurrencyStamp.ToString("N"));
 
     private static DomainException StaleVersion() => new(
         ErrorCodes.StaleVersion,

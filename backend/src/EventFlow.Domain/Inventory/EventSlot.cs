@@ -81,6 +81,18 @@ public sealed class EventSlot : AuditableEntity, IConcurrencyStamped
 
     public void RenewConcurrencyStamp() => ConcurrencyStamp = Guid.NewGuid();
 
+    /// <summary>
+    /// Places held by unpaid or in-progress bookings. Changed only by atomic SQL updates in the
+    /// inventory reservation service (Phase 3.7), never by editing the slot, so bookings do not
+    /// change its version.
+    /// </summary>
+    public int ReservedQuantity { get; private set; }
+
+    /// <summary>Places taken by confirmed bookings (see <see cref="ReservedQuantity"/>).</summary>
+    public int ConfirmedQuantity { get; private set; }
+
+    public InventoryCounts Counts => new(Capacity, ReservedQuantity, ConfirmedQuantity);
+
     public static EventSlot Create(Event evt, SlotDetails details, InventoryRules rules)
     {
         ArgumentNullException.ThrowIfNull(evt);

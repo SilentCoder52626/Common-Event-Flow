@@ -56,6 +56,9 @@ namespace EventFlow.Infrastructure.Persistence.Migrations
                         .IsConcurrencyToken()
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<int>("ConfirmedQuantity")
+                        .HasColumnType("int");
+
                     b.Property<DateTimeOffset>("CreatedAtUtc")
                         .HasColumnType("datetimeoffset");
 
@@ -84,6 +87,9 @@ namespace EventFlow.Infrastructure.Persistence.Migrations
 
                     b.Property<DateTimeOffset?>("PublishedAtUtc")
                         .HasColumnType("datetimeoffset");
+
+                    b.Property<int>("ReservedQuantity")
+                        .HasColumnType("int");
 
                     b.Property<string>("SlotCapacityPolicy")
                         .IsRequired()
@@ -140,7 +146,11 @@ namespace EventFlow.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("CK_Events_CapacityPositive", "[Capacity] IS NULL OR [Capacity] > 0");
 
+                            t.HasCheckConstraint("CK_Events_CountersNotNegative", "[ReservedQuantity] >= 0 AND [ConfirmedQuantity] >= 0");
+
                             t.HasCheckConstraint("CK_Events_EndsAfterStart", "[EndsAtUtc] > [StartsAtUtc]");
+
+                            t.HasCheckConstraint("CK_Events_NoOversell", "[Capacity] IS NULL OR [ReservedQuantity] + [ConfirmedQuantity] <= [Capacity]");
                         });
                 });
 
@@ -465,6 +475,9 @@ namespace EventFlow.Infrastructure.Persistence.Migrations
                         .IsConcurrencyToken()
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<int>("ConfirmedQuantity")
+                        .HasColumnType("int");
+
                     b.Property<DateTimeOffset>("CreatedAtUtc")
                         .HasColumnType("datetimeoffset");
 
@@ -506,6 +519,9 @@ namespace EventFlow.Infrastructure.Persistence.Migrations
                         .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,4)");
 
+                    b.Property<int>("ReservedQuantity")
+                        .HasColumnType("int");
+
                     b.Property<string>("Room")
                         .HasMaxLength(120)
                         .HasColumnType("nvarchar(120)");
@@ -538,11 +554,74 @@ namespace EventFlow.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("CK_EventSlots_CapacityPositive", "[Capacity] > 0");
 
+                            t.HasCheckConstraint("CK_EventSlots_CountersNotNegative", "[ReservedQuantity] >= 0 AND [ConfirmedQuantity] >= 0");
+
                             t.HasCheckConstraint("CK_EventSlots_EndsAfterStart", "[EndsAtUtc] > [StartsAtUtc]");
+
+                            t.HasCheckConstraint("CK_EventSlots_NoOversell", "[ReservedQuantity] + [ConfirmedQuantity] <= [Capacity]");
 
                             t.HasCheckConstraint("CK_EventSlots_PerOrderRange", "[MinPerOrder] >= 1 AND [MaxPerOrder] >= [MinPerOrder]");
 
                             t.HasCheckConstraint("CK_EventSlots_PriceNotNegative", "[Price] IS NULL OR [Price] >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("EventFlow.Domain.Inventory.InventoryLedgerEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("BookingId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("EventId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("EventSlotId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Movement")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ReferenceId")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Scope")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<Guid?>("TicketTypeId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BookingId")
+                        .HasFilter("[BookingId] IS NOT NULL");
+
+                    b.HasIndex("EventSlotId")
+                        .HasFilter("[EventSlotId] IS NOT NULL");
+
+                    b.HasIndex("TicketTypeId")
+                        .HasFilter("[TicketTypeId] IS NOT NULL");
+
+                    b.HasIndex("EventId", "CreatedAtUtc");
+
+                    b.ToTable("InventoryLedger", "inventory", t =>
+                        {
+                            t.HasCheckConstraint("CK_InventoryLedger_QuantityPositive", "[Quantity] > 0");
+
+                            t.HasCheckConstraint("CK_InventoryLedger_ScopeMatchesItem", "([Scope] = 'Event' AND [TicketTypeId] IS NULL AND [EventSlotId] IS NULL) OR ([Scope] = 'TicketType' AND [TicketTypeId] IS NOT NULL AND [EventSlotId] IS NULL) OR ([Scope] = 'Slot' AND [EventSlotId] IS NOT NULL AND [TicketTypeId] IS NULL)");
                         });
                 });
 
@@ -558,6 +637,9 @@ namespace EventFlow.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("ConcurrencyStamp")
                         .IsConcurrencyToken()
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("ConfirmedQuantity")
+                        .HasColumnType("int");
 
                     b.Property<DateTimeOffset>("CreatedAtUtc")
                         .HasColumnType("datetimeoffset");
@@ -597,6 +679,9 @@ namespace EventFlow.Infrastructure.Persistence.Migrations
                         .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,4)");
 
+                    b.Property<int>("ReservedQuantity")
+                        .HasColumnType("int");
+
                     b.Property<DateTimeOffset?>("SalesEndAtUtc")
                         .HasColumnType("datetimeoffset");
 
@@ -623,6 +708,10 @@ namespace EventFlow.Infrastructure.Persistence.Migrations
 
                     b.ToTable("TicketTypes", "inventory", t =>
                         {
+                            t.HasCheckConstraint("CK_TicketTypes_CountersNotNegative", "[ReservedQuantity] >= 0 AND [ConfirmedQuantity] >= 0");
+
+                            t.HasCheckConstraint("CK_TicketTypes_NoOversell", "[ReservedQuantity] + [ConfirmedQuantity] <= [AllocatedQuantity]");
+
                             t.HasCheckConstraint("CK_TicketTypes_PerOrderRange", "[MinPerOrder] >= 1 AND [MaxPerOrder] >= [MinPerOrder]");
 
                             t.HasCheckConstraint("CK_TicketTypes_PriceNotNegative", "[Price] >= 0");
@@ -1187,6 +1276,25 @@ namespace EventFlow.Infrastructure.Persistence.Migrations
                         .HasForeignKey("EventId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("EventFlow.Domain.Inventory.InventoryLedgerEntry", b =>
+                {
+                    b.HasOne("EventFlow.Domain.Catalog.Event", null)
+                        .WithMany()
+                        .HasForeignKey("EventId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("EventFlow.Domain.Inventory.EventSlot", null)
+                        .WithMany()
+                        .HasForeignKey("EventSlotId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("EventFlow.Domain.Inventory.TicketType", null)
+                        .WithMany()
+                        .HasForeignKey("TicketTypeId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("EventFlow.Domain.Inventory.TicketType", b =>

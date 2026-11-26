@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using EventFlow.Domain.Common;
 using EventFlow.Domain.Common.Errors;
+using EventFlow.Domain.Inventory;
 
 namespace EventFlow.Domain.Catalog;
 
@@ -89,6 +90,18 @@ public sealed class Event : AuditableEntity, IConcurrencyStamped
     public Guid ConcurrencyStamp { get; private set; } = Guid.NewGuid();
 
     public void RenewConcurrencyStamp() => ConcurrencyStamp = Guid.NewGuid();
+
+    /// <summary>
+    /// Places held by unpaid or in-progress bookings. Changed only by atomic SQL updates in the
+    /// inventory reservation service (Phase 3.7), never by editing the event, so bookings do not
+    /// change its version.
+    /// </summary>
+    public int ReservedQuantity { get; private set; }
+
+    /// <summary>Places taken by confirmed bookings (see <see cref="ReservedQuantity"/>).</summary>
+    public int ConfirmedQuantity { get; private set; }
+
+    public InventoryCounts Counts => new(Capacity, ReservedQuantity, ConfirmedQuantity);
 
     /// <summary>Fields that cannot change once the event has been published (bookings depend on them).</summary>
     public static readonly IReadOnlyList<string> FieldsLockedAfterPublish = ["bookingModel", "slotCapacityPolicy", "timeZoneId"];

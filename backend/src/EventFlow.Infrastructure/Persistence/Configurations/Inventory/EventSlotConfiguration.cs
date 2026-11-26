@@ -15,6 +15,8 @@ internal sealed class EventSlotConfiguration : IEntityTypeConfiguration<EventSlo
             table.HasCheckConstraint("CK_EventSlots_CapacityPositive", "[Capacity] > 0");
             table.HasCheckConstraint("CK_EventSlots_PriceNotNegative", "[Price] IS NULL OR [Price] >= 0");
             table.HasCheckConstraint("CK_EventSlots_PerOrderRange", "[MinPerOrder] >= 1 AND [MaxPerOrder] >= [MinPerOrder]");
+            table.HasCheckConstraint("CK_EventSlots_CountersNotNegative", "[ReservedQuantity] >= 0 AND [ConfirmedQuantity] >= 0");
+            table.HasCheckConstraint("CK_EventSlots_NoOversell", "[ReservedQuantity] + [ConfirmedQuantity] <= [Capacity]");
         });
         builder.HasKey(s => s.Id);
 

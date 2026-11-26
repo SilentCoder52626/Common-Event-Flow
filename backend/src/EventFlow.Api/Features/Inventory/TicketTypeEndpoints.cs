@@ -52,6 +52,15 @@ public sealed class TicketRequest
     public Guid TicketId { get; set; }
 }
 
+/// <summary>
+/// Live counters: places held by unpaid bookings (reserved), taken by confirmed bookings, and still
+/// bookable (available; null when there is no limit).
+/// </summary>
+public sealed record InventoryCountsResponse(int Reserved, int Confirmed, int? Available)
+{
+    public static InventoryCountsResponse From(InventoryCountsView v) => new(v.Reserved, v.Confirmed, v.Available);
+}
+
 public sealed record TicketTypeResponse(
     Guid Id,
     string Name,
@@ -67,13 +76,14 @@ public sealed record TicketTypeResponse(
     EventInstantResponse? SalesEndAt,
     TicketStatus Status,
     int SortOrder,
+    InventoryCountsResponse Inventory,
     string Version)
 {
     public static TicketTypeResponse From(TicketTypeView t) => new(
         t.Id, t.Name, t.Description, t.Price, t.CurrencyCode, t.IsFree, t.IsComplimentary,
         t.AllocatedQuantity, t.MinPerOrder, t.MaxPerOrder,
         EventInstantResponse.FromOptional(t.SalesStartAt), EventInstantResponse.FromOptional(t.SalesEndAt),
-        t.Status, t.SortOrder, t.Version);
+        t.Status, t.SortOrder, InventoryCountsResponse.From(t.Inventory), t.Version);
 }
 
 public sealed class ListTicketTypesEndpoint : Endpoint<GetEventRequest, IReadOnlyList<TicketTypeResponse>>

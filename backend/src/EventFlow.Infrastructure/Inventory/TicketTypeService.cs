@@ -155,7 +155,7 @@ public sealed class TicketTypeService : ITicketTypeService
         t.AllocatedQuantity, t.MinPerOrder, t.MaxPerOrder,
         t.SalesStartAtUtc is { } s ? EventMappings.Instant(s, timeZoneId) : null,
         t.SalesEndAtUtc is { } e ? EventMappings.Instant(e, timeZoneId) : null,
-        t.Status, t.SortOrder, t.ConcurrencyStamp.ToString("N"));
+        t.Status, t.SortOrder, InventoryCountsView.From(t.Counts), t.ConcurrencyStamp.ToString("N"));
 
     private static DomainException StaleVersion() => new(
         ErrorCodes.StaleVersion,

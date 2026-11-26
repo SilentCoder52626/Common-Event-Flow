@@ -14,6 +14,8 @@ internal sealed class EventConfiguration : IEntityTypeConfiguration<Event>
             // Database-level guards in addition to the domain rules (PRD §12.8).
             table.HasCheckConstraint("CK_Events_EndsAfterStart", "[EndsAtUtc] > [StartsAtUtc]");
             table.HasCheckConstraint("CK_Events_CapacityPositive", "[Capacity] IS NULL OR [Capacity] > 0");
+            table.HasCheckConstraint("CK_Events_CountersNotNegative", "[ReservedQuantity] >= 0 AND [ConfirmedQuantity] >= 0");
+            table.HasCheckConstraint("CK_Events_NoOversell", "[Capacity] IS NULL OR [ReservedQuantity] + [ConfirmedQuantity] <= [Capacity]");
         });
         builder.HasKey(e => e.Id);
 

@@ -15,6 +15,9 @@ internal sealed class TicketTypeConfiguration : IEntityTypeConfiguration<TicketT
             table.HasCheckConstraint("CK_TicketTypes_PriceNotNegative", "[Price] >= 0");
             table.HasCheckConstraint("CK_TicketTypes_QuantityPositive", "[AllocatedQuantity] > 0");
             table.HasCheckConstraint("CK_TicketTypes_PerOrderRange", "[MinPerOrder] >= 1 AND [MaxPerOrder] >= [MinPerOrder]");
+            // Inventory counters (PRD §8.4): never negative, never more held than allocated.
+            table.HasCheckConstraint("CK_TicketTypes_CountersNotNegative", "[ReservedQuantity] >= 0 AND [ConfirmedQuantity] >= 0");
+            table.HasCheckConstraint("CK_TicketTypes_NoOversell", "[ReservedQuantity] + [ConfirmedQuantity] <= [AllocatedQuantity]");
         });
         builder.HasKey(t => t.Id);
 

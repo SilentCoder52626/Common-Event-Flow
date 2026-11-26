@@ -85,6 +85,7 @@ public sealed record SlotResponse(
     EventInstantResponse? SalesEndAt,
     SlotStatus Status,
     string? CancellationReason,
+    InventoryCountsResponse Inventory,
     string Version)
 {
     public static SlotResponse From(SlotView s) => new(
@@ -92,7 +93,7 @@ public sealed record SlotResponse(
         EventInstantResponse.From(s.StartsAt), EventInstantResponse.From(s.EndsAt),
         s.Capacity, s.Price, s.CurrencyCode, s.MinPerOrder, s.MaxPerOrder,
         EventInstantResponse.FromOptional(s.SalesStartAt), EventInstantResponse.FromOptional(s.SalesEndAt),
-        s.Status, s.CancellationReason, s.Version);
+        s.Status, s.CancellationReason, InventoryCountsResponse.From(s.Inventory), s.Version);
 }
 
 public sealed class ListSlotsEndpoint : Endpoint<GetEventRequest, IReadOnlyList<SlotResponse>>

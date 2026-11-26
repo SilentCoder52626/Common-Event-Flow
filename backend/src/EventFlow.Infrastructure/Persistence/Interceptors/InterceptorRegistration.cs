@@ -13,7 +13,7 @@ public static class InterceptorRegistration
     {
         services.AddScoped<AuditableEntityInterceptor>();
         services.AddScoped<ConcurrencyStampInterceptor>();
-        services.AddScoped<AppendOnlyAuditInterceptor>();
+        services.AddScoped<AppendOnlyInterceptor>();
         return services;
     }
 
@@ -21,5 +21,5 @@ public static class InterceptorRegistration
         options.AddInterceptors(
             services.GetRequiredService<AuditableEntityInterceptor>(),
             services.GetRequiredService<ConcurrencyStampInterceptor>(),
-            services.GetRequiredService<AppendOnlyAuditInterceptor>());
+            services.GetRequiredService<AppendOnlyInterceptor>());
 }

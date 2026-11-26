@@ -35,7 +35,7 @@ public class AppDbContextModelTests
                 "organizers.OrganizerProfiles",
                 "catalog.EventCategories", "catalog.Events", "catalog.EventVenues", "catalog.EventOnlineAccess",
                 "catalog.EventMedia", "catalog.EventPolicies",
-                "audit.AuditLog", "inventory.TicketTypes", "inventory.EventSlots");
+                "audit.AuditLog", "inventory.TicketTypes", "inventory.EventSlots", "inventory.InventoryLedger");
     }
 
     [Fact]
@@ -106,10 +106,36 @@ public class AppDbContextModelTests
     {
         var events = BuildModel().FindEntityType(typeof(EventFlow.Domain.Catalog.Event))!;
 
-        events.GetCheckConstraints().Select(c => c.Name).Should().BeEquivalentTo("CK_Events_EndsAfterStart", "CK_Events_CapacityPositive");
+        events.GetCheckConstraints().Select(c => c.Name).Should().BeEquivalentTo(
+            "CK_Events_EndsAfterStart", "CK_Events_CapacityPositive", "CK_Events_CountersNotNegative", "CK_Events_NoOversell");
         events.FindProperty("ConcurrencyStamp")!.IsConcurrencyToken.Should().BeTrue();
         events.FindProperty("RowVersion").Should().BeNull("replaced by the application-managed stamp");
         events.GetIndexes().Should().Contain(i => i.IsUnique && i.Properties.Single().Name == "Slug");
         events.GetForeignKeys().Should().HaveCount(2).And.OnlyContain(fk => fk.DeleteBehavior == DeleteBehavior.Restrict);
+    }
+
+    [Theory]
+    [InlineData(typeof(EventFlow.Domain.Catalog.Event), "Events", "[Capacity] IS NULL OR [ReservedQuantity] + [ConfirmedQuantity] <= [Capacity]")]
+    [InlineData(typeof(EventFlow.Domain.Inventory.TicketType), "TicketTypes", "[ReservedQuantity] + [ConfirmedQuantity] <= [AllocatedQuantity]")]
+    [InlineData(typeof(EventFlow.Domain.Inventory.EventSlot), "EventSlots", "[ReservedQuantity] + [ConfirmedQuantity] <= [Capacity]")]
+    public void Inventory_counters_can_never_go_negative_or_oversell(Type entity, string table, string noOversell)
+    {
+        var type = BuildModel().FindEntityType(entity)!;
+        var checks = type.GetCheckConstraints().ToDictionary(c => c.Name!, c => c.Sql);
+
+        checks[$"CK_{table}_CountersNotNegative"].Should().Be("[ReservedQuantity] >= 0 AND [ConfirmedQuantity] >= 0");
+        checks[$"CK_{table}_NoOversell"].Should().Be(noOversell);
+        type.FindProperty("ReservedQuantity")!.IsConcurrencyToken.Should().BeFalse("bookings must not change the editable version");
+    }
+
+    [Fact]
+    public void Ledger_rows_are_guarded_and_never_cascade_away()
+    {
+        var ledger = BuildModel().FindEntityType(typeof(EventFlow.Domain.Inventory.InventoryLedgerEntry))!;
+
+        ledger.GetCheckConstraints().Select(c => c.Name).Should().BeEquivalentTo(
+            "CK_InventoryLedger_QuantityPositive", "CK_InventoryLedger_ScopeMatchesItem");
+        ledger.GetForeignKeys().Should().HaveCount(3).And.OnlyContain(fk => fk.DeleteBehavior == DeleteBehavior.Restrict);
+        ledger.FindProperty("ItemId").Should().BeNull("derived from the scope, not stored");
     }
 }

@@ -71,6 +71,18 @@ public sealed class TicketType : AuditableEntity, IConcurrencyStamped
 
     public void RenewConcurrencyStamp() => ConcurrencyStamp = Guid.NewGuid();
 
+    /// <summary>
+    /// Places held by unpaid or in-progress bookings. Changed only by atomic SQL updates in the
+    /// inventory reservation service (Phase 3.7), never by editing the ticket type, so bookings do not
+    /// change its version.
+    /// </summary>
+    public int ReservedQuantity { get; private set; }
+
+    /// <summary>Places taken by confirmed bookings (see <see cref="ReservedQuantity"/>).</summary>
+    public int ConfirmedQuantity { get; private set; }
+
+    public InventoryCounts Counts => new(AllocatedQuantity, ReservedQuantity, ConfirmedQuantity);
+
     public bool IsFree => Price == 0m;
 
     /// <summary>Creates a ticket type for <paramref name="evt"/>. Throws DomainException listing invalid fields.</summary>

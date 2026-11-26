@@ -43,6 +43,8 @@ public sealed class AppDbContext
 
     public DbSet<EventSlot> EventSlots => Set<EventSlot>();
 
+    public DbSet<InventoryLedgerEntry> InventoryLedger => Set<InventoryLedgerEntry>();
+
     /// <summary>
     /// Data-protection keys (they sign email-confirmation and password-reset tokens). Stored in the
     /// database so tokens stay valid across restarts and every API instance shares the same keys.

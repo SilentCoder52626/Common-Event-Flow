@@ -1,11 +1,14 @@
-using EventFlow.Infrastructure.Audit;
+using EventFlow.Domain.Common;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 
 namespace EventFlow.Infrastructure.Persistence.Interceptors;
 
-/// <summary>Refuses any save that would change or delete an existing audit entry.</summary>
-public sealed class AppendOnlyAuditInterceptor : SaveChangesInterceptor
+/// <summary>
+/// Refuses any save that would change or delete an existing <see cref="IAppendOnly"/> record
+/// (audit entries, inventory ledger rows).
+/// </summary>
+public sealed class AppendOnlyInterceptor : SaveChangesInterceptor
 {
     public override InterceptionResult<int> SavingChanges(DbContextEventData eventData, InterceptionResult<int> result)
     {
@@ -22,9 +25,12 @@ public sealed class AppendOnlyAuditInterceptor : SaveChangesInterceptor
 
     private static void Check(DbContext? context)
     {
-        if (context?.ChangeTracker.Entries<AuditEntry>().Any(e => e.State is EntityState.Modified or EntityState.Deleted) == true)
+        var tampered = context?.ChangeTracker.Entries<IAppendOnly>()
+            .FirstOrDefault(e => e.State is EntityState.Modified or EntityState.Deleted);
+        if (tampered is not null)
         {
-            throw new InvalidOperationException("Audit entries are append-only and cannot be changed or deleted.");
+            throw new InvalidOperationException(
+                $"{tampered.Metadata.ClrType.Name} records are append-only and cannot be changed or deleted.");
         }
     }
 }

@@ -44,4 +44,5 @@ public sealed record SlotView(
     EventInstant? SalesEndAt,
     SlotStatus Status,
     string? CancellationReason,
+    InventoryCountsView Inventory,
     string Version);

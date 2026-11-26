@@ -39,7 +39,14 @@ public sealed record TicketTypeView(
     EventInstant? SalesEndAt,
     TicketStatus Status,
     int SortOrder,
+    InventoryCountsView Inventory,
     string Version);
+
+/// <summary>Live counters: places held by unpaid bookings, confirmed, and still available (null: no limit).</summary>
+public sealed record InventoryCountsView(int Reserved, int Confirmed, int? Available)
+{
+    public static InventoryCountsView From(InventoryCounts c) => new(c.Reserved, c.Confirmed, c.Available);
+}
 
 /// <summary>Currencies the platform accepts (PRD §10.7, open decision 3). Launch: NPR only.</summary>
 public sealed class CurrencyOptions
