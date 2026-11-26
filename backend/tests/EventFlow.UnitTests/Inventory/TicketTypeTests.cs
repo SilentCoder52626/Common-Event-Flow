@@ -157,7 +157,7 @@ public class TicketTypeTests
         var evt = Draft();
         var both = new InventoryRules(["NPR", "INR"], null);
         var ticket = TicketType.Create(evt, Details(), both, 0);
-        evt.Publish(Now, true, true);
+        evt.Publish(Now, PublishTestData.With(tickets: [ticket]));
 
         ErrorsOf(() => ticket.Update(evt, Details(currency: "INR"), both)).Should().ContainKey("currencyCode");
         ticket.Update(evt, Details(price: 450m, status: TicketStatus.Paused), both);

@@ -11,7 +11,8 @@ namespace EventFlow.Application.Catalog;
 public static class EventMappings
 {
     public static OrganizerEventView ToOrganizerView(
-        Event e, EventCategory category, IReadOnlyCollection<EventMedia>? media = null, EventPolicy? policy = null) => new(
+        Event e, EventCategory category, IReadOnlyCollection<EventMedia>? media = null, EventPolicy? policy = null,
+        IReadOnlyList<string>? missingForPublish = null) => new(
         e.Id,
         e.Slug,
         e.Title,
@@ -34,7 +35,7 @@ public static class EventMappings
         Cover(media),
         Gallery(media),
         policy is null ? null : ToPolicyView(policy),
-        e.MissingForPublish(),
+        missingForPublish ?? e.MissingForPublish(),
         EventStatusRules.NextStatuses(e.Status),
         e.PublishedAtUtc,
         e.CancelledAtUtc,

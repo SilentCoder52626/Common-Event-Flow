@@ -86,6 +86,10 @@ public sealed class Event : AuditableEntity, IConcurrencyStamped
     /// <summary>What still blocks publishing (Phase 2.5 enforces this).</summary>
     public IReadOnlyList<string> MissingForPublish() => EventLocationRules.MissingForPublish(Mode, Venue, Online);
 
+    /// <summary>Everything about the event itself that blocks publishing: location plus tickets and slots.</summary>
+    public IReadOnlyList<string> MissingForPublish(IReadOnlyCollection<TicketType> tickets, IReadOnlyCollection<EventSlot> slots) =>
+        [.. MissingForPublish(), .. InventoryPublishRules.Problems(this, tickets, slots)];
+
     /// <summary>Optimistic-concurrency token; renewed on every save (see <see cref="IConcurrencyStamped"/>).</summary>
     public Guid ConcurrencyStamp { get; private set; } = Guid.NewGuid();
 
@@ -239,16 +243,17 @@ public sealed class Event : AuditableEntity, IConcurrencyStamped
 
     /// <summary>
     /// Everything that currently prevents publishing (FR-EVT-11). The caller supplies facts that
-    /// need the database: whether the organizer has a public profile and the category is active.
+    /// need the database: the organizer's profile, the category, and the event's tickets and slots.
     /// </summary>
-    public IReadOnlyList<string> PublishBlockers(DateTimeOffset now, bool organizerHasProfile, bool categoryIsActive)
+    public IReadOnlyList<string> PublishBlockers(DateTimeOffset now, PublishContext context)
     {
-        var blockers = new List<string>(MissingForPublish());
-        if (!organizerHasProfile)
+        ArgumentNullException.ThrowIfNull(context);
+        var blockers = new List<string>(MissingForPublish(context.Tickets, context.Slots));
+        if (!context.OrganizerHasProfile)
         {
             blockers.Add("Create your organizer profile first; it is shown on the public event page.");
         }
-        if (!categoryIsActive)
+        if (!context.CategoryIsActive)
         {
             blockers.Add("The category is no longer available. Choose another category.");
         }
@@ -264,11 +269,11 @@ public sealed class Event : AuditableEntity, IConcurrencyStamped
     }
 
     /// <summary>Publishes (or re-publishes) the event, if nothing blocks it.</summary>
-    public void Publish(DateTimeOffset now, bool organizerHasProfile, bool categoryIsActive)
+    public void Publish(DateTimeOffset now, PublishContext context)
     {
         EnsureCanMove(EventStatus.Published);
 
-        var blockers = PublishBlockers(now, organizerHasProfile, categoryIsActive);
+        var blockers = PublishBlockers(now, context);
         if (blockers.Count > 0)
         {
             throw new DomainException(
@@ -521,3 +526,13 @@ public sealed record EventDraftDetails(
     SlotCapacityPolicy? SlotCapacityPolicy,
     VenueDetails? Venue = null,
     OnlineAccessDetails? Online = null);
+
+/// <summary>
+/// Facts the publish rules need from outside the event. Tickets and slots are required so no
+/// caller can publish without the inventory checks (PRD §5.5).
+/// </summary>
+public sealed record PublishContext(
+    bool OrganizerHasProfile,
+    bool CategoryIsActive,
+    IReadOnlyCollection<TicketType> Tickets,
+    IReadOnlyCollection<EventSlot> Slots);

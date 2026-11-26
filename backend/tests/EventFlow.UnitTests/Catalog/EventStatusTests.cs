@@ -61,17 +61,17 @@ public class EventStatusTests
         switch (status)
         {
             case EventStatus.Published:
-                e.Publish(Now, organizerHasProfile: true, categoryIsActive: true);
+                e.Publish(Now, EventFlow.UnitTests.Inventory.PublishTestData.Ready(e));
                 break;
             case EventStatus.Unpublished:
-                e.Publish(Now, true, true);
+                e.Publish(Now, EventFlow.UnitTests.Inventory.PublishTestData.Ready(e));
                 e.Unpublish();
                 break;
             case EventStatus.Cancelled:
                 e.Cancel(Reason, Now);
                 break;
             case EventStatus.Completed:
-                e.Publish(Now, true, true);
+                e.Publish(Now, EventFlow.UnitTests.Inventory.PublishTestData.Ready(e));
                 e.Complete(AfterEnd);
                 break;
         }
@@ -85,7 +85,7 @@ public class EventStatusTests
     {
         switch (op)
         {
-            case Operation.Publish: e.Publish(Now, true, true); break;
+            case Operation.Publish: e.Publish(Now, EventFlow.UnitTests.Inventory.PublishTestData.Ready(e)); break;
             case Operation.Unpublish: e.Unpublish(); break;
             case Operation.Cancel: e.Cancel(Reason, Now); break;
             case Operation.Complete: e.Complete(AfterEnd); break;
@@ -141,7 +141,7 @@ public class EventStatusTests
     {
         var e = Event.CreateDraft(Guid.NewGuid(), EventDraftTests.Valid(), Now); // physical, no venue
 
-        var act = () => e.Publish(Now, organizerHasProfile: false, categoryIsActive: false);
+        var act = () => e.Publish(Now, EventFlow.UnitTests.Inventory.PublishTestData.Ready(e, organizerHasProfile: false, categoryIsActive: false));
 
         var error = act.Should().Throw<DomainException>().Which;
         error.Code.Should().Be(ErrorCodes.EventNotPublishable);
@@ -153,7 +153,7 @@ public class EventStatusTests
 
     [Fact]
     public void Events_that_have_started_cannot_be_published()
-        => Ready().PublishBlockers(new DateTimeOffset(2027, 3, 20, 13, 0, 0, TimeSpan.Zero), true, true)
+        => Ready().PublishBlockers(new DateTimeOffset(2027, 3, 20, 13, 0, 0, TimeSpan.Zero), EventFlow.UnitTests.Inventory.PublishTestData.Ready(Ready()))
             .Should().ContainSingle(m => m.Contains("already started"));
 
     [Fact]
@@ -162,7 +162,7 @@ public class EventStatusTests
         var e = Event.CreateDraft(Guid.NewGuid(),
             EventDraftTests.Valid(closes: new DateTime(2027, 2, 1, 9, 0, 0)) with { Venue = EventLocationTests.Venue() }, Now);
 
-        e.PublishBlockers(new DateTimeOffset(2027, 2, 2, 0, 0, 0, TimeSpan.Zero), true, true)
+        e.PublishBlockers(new DateTimeOffset(2027, 2, 2, 0, 0, 0, TimeSpan.Zero), EventFlow.UnitTests.Inventory.PublishTestData.Ready(e))
             .Should().ContainSingle(m => m.Contains("booking window"));
     }
 
@@ -170,10 +170,10 @@ public class EventStatusTests
     public void First_publish_time_is_kept_through_unpublish_and_republish()
     {
         var e = Ready();
-        e.Publish(Now, true, true);
+        e.Publish(Now, EventFlow.UnitTests.Inventory.PublishTestData.Ready(e));
         e.Unpublish();
 
-        e.Publish(Now.AddDays(3), true, true);
+        e.Publish(Now.AddDays(3), EventFlow.UnitTests.Inventory.PublishTestData.Ready(e));
 
         e.PublishedAtUtc.Should().Be(Now);
     }

@@ -129,7 +129,8 @@ public sealed class OrganizerEventServiceTests : IAsyncDisposable
 
         fresh.Venue!.VenueName.Should().Be("Hotel Annapurna");
         fresh.Online!.JoinUrl.Should().StartWith("https://zoom.us/j/");
-        fresh.MissingForPublish.Should().BeEmpty();
+        fresh.MissingForPublish.Should().ContainSingle("the location is complete; only tickets are missing")
+            .Which.Should().Contain("ticket type");
     }
 
     [Fact]
@@ -187,8 +188,16 @@ public sealed class OrganizerEventServiceTests : IAsyncDisposable
 
     // ---- Status changes ------------------------------------------------------------------------
 
-    private async Task<OrganizerEventView> PublishableDraftAsync(Guid organizer) =>
-        await Events.CreateDraftAsync(organizer, Draft() with { Venue = EventLocationTests.Venue() }, CancellationToken.None);
+    private async Task<OrganizerEventView> PublishableDraftAsync(Guid organizer)
+    {
+        var draft = await Events.CreateDraftAsync(organizer, Draft() with { Venue = EventLocationTests.Venue() }, CancellationToken.None);
+        await AddTicketAsync(organizer, draft.Id);
+        return await Events.GetAsync(organizer, draft.Id, CancellationToken.None);
+    }
+
+    private Task<EventFlow.Application.Inventory.TicketTypeView> AddTicketAsync(Guid organizer, Guid eventId) =>
+        _host.Get<EventFlow.Application.Inventory.ITicketTypeService>().CreateAsync(
+            organizer, eventId, EventFlow.UnitTests.Inventory.TicketTypeTests.Details(), CancellationToken.None);
 
     private async Task CreateOrganizerProfileAsync(Guid organizer) =>
         await _host.Get<EventFlow.Application.Organizers.IOrganizerProfileService>().CreateAsync(
@@ -319,6 +328,7 @@ public sealed class OrganizerEventServiceTests : IAsyncDisposable
 
         var located = await Events.SetLocationAsync(organizer, created.Id, EventMode.Physical, EventLocationTests.Venue(), null, CancellationToken.None);
         await CreateOrganizerProfileAsync(organizer);
+        await AddTicketAsync(organizer, created.Id);
         var published = await Events.PublishAsync(organizer, created.Id, CancellationToken.None);
 
         new[] { created.Version, located.Version, published.Version }.Should().OnlyHaveUniqueItems();

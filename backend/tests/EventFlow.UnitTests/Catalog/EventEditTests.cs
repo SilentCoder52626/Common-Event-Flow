@@ -14,7 +14,7 @@ public class EventEditTests
     private static Event Published()
     {
         var e = Draft();
-        e.Publish(Now, organizerHasProfile: true, categoryIsActive: true);
+        e.Publish(Now, EventFlow.UnitTests.Inventory.PublishTestData.Ready(e));
         return e;
     }
 

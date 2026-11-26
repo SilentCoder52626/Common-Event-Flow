@@ -170,7 +170,9 @@ public sealed class OrganizerEventService : IOrganizerEventService
         {
             var hasProfile = await _db.OrganizerProfiles.AnyAsync(p => p.UserId == evt.OrganizerUserId, cancellationToken);
             var categoryActive = await _db.EventCategories.AnyAsync(c => c.Id == evt.CategoryId && c.IsActive, cancellationToken);
-            evt.Publish(_clock.GetUtcNow(), hasProfile, categoryActive);
+            var tickets = await _db.TicketTypes.AsNoTracking().Where(t => t.EventId == evt.Id).ToListAsync(cancellationToken);
+            var slots = await _db.EventSlots.AsNoTracking().Where(s => s.EventId == evt.Id).ToListAsync(cancellationToken);
+            evt.Publish(_clock.GetUtcNow(), new PublishContext(hasProfile, categoryActive, tickets, slots));
         }, cancellationToken);
     }
 
@@ -315,7 +317,10 @@ public sealed class OrganizerEventService : IOrganizerEventService
         // Small, per-event lists (cover + at most 10 gallery images; the newest policy version).
         var media = _db.EventMedia.AsNoTracking().Where(m => m.EventId == e.Id).ToList();
         var policy = _db.EventPolicies.AsNoTracking().Where(p => p.EventId == e.Id).OrderByDescending(p => p.Version).FirstOrDefault();
-        return EventMappings.ToOrganizerView(e, category, media, policy);
+        // The publish checklist covers tickets and slots too, so organizers see problems before publishing.
+        var tickets = _db.TicketTypes.AsNoTracking().Where(t => t.EventId == e.Id).ToList();
+        var slots = _db.EventSlots.AsNoTracking().Where(s => s.EventId == e.Id).ToList();
+        return EventMappings.ToOrganizerView(e, category, media, policy, e.MissingForPublish(tickets, slots));
     }
 
     private static EventInstant Instant(DateTimeOffset utc, string timeZoneId) => EventMappings.Instant(utc, timeZoneId);

@@ -184,7 +184,7 @@ public class EventSlotTests
         var evt = SlotsOnly();
         var both = new InventoryRules(["NPR", "INR"], null);
         var slot = EventSlot.Create(evt, Details(), both);
-        evt.Publish(Now, true, true);
+        evt.Publish(Now, PublishTestData.With(slots: [slot]));
 
         ErrorsOf(() => slot.Update(evt, Details(currency: "INR"), both)).Should().ContainKey("currencyCode");
         slot.Update(evt, Details(price: 250m), both);
