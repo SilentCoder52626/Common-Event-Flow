@@ -74,6 +74,8 @@ export interface OrganizerEvent {
     online: OnlineAccess | null;
     coverImage: Media | null;
     gallery: Media[];
+    /** The current cancellation and refund policy (bookings keep the version they were made under). */
+    policy: EventPolicy | null;
     /** Everything that still blocks publishing, as sentences for the organizer. */
     missingForPublish: string[];
     nextStatuses: EventStatus[];
@@ -269,4 +271,30 @@ export interface SlotRequest {
     salesStartAtLocal: string | null;
     salesEndAtLocal: string | null;
     status: Exclude<SlotStatus, 'Cancelled'>;
+}
+
+/** The event's cancellation and refund policy (backend EventPolicyResponse). */
+export interface EventPolicy {
+    id: string;
+    /** Increases with every change; send it back when changing the policy. */
+    version: number;
+    attendeeCancellationAllowed: boolean;
+    cancellationDeadlineHours: number | null;
+    refundPercent: number;
+    organizerMayCancelBookings: boolean;
+    releaseInventoryOnCancellation: boolean;
+    terms: string | null;
+    /** One sentence for attendees, e.g. "Cancellation allowed until 24 hours before…". */
+    summary: string;
+    createdAtUtc: string;
+}
+
+export interface PolicyRequest {
+    version: number;
+    attendeeCancellationAllowed: boolean;
+    cancellationDeadlineHours: number | null;
+    refundPercent: number;
+    organizerMayCancelBookings: boolean;
+    releaseInventoryOnCancellation: boolean;
+    terms: string | null;
 }

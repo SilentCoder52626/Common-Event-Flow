@@ -34,6 +34,9 @@ import { EventDetailsForm } from './EventDetailsForm';
 import { EventLocationForm } from './EventLocationForm';
 import { EventStatusActions } from './EventStatusActions';
 import { OrganizerProfileDialog } from './OrganizerProfileDialog';
+import { MediaTab } from './MediaTab';
+import { PolicyTab } from './PolicyTab';
+import { PreviewTab } from './PreviewTab';
 import { SlotsTab } from './SlotsTab';
 import { TicketsTab } from './TicketsTab';
 
@@ -219,6 +222,19 @@ const Workspace: React.FC<{ eventId: string; tab: WorkspaceTab }> = ({ eventId, 
                         id='tab-slots'
                         aria-controls='panel-slots'
                     />
+                    <Tab label='Images' value='media' id='tab-media' aria-controls='panel-media' />
+                    <Tab
+                        label='Policy'
+                        value='policy'
+                        id='tab-policy'
+                        aria-controls='panel-policy'
+                    />
+                    <Tab
+                        label='Preview'
+                        value='preview'
+                        id='tab-preview'
+                        aria-controls='panel-preview'
+                    />
                 </Tabs>
                 <CardContent role='tabpanel' id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
                     {tab === 'details' ? <DetailsTab event={event} /> : null}
@@ -239,6 +255,11 @@ const Workspace: React.FC<{ eventId: string; tab: WorkspaceTab }> = ({ eventId, 
                             </SuspenseLoader>
                         </QueryErrorBoundary>
                     ) : null}
+                    {tab === 'media' ? <MediaTab event={event} readOnly={isFinal(event)} /> : null}
+                    {tab === 'policy' ? (
+                        <PolicyTab event={event} readOnly={isFinal(event)} />
+                    ) : null}
+                    {tab === 'preview' ? <PreviewTab event={event} /> : null}
                 </CardContent>
             </Card>
         </Stack>

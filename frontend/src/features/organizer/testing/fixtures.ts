@@ -23,6 +23,18 @@ export const draftEvent = (overrides: Partial<OrganizerEvent> = {}): OrganizerEv
     online: null,
     coverImage: null,
     gallery: [],
+    policy: {
+        id: 'policy-1',
+        version: 1,
+        attendeeCancellationAllowed: true,
+        cancellationDeadlineHours: 24,
+        refundPercent: 0,
+        organizerMayCancelBookings: true,
+        releaseInventoryOnCancellation: true,
+        terms: null,
+        summary: 'Cancellation allowed until 24 hours before the event starts, without a refund.',
+        createdAtUtc: '2026-11-26T10:00:00Z',
+    },
     missingForPublish: [
         'Add the venue.',
         'Add at least one ticket type that is on sale (status Active).',
