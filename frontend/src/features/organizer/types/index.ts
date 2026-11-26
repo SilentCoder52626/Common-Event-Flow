@@ -127,3 +127,59 @@ export interface CreateEventRequest {
     bookingModel: BookingModel;
     slotCapacityPolicy: SlotCapacityPolicy | null;
 }
+
+/** PUT /organizer/events/{id}: the details (location has its own call) plus the version last read. */
+export interface UpdateEventRequest extends Omit<CreateEventRequest, 'mode'> {
+    version: string;
+}
+
+export interface VenueRequest {
+    venueName: string;
+    addressLine: string;
+    city: string;
+    region: string | null;
+    countryCode: string;
+    latitude: number | null;
+    longitude: number | null;
+    instructions: string | null;
+}
+
+export interface OnlineAccessRequest {
+    platform: MeetingPlatform;
+    joinUrl: string | null;
+    joinInstructions: string | null;
+}
+
+/** PUT /organizer/events/{id}/location: replaces mode, venue and online access together. */
+export interface SetLocationRequest {
+    mode: EventMode;
+    venue: VenueRequest | null;
+    online: OnlineAccessRequest | null;
+}
+
+export type SocialPlatform =
+    'Facebook' | 'Instagram' | 'X' | 'LinkedIn' | 'YouTube' | 'TikTok' | 'Other';
+
+/** GET /organizers/me (backend OwnOrganizerResponse). Shown publicly on event pages. */
+export interface OrganizerProfile {
+    id: string;
+    displayName: string;
+    description: string | null;
+    logoUrl: string | null;
+    publicEmail: string | null;
+    publicPhone: string | null;
+    websiteUrl: string | null;
+    socialLinks: { platform: SocialPlatform; url: string }[];
+    memberSince: string;
+    updatedAtUtc: string | null;
+}
+
+export interface OrganizerProfileRequest {
+    displayName: string;
+    description: string | null;
+    logoUrl: string | null;
+    publicEmail: string | null;
+    publicPhone: string | null;
+    websiteUrl: string | null;
+    socialLinks: { platform: SocialPlatform; url: string }[];
+}

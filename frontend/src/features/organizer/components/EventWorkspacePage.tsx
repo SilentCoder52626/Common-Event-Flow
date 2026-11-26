@@ -1,0 +1,242 @@
+import ArrowBackOutlined from '@mui/icons-material/ArrowBackOutlined';
+import CheckCircleOutlined from '@mui/icons-material/CheckCircleOutlined';
+import ErrorOutlineOutlined from '@mui/icons-material/ErrorOutlineOutlined';
+import {
+    Alert,
+    Button,
+    Card,
+    CardContent,
+    Chip,
+    List,
+    ListItem,
+    ListItemIcon,
+    ListItemText,
+    Stack,
+    Tab,
+    Tabs,
+    Typography,
+} from '@mui/material';
+import { useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
+import { Link, useNavigate } from '@tanstack/react-router';
+import React, { useMemo, useState } from 'react';
+import { QueryErrorBoundary } from '~components/QueryErrorBoundary/QueryErrorBoundary';
+import { SuspenseLoader } from '~components/SuspenseLoader/SuspenseLoader';
+import { useMuiSnackbar } from '@/hooks/useMuiSnackbar';
+import { organizerEventKeys, organizerEventsApi } from '../api/organizerEventsApi';
+import { organizerProfileApi, organizerProfileKeys } from '../api/organizerProfileApi';
+import { fromEvent, lockedAfterPublish, toUpdateRequest } from '../helpers/eventForm';
+import { statusColors, statusLabels } from '../helpers/eventLabels';
+import { formatEventDateTime } from '../helpers/eventTime';
+import { useEventCache } from '../hooks/useEventCache';
+import type { OrganizerEvent } from '../types';
+import type { WorkspaceTab } from '../helpers/workspaceTabs';
+import { EventDetailsForm } from './EventDetailsForm';
+import { EventLocationForm } from './EventLocationForm';
+import { EventStatusActions } from './EventStatusActions';
+import { OrganizerProfileDialog } from './OrganizerProfileDialog';
+
+const isFinal = (event: OrganizerEvent): boolean =>
+    event.status === 'Cancelled' || event.status === 'Completed';
+
+/** Where the event stands: what blocks publishing, or what its current status means. */
+const StatusPanel: React.FC<{ event: OrganizerEvent }> = ({ event }) => {
+    const [profileOpen, setProfileOpen] = useState(false);
+    const profile = useQuery({
+        queryKey: organizerProfileKeys.mine,
+        queryFn: organizerProfileApi.getMine,
+    });
+
+    if (event.status === 'Published') {
+        return (
+            <Alert severity='success' role='status'>
+                Live: the event is public and taking bookings within its booking window.
+            </Alert>
+        );
+    }
+    if (event.status === 'Cancelled') {
+        return (
+            <Alert severity='error' role='status'>
+                Cancelled{event.cancellationReason ? `: ${event.cancellationReason}` : '.'} It can
+                no longer be changed.
+            </Alert>
+        );
+    }
+    if (event.status === 'Completed') {
+        return (
+            <Alert severity='info' role='status'>
+                Completed. The event can no longer be changed.
+            </Alert>
+        );
+    }
+
+    const needsProfile = profile.data === null;
+    const missing = event.missingForPublish;
+    if (missing.length === 0 && !needsProfile) {
+        return (
+            <Alert severity='success' role='status' icon={<CheckCircleOutlined />}>
+                {event.status === 'Unpublished'
+                    ? 'Hidden from the public. Ready to publish again.'
+                    : 'Ready to publish.'}
+            </Alert>
+        );
+    }
+    return (
+        <Card variant='outlined'>
+            <CardContent>
+                <Typography variant='h6' component='h2'>
+                    Before you can publish
+                </Typography>
+                <List dense aria-label='Still needed before publishing'>
+                    {needsProfile ? (
+                        <ListItem
+                            disableGutters
+                            secondaryAction={
+                                <Button size='small' onClick={() => setProfileOpen(true)}>
+                                    Create profile
+                                </Button>
+                            }
+                        >
+                            <ListItemIcon sx={{ minWidth: 36 }}>
+                                <ErrorOutlineOutlined color='warning' fontSize='small' />
+                            </ListItemIcon>
+                            <ListItemText primary='Create your organizer profile; it is shown on the public event page.' />
+                        </ListItem>
+                    ) : null}
+                    {missing.map((item) => (
+                        <ListItem key={item} disableGutters>
+                            <ListItemIcon sx={{ minWidth: 36 }}>
+                                <ErrorOutlineOutlined color='warning' fontSize='small' />
+                            </ListItemIcon>
+                            <ListItemText primary={item} />
+                        </ListItem>
+                    ))}
+                </List>
+            </CardContent>
+            <OrganizerProfileDialog open={profileOpen} onClose={() => setProfileOpen(false)} />
+        </Card>
+    );
+};
+
+const DetailsTab: React.FC<{ event: OrganizerEvent }> = ({ event }) => {
+    const queryClient = useQueryClient();
+    const cacheEvent = useEventCache();
+    const { showSuccess } = useMuiSnackbar();
+    const values = useMemo(() => fromEvent(event), [event]);
+
+    return (
+        <EventDetailsForm
+            values={values}
+            submitLabel='Save changes'
+            showMode={false}
+            requireChanges
+            readOnly={isFinal(event)}
+            lockedFields={event.publishedAtUtc ? lockedAfterPublish : []}
+            onSubmit={async (v) => {
+                const updated = await organizerEventsApi.update(
+                    event.id,
+                    toUpdateRequest(v, event.version),
+                );
+                await cacheEvent(updated);
+                showSuccess(
+                    event.status === 'Published' && updated.startsAt.utc !== event.startsAt.utc
+                        ? 'Saved. The new date is public now.'
+                        : 'Changes saved.',
+                );
+            }}
+            onReloadLatest={() =>
+                void queryClient.invalidateQueries({
+                    queryKey: organizerEventKeys.detail(event.id),
+                })
+            }
+        />
+    );
+};
+
+const Workspace: React.FC<{ eventId: string; tab: WorkspaceTab }> = ({ eventId, tab }) => {
+    const navigate = useNavigate();
+    const { data: event } = useSuspenseQuery({
+        queryKey: organizerEventKeys.detail(eventId),
+        queryFn: () => organizerEventsApi.get(eventId),
+    });
+
+    return (
+        <Stack spacing={3}>
+            <Stack spacing={1}>
+                <Stack direction='row' spacing={1.5} alignItems='center' flexWrap='wrap' useFlexGap>
+                    <Typography variant='h1'>{event.title}</Typography>
+                    <Chip
+                        label={statusLabels[event.status]}
+                        color={statusColors[event.status]}
+                        variant={event.status === 'Draft' ? 'outlined' : 'filled'}
+                    />
+                </Stack>
+                <Typography color='text.secondary'>
+                    {formatEventDateTime(event.startsAt.utc, event.timeZoneId)}
+                </Typography>
+            </Stack>
+
+            <StatusPanel event={event} />
+            <EventStatusActions event={event} />
+
+            <Card>
+                <Tabs
+                    value={tab}
+                    onChange={(_, next: WorkspaceTab) =>
+                        void navigate({
+                            to: '/organizer/events/$eventId',
+                            params: { eventId },
+                            search: next === 'details' ? {} : { tab: next },
+                            replace: true,
+                        })
+                    }
+                    aria-label='Event sections'
+                    sx={{ borderBottom: 1, borderColor: 'divider', px: 2 }}
+                    variant='scrollable'
+                >
+                    <Tab
+                        label='Details'
+                        value='details'
+                        id='tab-details'
+                        aria-controls='panel-details'
+                    />
+                    <Tab
+                        label='Location'
+                        value='location'
+                        id='tab-location'
+                        aria-controls='panel-location'
+                    />
+                </Tabs>
+                <CardContent role='tabpanel' id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
+                    {tab === 'details' ? <DetailsTab event={event} /> : null}
+                    {tab === 'location' ? (
+                        <EventLocationForm event={event} readOnly={isFinal(event)} />
+                    ) : null}
+                </CardContent>
+            </Card>
+        </Stack>
+    );
+};
+
+/** One event's workspace: its status and publishing, and every editable part in tabs. */
+export const EventWorkspacePage: React.FC<{ eventId: string; tab: WorkspaceTab }> = ({
+    eventId,
+    tab,
+}) => (
+    <Stack spacing={2} sx={{ maxWidth: 960 }}>
+        <Button
+            component={Link}
+            to='/organizer/events'
+            startIcon={<ArrowBackOutlined />}
+            sx={{ alignSelf: 'flex-start' }}
+        >
+            My events
+        </Button>
+        <QueryErrorBoundary fallbackTitle='Could not load this event.'>
+            <SuspenseLoader minHeight={320} label='Loading event'>
+                <Workspace eventId={eventId} tab={tab} />
+            </SuspenseLoader>
+        </QueryErrorBoundary>
+    </Stack>
+);
+
+export default EventWorkspacePage;

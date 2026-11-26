@@ -1,5 +1,12 @@
 import { apiClient } from '@/lib/apiClient';
-import type { CreateEventRequest, OrganizerEvent, OrganizerEventSummary, Page } from '../types';
+import type {
+    CreateEventRequest,
+    OrganizerEvent,
+    OrganizerEventSummary,
+    Page,
+    SetLocationRequest,
+    UpdateEventRequest,
+} from '../types';
 
 export const MY_EVENTS_PAGE_SIZE = 20;
 
@@ -20,6 +27,46 @@ export const organizerEventsApi = {
 
     async create(body: CreateEventRequest): Promise<OrganizerEvent> {
         const { data } = await apiClient.post<OrganizerEvent>('/organizer/events', body);
+        return data;
+    },
+
+    /** 409 STALE_VERSION if the event changed since `body.version` was read. */
+    async update(eventId: string, body: UpdateEventRequest): Promise<OrganizerEvent> {
+        const { data } = await apiClient.put<OrganizerEvent>(eventPath(eventId), body);
+        return data;
+    },
+
+    async setLocation(eventId: string, body: SetLocationRequest): Promise<OrganizerEvent> {
+        const { data } = await apiClient.put<OrganizerEvent>(
+            `${eventPath(eventId)}/location`,
+            body,
+        );
+        return data;
+    },
+
+    /** 422 EVENT_NOT_PUBLISHABLE lists every blocker in `fieldErrors.publish`. */
+    async publish(eventId: string): Promise<OrganizerEvent> {
+        const { data } = await apiClient.post<OrganizerEvent>(`${eventPath(eventId)}/publish`, {});
+        return data;
+    },
+
+    async unpublish(eventId: string): Promise<OrganizerEvent> {
+        const { data } = await apiClient.post<OrganizerEvent>(
+            `${eventPath(eventId)}/unpublish`,
+            {},
+        );
+        return data;
+    },
+
+    async cancel(eventId: string, reason: string): Promise<OrganizerEvent> {
+        const { data } = await apiClient.post<OrganizerEvent>(`${eventPath(eventId)}/cancel`, {
+            reason,
+        });
+        return data;
+    },
+
+    async complete(eventId: string): Promise<OrganizerEvent> {
+        const { data } = await apiClient.post<OrganizerEvent>(`${eventPath(eventId)}/complete`, {});
         return data;
     },
 };

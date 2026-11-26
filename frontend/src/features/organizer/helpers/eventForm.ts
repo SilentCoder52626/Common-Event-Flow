@@ -4,7 +4,9 @@ import type {
     CreateEventRequest,
     EventFormat,
     EventMode,
+    OrganizerEvent,
     SlotCapacityPolicy,
+    UpdateEventRequest,
 } from '../types';
 import { daysBetween } from './eventTime';
 
@@ -149,4 +151,38 @@ export function toCreateRequest(v: EventFormValues): CreateEventRequest {
         slotCapacityPolicy:
             v.bookingModel === 'TicketsOnly' ? null : (v.slotCapacityPolicy as SlotCapacityPolicy),
     };
+}
+
+/** Fields the server refuses to change once the event has been published (bookings depend on them). */
+export const lockedAfterPublish = ['bookingModel', 'slotCapacityPolicy', 'timeZoneId'] as const;
+
+/**
+ * "2027-03-20T18:00:00+05:45" → "2027-03-20T18:00": the event-zone wall-clock time the server
+ * already computed, in the format a datetime-local input expects.
+ */
+const toInputValue = (local: string | null | undefined): string =>
+    local ? local.slice(0, 16) : '';
+
+export function fromEvent(event: OrganizerEvent): EventFormValues {
+    return {
+        title: event.title,
+        summary: event.summary ?? '',
+        description: event.description ?? '',
+        categoryId: event.category.id,
+        format: event.format,
+        mode: event.mode,
+        bookingModel: event.bookingModel,
+        slotCapacityPolicy: event.slotCapacityPolicy,
+        timeZoneId: event.timeZoneId,
+        startsAtLocal: toInputValue(event.startsAt.local),
+        endsAtLocal: toInputValue(event.endsAt.local),
+        bookingOpensAtLocal: toInputValue(event.bookingOpensAt?.local),
+        bookingClosesAtLocal: toInputValue(event.bookingClosesAt?.local),
+        capacity: event.capacity === null ? '' : String(event.capacity),
+    };
+}
+
+export function toUpdateRequest(values: EventFormValues, version: string): UpdateEventRequest {
+    const { mode: _mode, ...details } = toCreateRequest(values);
+    return { ...details, version };
 }
