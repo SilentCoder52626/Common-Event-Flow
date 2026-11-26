@@ -183,3 +183,47 @@ export interface OrganizerProfileRequest {
     websiteUrl: string | null;
     socialLinks: { platform: SocialPlatform; url: string }[];
 }
+
+export type TicketStatus = 'Active' | 'Paused' | 'Hidden' | 'Inactive';
+
+/** Live counters: held by unpaid bookings, confirmed, and still bookable (null = no limit). */
+export interface InventoryCounts {
+    reserved: number;
+    confirmed: number;
+    available: number | null;
+}
+
+/** GET /organizer/events/{id}/tickets item (backend TicketTypeResponse). */
+export interface TicketType {
+    id: string;
+    name: string;
+    description: string | null;
+    price: number;
+    currencyCode: string;
+    isFree: boolean;
+    isComplimentary: boolean;
+    allocatedQuantity: number;
+    minPerOrder: number;
+    maxPerOrder: number;
+    salesStartAt: EventInstant | null;
+    salesEndAt: EventInstant | null;
+    status: TicketStatus;
+    sortOrder: number;
+    inventory: InventoryCounts;
+    version: string;
+}
+
+/** POST/PUT ticket body. Sale times are wall-clock times in the event's zone (no offset). */
+export interface TicketRequest {
+    name: string;
+    description: string | null;
+    price: number;
+    currencyCode: string;
+    allocatedQuantity: number;
+    minPerOrder: number | null;
+    maxPerOrder: number | null;
+    salesStartAtLocal: string | null;
+    salesEndAtLocal: string | null;
+    status: TicketStatus;
+    isComplimentary: boolean;
+}

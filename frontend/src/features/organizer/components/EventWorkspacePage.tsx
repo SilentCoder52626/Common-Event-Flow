@@ -34,6 +34,7 @@ import { EventDetailsForm } from './EventDetailsForm';
 import { EventLocationForm } from './EventLocationForm';
 import { EventStatusActions } from './EventStatusActions';
 import { OrganizerProfileDialog } from './OrganizerProfileDialog';
+import { TicketsTab } from './TicketsTab';
 
 const isFinal = (event: OrganizerEvent): boolean =>
     event.status === 'Cancelled' || event.status === 'Completed';
@@ -205,11 +206,24 @@ const Workspace: React.FC<{ eventId: string; tab: WorkspaceTab }> = ({ eventId, 
                         id='tab-location'
                         aria-controls='panel-location'
                     />
+                    <Tab
+                        label='Tickets'
+                        value='tickets'
+                        id='tab-tickets'
+                        aria-controls='panel-tickets'
+                    />
                 </Tabs>
                 <CardContent role='tabpanel' id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
                     {tab === 'details' ? <DetailsTab event={event} /> : null}
                     {tab === 'location' ? (
                         <EventLocationForm event={event} readOnly={isFinal(event)} />
+                    ) : null}
+                    {tab === 'tickets' ? (
+                        <QueryErrorBoundary fallbackTitle='Could not load the tickets.'>
+                            <SuspenseLoader minHeight={200} label='Loading tickets'>
+                                <TicketsTab event={event} readOnly={isFinal(event)} />
+                            </SuspenseLoader>
+                        </QueryErrorBoundary>
                     ) : null}
                 </CardContent>
             </Card>
