@@ -128,6 +128,8 @@ public static class DependencyInjection
         services.AddScoped<ITicketTypeService, TicketTypeService>();
         services.AddScoped<ISlotService, SlotService>();
         services.AddScoped<IInventoryReconciliation, InventoryReconciliation>();
+        services.AddScoped<IInventoryCounterStore, SqlInventoryCounterStore>();
+        services.AddScoped<IInventoryReservationService, InventoryReservationService>();
         return services;
     }
 
