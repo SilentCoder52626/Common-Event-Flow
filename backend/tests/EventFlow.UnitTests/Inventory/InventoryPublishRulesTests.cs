@@ -30,13 +30,6 @@ public class InventoryPublishRulesTests
     private static IReadOnlyList<string> Problems(Event e, IReadOnlyCollection<TicketType>? tickets = null, IReadOnlyCollection<EventSlot>? slots = null) =>
         InventoryPublishRules.Problems(e, tickets ?? [], slots ?? []);
 
-    /// <summary>Stands in for bookings (counters only change through SQL in production).</summary>
-    private static void Hold(object item, int reserved, int confirmed)
-    {
-        item.GetType().GetProperty(nameof(TicketType.ReservedQuantity))!.SetValue(item, reserved);
-        item.GetType().GetProperty(nameof(TicketType.ConfirmedQuantity))!.SetValue(item, confirmed);
-    }
-
     private static void ChangeEvent(Event e, Func<EventDraftDetails, EventDraftDetails> change) =>
         e.UpdateDetails(change(EventDraftTests.Valid(categoryId: e.CategoryId, bookingModel: e.BookingModel, slotPolicy: e.SlotCapacityPolicy, capacity: e.Capacity)
             with
@@ -195,7 +188,7 @@ public class InventoryPublishRulesTests
     {
         var e = Draft(capacity: 120);
         var retired = Ticket(e, "Early Bird", 100, TicketStatus.Inactive);
-        Hold(retired, 0, 30);
+        TestInventory.Hold(retired, 0, 30);
 
         Problems(e, [retired, Ticket(e, "General", 90)]).Should().BeEmpty("30 sold + 90 on sale = 120");
         Problems(e, [retired, Ticket(e, "General", 91)]).Should().ContainSingle(p => p.Contains("121 places"));

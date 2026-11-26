@@ -52,12 +52,16 @@ public static class CapacityCalculator
     public const int MaxLines = 20;
 
     /// <summary>
-    /// Whether bookings count against the event's overall capacity. Not when there is no limit
-    /// (which also keeps bookings from contending on the event row), and not for slot-only events
-    /// whose sessions are independent: there, capacity is per session.
+    /// Whether bookings move the event's own counter: always, except for slot-only events whose
+    /// sessions are independent (there, attendance is per session). Counted even without a limit,
+    /// so an overall capacity added later is checked against the real number of places taken.
     /// </summary>
+    public static bool UsesEventCounter(BookingModel model, SlotCapacityPolicy policy) =>
+        !(model == BookingModel.SlotsOnly && policy == SlotCapacityPolicy.IndependentSessions);
+
+    /// <summary>Whether the event's overall capacity limits bookings: it uses the counter and has a limit.</summary>
     public static bool EventCapacityApplies(BookingModel model, SlotCapacityPolicy policy, int? eventCapacity) =>
-        eventCapacity is not null && !(model == BookingModel.SlotsOnly && policy == SlotCapacityPolicy.IndependentSessions);
+        eventCapacity is not null && UsesEventCounter(model, policy);
 
     public static bool EventCapacityApplies(InventorySnapshot snapshot)
     {
@@ -68,7 +72,7 @@ public static class CapacityCalculator
     /// <summary>
     /// The places each unit must supply, summed per unit and ordered event → tickets → slots, then
     /// by id, so every reservation locks rows in the same order (no deadlocks). A ticket-and-slot
-    /// line takes event capacity once, never once for the ticket and again for the slot.
+    /// line counts against the event once, never once for the ticket and again for the slot.
     /// Throws VALIDATION_FAILED (fields <c>lines[i].…</c>) if a line does not fit the event.
     /// </summary>
     public static IReadOnlyList<InventoryDemand> Demands(InventorySnapshot snapshot, IReadOnlyList<CapacityLine> lines)
@@ -80,10 +84,10 @@ public static class CapacityCalculator
         var totals = new Dictionary<(InventoryScope Scope, Guid ItemId), int>();
         void Add(InventoryScope scope, Guid id, int quantity) => totals[(scope, id)] = totals.GetValueOrDefault((scope, id)) + quantity;
 
-        var eventApplies = EventCapacityApplies(snapshot);
+        var countEvent = UsesEventCounter(snapshot.BookingModel, snapshot.SlotCapacityPolicy);
         foreach (var line in lines)
         {
-            if (eventApplies)
+            if (countEvent)
             {
                 Add(InventoryScope.Event, snapshot.EventId, line.Quantity);
             }

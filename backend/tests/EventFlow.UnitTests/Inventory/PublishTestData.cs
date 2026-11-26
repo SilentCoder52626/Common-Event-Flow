@@ -36,3 +36,13 @@ internal static class PublishTestData
     public static PublishContext With(IReadOnlyCollection<TicketType>? tickets = null, IReadOnlyCollection<EventSlot>? slots = null) =>
         new(true, true, tickets ?? [], slots ?? []);
 }
+
+/// <summary>Sets counters directly, standing in for bookings (only SQL changes them in production).</summary>
+internal static class TestInventory
+{
+    public static void Hold(object item, int reserved, int confirmed)
+    {
+        item.GetType().GetProperty("ReservedQuantity")!.SetValue(item, reserved);
+        item.GetType().GetProperty("ConfirmedQuantity")!.SetValue(item, confirmed);
+    }
+}

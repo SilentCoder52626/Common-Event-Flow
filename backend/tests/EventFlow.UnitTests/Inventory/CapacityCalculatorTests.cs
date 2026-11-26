@@ -67,9 +67,25 @@ public class CapacityCalculatorTests
             .Should().Equal(D(InventoryScope.Event, EventId, 3), D(InventoryScope.TicketType, TicketA, 3));
 
     [Fact]
-    public void Without_an_event_limit_only_the_ticket_is_counted()
-        => CapacityCalculator.Demands(Snapshot(BookingModel.TicketsOnly, evt: new InventoryCounts(null, 0, 0)), [Ticket(TicketA, 3)])
-            .Should().Equal(D(InventoryScope.TicketType, TicketA, 3));
+    public void Without_an_event_limit_the_event_is_still_counted_but_never_short()
+    {
+        // Counting anyway keeps the event's counter true, so a limit added later is checked correctly.
+        var snapshot = Snapshot(BookingModel.TicketsOnly, evt: new InventoryCounts(null, 400, 9_000));
+
+        var plan = CapacityCalculator.Plan(snapshot, [Ticket(TicketA, 3)]);
+
+        plan.Demands.Should().Equal(D(InventoryScope.Event, EventId, 3), D(InventoryScope.TicketType, TicketA, 3));
+        plan.IsSatisfiable.Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData(BookingModel.TicketsOnly, SlotCapacityPolicy.IndependentSessions, true)]
+    [InlineData(BookingModel.SlotsOnly, SlotCapacityPolicy.SharedEventCapacity, true)]
+    [InlineData(BookingModel.SlotsOnly, SlotCapacityPolicy.IndependentSessions, false)]
+    [InlineData(BookingModel.TicketsAndSlots, SlotCapacityPolicy.IndependentSessions, true)]
+    public void The_event_counter_is_used_unless_sessions_are_independent_and_slot_only(
+        BookingModel model, SlotCapacityPolicy policy, bool used)
+        => CapacityCalculator.UsesEventCounter(model, policy).Should().Be(used);
 
     [Fact]
     public void Shared_capacity_slots_take_from_the_slot_and_the_event()

@@ -139,6 +139,10 @@ public sealed class SlotService : ISlotService
         {
             throw StaleVersion();
         }
+        catch (DbUpdateException ex) when (InventoryConstraintViolation.Translate(ex) is { } tooLow)
+        {
+            throw tooLow;
+        }
         return ToView(slot, timeZoneId);
     }
 

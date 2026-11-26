@@ -134,3 +134,30 @@ internal static class InventoryValidation
         return (start, end);
     }
 }
+
+/// <summary>Guards against capacity changes that would strand existing bookings (PRD §5.5).</summary>
+public static class InventoryCapacity
+{
+    /// <summary>
+    /// Refuses a capacity below the places already reserved or confirmed (PRD §5.5: reductions must
+    /// not silently invalidate bookings). A database check constraint backs this up for races.
+    /// </summary>
+    public static void EnsureCoversHeld(int? newTotal, InventoryCounts current, string field, string what)
+    {
+        if (newTotal is { } total && total < current.Held)
+        {
+            throw CapacityBelowBooked(field, what, current.Held);
+        }
+    }
+
+    public static DomainException CapacityBelowBooked(string field, string what, int? held) => new(
+        ErrorCodes.CapacityBelowBooked,
+        held is { } h
+            ? $"{h} place(s) of {what} are already booked or held, so its capacity cannot go below {h}."
+            : $"Places of {what} are already booked or held, so its capacity cannot be reduced that far.",
+        ErrorType.Conflict,
+        new Dictionary<string, string[]>
+        {
+            [field] = [held is { } n ? $"At least {n}: that many places are already booked or held." : "Too low for the places already booked or held."],
+        });
+}

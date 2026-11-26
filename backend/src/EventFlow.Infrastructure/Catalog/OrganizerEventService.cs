@@ -2,6 +2,7 @@ using EventFlow.Application.Catalog;
 using EventFlow.Application.Common;
 using EventFlow.Domain.Catalog;
 using EventFlow.Domain.Common.Errors;
+using EventFlow.Infrastructure.Inventory;
 using EventFlow.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -152,6 +153,10 @@ public sealed class OrganizerEventService : IOrganizerEventService
         catch (DbUpdateConcurrencyException)
         {
             throw StaleVersion();
+        }
+        catch (DbUpdateException ex) when (InventoryConstraintViolation.Translate(ex) is { } tooLow)
+        {
+            throw tooLow;
         }
 
         if (scheduleChanged)

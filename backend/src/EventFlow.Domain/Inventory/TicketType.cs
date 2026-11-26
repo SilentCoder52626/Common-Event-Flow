@@ -152,6 +152,9 @@ public sealed class TicketType : AuditableEntity, IConcurrencyStamped
             throw new DomainException(ErrorCodes.ValidationFailed, "The ticket has invalid fields.", ErrorType.Validation, errors);
         }
 
+        // Only reachable once bookings exist; the database's no-oversell check backs this up for races.
+        InventoryCapacity.EnsureCoversHeld(d.AllocatedQuantity, Counts, "allocatedQuantity", "this ticket");
+
         Name = name!;
         Description = description;
         CurrencyCode = currency!;

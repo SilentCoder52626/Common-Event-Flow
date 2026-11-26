@@ -231,6 +231,9 @@ public sealed class EventSlot : AuditableEntity, IConcurrencyStamped
             throw new DomainException(ErrorCodes.ValidationFailed, "The slot has invalid fields.", ErrorType.Validation, errors);
         }
 
+        // Only reachable once bookings exist; the database's no-oversell check backs this up for races.
+        InventoryCapacity.EnsureCoversHeld(d.Capacity, Counts, "capacity", "this time slot");
+
         Name = name!;
         Description = description;
         Room = room;

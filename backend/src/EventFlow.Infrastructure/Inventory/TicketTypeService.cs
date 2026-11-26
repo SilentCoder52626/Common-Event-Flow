@@ -103,6 +103,10 @@ public sealed class TicketTypeService : ITicketTypeService
         {
             throw StaleVersion();
         }
+        catch (DbUpdateException ex) when (InventoryConstraintViolation.Translate(ex) is { } tooLow)
+        {
+            throw tooLow;
+        }
         return ToView(ticket, evt.TimeZoneId);
     }
 

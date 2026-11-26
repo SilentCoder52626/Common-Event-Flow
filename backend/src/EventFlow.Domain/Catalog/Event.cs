@@ -223,6 +223,8 @@ public sealed class Event : AuditableEntity, IConcurrencyStamped
             }
         }
 
+        InventoryCapacity.EnsureCoversHeld(valid.Capacity, Counts, "capacity", "the event");
+
         var scheduleChanged = HasBeenPublished && (valid.StartsAtUtc != StartsAtUtc || valid.EndsAtUtc != EndsAtUtc);
 
         Title = valid.Title;
