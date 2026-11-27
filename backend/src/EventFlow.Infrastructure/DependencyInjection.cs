@@ -118,6 +118,7 @@ public static class DependencyInjection
         services.AddScoped<IOrganizerProfileService, OrganizerProfileService>();
         services.AddScoped<ICategoryService, CategoryService>();
         services.AddScoped<IOrganizerEventService, OrganizerEventService>();
+        services.AddScoped<IEventDiscoveryService, EventDiscoveryService>();
 
         // Resource-based event authorization (PRD §4.6).
         services.AddAuthorizationCore();
