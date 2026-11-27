@@ -9,6 +9,28 @@ public interface IEventDiscoveryService
 {
     /// <summary>Throws VALIDATION_FAILED (fields named after the query parameters) for bad criteria.</summary>
     Task<PagedResult<EventCard>> SearchAsync(EventSearchCriteria criteria, PageRequest page, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The public page of an event (FR-DIS-05). Published, cancelled and completed events that were
+    /// once published are shown; drafts, unpublished events and unknown slugs are all NOT_FOUND alike.
+    /// </summary>
+    Task<PublicEventView> GetBySlugAsync(string slug, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// An organizer's public events (FR-DIS-09): upcoming ones soonest first, or past ones most
+    /// recent first. NOT_FOUND when the organizer's profile is not public.
+    /// </summary>
+    Task<PagedResult<EventCard>> ListOrganizerEventsAsync(
+        Guid organizerId, OrganizerEventsPeriod period, PageRequest page, CancellationToken cancellationToken);
+}
+
+public enum OrganizerEventsPeriod
+{
+    /// <summary>Published events that have not ended yet.</summary>
+    Upcoming,
+
+    /// <summary>Published or completed events that have ended.</summary>
+    Past,
 }
 
 public enum PriceFilter
@@ -22,7 +44,10 @@ public enum PriceFilter
     Paid,
 }
 
-/// <summary>Search filters; every one is optional. Text comparisons ignore case.</summary>
+/// <summary>
+/// Search filters; every one is optional. Text comparisons ignore case. OrganizerId is the
+/// organizer's public profile id (never a user id).
+/// </summary>
 public sealed record EventSearchCriteria(
     string? Text = null,
     string? CategorySlug = null,
@@ -32,7 +57,8 @@ public sealed record EventSearchCriteria(
     string? CountryCode = null,
     IReadOnlyCollection<EventMode>? Modes = null,
     PriceFilter Price = PriceFilter.Any,
-    bool AvailableOnly = false)
+    bool AvailableOnly = false,
+    Guid? OrganizerId = null)
 {
     public const int TextMaxLength = 100;
     public const int CityMaxLength = 100;

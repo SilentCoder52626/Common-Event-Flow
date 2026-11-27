@@ -35,6 +35,9 @@ public sealed class SearchEventsRequest
     /// <summary>true: only events that can be booked right now.</summary>
     public bool? Available { get; set; }
 
+    /// <summary>An organizer's public profile id.</summary>
+    public Guid? Organizer { get; set; }
+
     public int Page { get; set; } = 1;
     public int PageSize { get; set; } = 20;
 
@@ -74,7 +77,7 @@ public sealed class SearchEventsRequest
             }
         }
 
-        var criteria = new EventSearchCriteria(Q, Category, From, To, City, Country, modes, price, Available ?? false);
+        var criteria = new EventSearchCriteria(Q, Category, From, To, City, Country, modes, price, Available ?? false, Organizer);
         try
         {
             criteria = criteria.Normalize();
@@ -140,7 +143,7 @@ public sealed class SearchEventsEndpoint : Endpoint<SearchEventsRequest, PageRes
             s.Description =
                 "No sign-in needed. Filters: q (title or summary), category (slug), from/to (events overlapping the " +
                 "range; default: not yet ended), city, country, mode (comma-separated), price (free|paid, by the " +
-                "cheapest public ticket or slot), available=true (bookable now). Paged: page, pageSize (max " +
+                "cheapest public ticket or slot), available=true (bookable now), organizer (public profile id). Paged: page, pageSize (max " +
                 $"{PageRequest.MaxPageSize}). hasAvailability is indicative; GET /events/{{id}}/availability is exact.";
         });
     }

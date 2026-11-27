@@ -1,5 +1,8 @@
+using EventFlow.Api.Features.Events;
+using EventFlow.Application.Catalog;
 using EventFlow.Application.Common;
 using EventFlow.Application.Organizers;
+using EventFlow.Domain.Common.Errors;
 using FastEndpoints;
 
 namespace EventFlow.Api.Features.Organizers;
@@ -122,4 +125,60 @@ public sealed class GetPublicOrganizerProfileEndpoint : Endpoint<GetOrganizerReq
 
     public override async Task HandleAsync(GetOrganizerRequest req, CancellationToken ct) =>
         await Send.OkAsync(PublicOrganizerResponse.From(await _profiles.GetPublicAsync(req.OrganizerId, ct)), ct);
+}
+
+public sealed class ListOrganizerEventsRequest
+{
+    public Guid OrganizerId { get; set; }
+
+    /// <summary>upcoming (default) or past.</summary>
+    public string? Period { get; set; }
+
+    public int Page { get; set; } = 1;
+    public int PageSize { get; set; } = 20;
+
+    public OrganizerEventsPeriod ToPeriod() => Period?.Trim().ToLowerInvariant() switch
+    {
+        null or "" or "upcoming" => OrganizerEventsPeriod.Upcoming,
+        "past" => OrganizerEventsPeriod.Past,
+        _ => throw new DomainException(
+            ErrorCodes.ValidationFailed,
+            "The request has invalid filters.",
+            ErrorType.Validation,
+            new Dictionary<string, string[]> { ["period"] = ["Use upcoming or past."] }),
+    };
+}
+
+/// <summary>Public: the events on an organizer's page.</summary>
+public sealed class ListOrganizerEventsEndpoint : Endpoint<ListOrganizerEventsRequest, PageResponse<EventCardResponse>>
+{
+    private readonly IEventDiscoveryService _discovery;
+
+    public ListOrganizerEventsEndpoint(IEventDiscoveryService discovery) => _discovery = discovery;
+
+    public override void Configure()
+    {
+        Get("/organizers/{organizerId:guid}/events");
+        Version(1);
+        AllowAnonymous();
+        Description(b => b
+            .WithTags("Organizers")
+            .ProducesProblemDetails(StatusCodes.Status400BadRequest)
+            .ProducesProblemDetails(StatusCodes.Status404NotFound));
+        Summary(s =>
+        {
+            s.Summary = "List an organizer's public events.";
+            s.Description =
+                "No sign-in needed. period=upcoming (default): published events not yet ended, soonest first. " +
+                "period=past: ended events, most recent first. Same cards as GET /events. 404 when the organizer " +
+                "has no public profile.";
+        });
+    }
+
+    public override async Task HandleAsync(ListOrganizerEventsRequest req, CancellationToken ct)
+    {
+        var page = await _discovery.ListOrganizerEventsAsync(
+            req.OrganizerId, req.ToPeriod(), new PageRequest(req.Page, req.PageSize), ct);
+        await Send.OkAsync(PageResponse.From(page, EventCardResponse.From), ct);
+    }
 }

@@ -65,8 +65,47 @@ public static class EventSearchQuery
         {
             events = events.Where(e => modes.Contains(e.Mode));
         }
+        if (c.OrganizerId is { } organizerId)
+        {
+            events = events.Where(e => db.OrganizerProfiles.Any(p => p.Id == organizerId && p.UserId == e.OrganizerUserId));
+        }
 
-        var rows = events.Select(e => new EventSearchRow
+        var rows = WithListingFacts(db, events, now);
+
+        rows = c.Price switch
+        {
+            PriceFilter.Free => rows.Where(r => r.MinPrice == 0),
+            PriceFilter.Paid => rows.Where(r => r.MinPrice > 0),
+            _ => rows,
+        };
+        if (c.AvailableOnly)
+        {
+            rows = rows.Where(r => r.HasAvailability);
+        }
+
+        return rows.OrderBy(r => r.Event.StartsAtUtc).ThenBy(r => r.Event.Id);
+    }
+
+    /// <summary>
+    /// An organizer's events that have ended, most recent first: published ones and those the
+    /// organizer marked completed. Cancelled events are left out of the history.
+    /// </summary>
+    public static IQueryable<EventSearchRow> PastByOrganizer(AppDbContext db, Guid organizerId, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+
+        var events = db.Events.AsNoTracking()
+            .Where(e => (e.Status == EventStatus.Published || e.Status == EventStatus.Completed)
+                && e.PublishedAtUtc != null
+                && e.EndsAtUtc <= now
+                && db.OrganizerProfiles.Any(p => p.Id == organizerId && p.UserId == e.OrganizerUserId));
+
+        return WithListingFacts(db, events, now).OrderByDescending(r => r.Event.StartsAtUtc).ThenBy(r => r.Event.Id);
+    }
+
+    /// <summary>Adds the cheapest price, its currency and whether anything can be booked now.</summary>
+    private static IQueryable<EventSearchRow> WithListingFacts(AppDbContext db, IQueryable<Event> events, DateTimeOffset now) =>
+        events.Select(e => new EventSearchRow
         {
             Event = e,
             // Price: slot-only events price their slots; otherwise the ticket sets the price.
@@ -100,20 +139,6 @@ public static class EventSearchQuery
                         && (s.SalesEndAtUtc ?? s.StartsAtUtc) > now
                         && s.Capacity - s.ReservedQuantity - s.ConfirmedQuantity >= s.MinPerOrder)),
         });
-
-        rows = c.Price switch
-        {
-            PriceFilter.Free => rows.Where(r => r.MinPrice == 0),
-            PriceFilter.Paid => rows.Where(r => r.MinPrice > 0),
-            _ => rows,
-        };
-        if (c.AvailableOnly)
-        {
-            rows = rows.Where(r => r.HasAvailability);
-        }
-
-        return rows.OrderBy(r => r.Event.StartsAtUtc).ThenBy(r => r.Event.Id);
-    }
 
     /// <summary>Makes user text literal inside a LIKE pattern.</summary>
     public static string EscapeLike(string value)

@@ -46,10 +46,13 @@ public static class EventMappings
 
     /// <summary>Public view: never includes the join link, join instructions or owner details.</summary>
     public static PublicEventView ToPublicView(
-        Event e, EventCategory category, IReadOnlyCollection<EventMedia>? media = null, EventPolicy? policy = null) => new(
+        Event e, EventCategory category, IReadOnlyCollection<EventMedia>? media = null, EventPolicy? policy = null,
+        PublicOrganizerRef? organizer = null) => new(
         e.Id,
         e.Slug,
         e.Title,
+        e.Status,
+        e.Status == EventStatus.Cancelled ? e.CancellationReason : null,
         e.Summary,
         e.Description,
         ToRef(category),
@@ -68,7 +71,8 @@ public static class EventMappings
         Gallery(media),
         policy is null
             ? null
-            : new PublicPolicyView(policy.AttendeeCancellationAllowed, policy.CancellationDeadlineHours, policy.RefundPercent, policy.Terms, policy.Describe()));
+            : new PublicPolicyView(policy.AttendeeCancellationAllowed, policy.CancellationDeadlineHours, policy.RefundPercent, policy.Terms, policy.Describe()),
+        organizer);
 
     public static EventPolicyView ToPolicyView(EventPolicy p) => new(
         p.Id, p.Version, p.AttendeeCancellationAllowed, p.CancellationDeadlineHours, p.RefundPercent,

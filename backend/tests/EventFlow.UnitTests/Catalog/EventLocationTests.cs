@@ -162,7 +162,7 @@ public class EventLocationTests
         PropertyNamesReachableFrom(typeof(PublicEventView)).Should().NotContain(forbidden);
     }
 
-    private static HashSet<string> PropertyNamesReachableFrom(Type root)
+    internal static HashSet<string> PropertyNamesReachableFrom(Type root)
     {
         var names = new HashSet<string>();
         var seen = new HashSet<Type>();
