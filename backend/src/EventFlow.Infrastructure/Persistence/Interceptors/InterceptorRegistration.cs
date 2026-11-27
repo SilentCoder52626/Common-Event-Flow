@@ -1,5 +1,8 @@
+using EventFlow.Application.Catalog;
+using EventFlow.Infrastructure.Caching;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace EventFlow.Infrastructure.Persistence.Interceptors;
 
@@ -14,6 +17,9 @@ public static class InterceptorRegistration
         services.AddScoped<AuditableEntityInterceptor>();
         services.AddScoped<ConcurrencyStampInterceptor>();
         services.AddScoped<AppendOnlyInterceptor>();
+        // Needs an IDistributedCache (Redis in the app, in-memory in unit tests).
+        services.TryAddSingleton<IPublicCatalogCache, PublicCatalogCache>();
+        services.AddScoped<CatalogCacheInvalidationInterceptor>();
         return services;
     }
 
@@ -21,5 +27,6 @@ public static class InterceptorRegistration
         options.AddInterceptors(
             services.GetRequiredService<AuditableEntityInterceptor>(),
             services.GetRequiredService<ConcurrencyStampInterceptor>(),
-            services.GetRequiredService<AppendOnlyInterceptor>());
+            services.GetRequiredService<AppendOnlyInterceptor>(),
+            services.GetRequiredService<CatalogCacheInvalidationInterceptor>());
 }

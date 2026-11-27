@@ -42,6 +42,7 @@ public static class ErrorCodes
     public const string EventNotPublishable = "EVENT_NOT_PUBLISHABLE";
     public const string InvalidStatusTransition = "INVALID_STATUS_TRANSITION";
     public const string EventFieldLocked = "EVENT_FIELD_LOCKED";
+    public const string EventNotFeaturable = "EVENT_NOT_FEATURABLE";
     public const string InvalidImage = "INVALID_IMAGE";
     public const string GalleryFull = "GALLERY_FULL";
 

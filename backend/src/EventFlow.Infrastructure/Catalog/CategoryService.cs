@@ -13,20 +13,25 @@ public sealed class CategoryService : ICategoryService
     private readonly AppDbContext _db;
     private readonly IAuditTrail _audit;
     private readonly ILogger<CategoryService> _logger;
+    private readonly IPublicCatalogCache _cache;
 
-    public CategoryService(AppDbContext db, IAuditTrail audit, ILogger<CategoryService> logger)
+    public CategoryService(AppDbContext db, IAuditTrail audit, ILogger<CategoryService> logger, IPublicCatalogCache cache)
     {
+        _cache = cache;
         _db = db;
         _audit = audit;
         _logger = logger;
     }
 
-    public async Task<IReadOnlyList<CategoryView>> ListActiveAsync(CancellationToken cancellationToken) =>
-        await _db.EventCategories.AsNoTracking()
-            .Where(c => c.IsActive)
-            .OrderBy(c => c.SortOrder).ThenBy(c => c.Name)
-            .Select(c => new CategoryView(c.Id, c.Name, c.Slug, c.Description))
-            .ToListAsync(cancellationToken);
+    public Task<IReadOnlyList<CategoryView>> ListActiveAsync(CancellationToken cancellationToken) =>
+        _cache.GetOrLoadAsync<IReadOnlyList<CategoryView>>(
+            "categories:active",
+            async ct => await _db.EventCategories.AsNoTracking()
+                .Where(c => c.IsActive)
+                .OrderBy(c => c.SortOrder).ThenBy(c => c.Name)
+                .Select(c => new CategoryView(c.Id, c.Name, c.Slug, c.Description))
+                .ToListAsync(ct),
+            cancellationToken);
 
     public async Task<IReadOnlyList<CategoryAdminView>> ListAllAsync(CancellationToken cancellationToken)
     {

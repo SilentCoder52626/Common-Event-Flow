@@ -103,6 +103,41 @@ public static class EventSearchQuery
         return WithListingFacts(db, events, now).OrderByDescending(r => r.Event.StartsAtUtc).ThenBy(r => r.Event.Id);
     }
 
+    /// <summary>A home-page list (FR-DIS-08), in its own order. Published events only.</summary>
+    public static IQueryable<EventSearchRow> Listing(AppDbContext db, EventListing listing, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+
+        var published = db.Events.AsNoTracking().Where(e => e.Status == EventStatus.Published && e.PublishedAtUtc != null);
+        var ordered = listing switch
+        {
+            EventListing.Featured => published
+                .Where(e => e.EndsAtUtc > now)
+                .Join(db.FeaturedEvents, e => e.Id, f => f.EventId, (e, f) => new { e, f.FeaturedAtUtc })
+                .OrderByDescending(x => x.FeaturedAtUtc).ThenBy(x => x.e.Id)
+                .Select(x => x.e),
+            EventListing.Upcoming => published
+                .Where(e => e.StartsAtUtc > now)
+                .OrderBy(e => e.StartsAtUtc).ThenBy(e => e.Id),
+            EventListing.Popular => published
+                .Where(e => e.EndsAtUtc > now)
+                // Confirmed places. Independent slot sessions skip the event counter (see
+                // CapacityCalculator.UsesEventCounter), so their slots are summed instead.
+                .Select(e => new
+                {
+                    e,
+                    Booked = e.BookingModel == BookingModel.SlotsOnly && e.SlotCapacityPolicy == SlotCapacityPolicy.IndependentSessions
+                        ? db.EventSlots.Where(s => s.EventId == e.Id).Sum(s => s.ConfirmedQuantity)
+                        : e.ConfirmedQuantity,
+                })
+                .Where(x => x.Booked > 0)
+                .OrderByDescending(x => x.Booked).ThenBy(x => x.e.StartsAtUtc).ThenBy(x => x.e.Id)
+                .Select(x => x.e),
+            _ => throw new ArgumentOutOfRangeException(nameof(listing), listing, "Unknown listing."),
+        };
+        return WithListingFacts(db, ordered, now);
+    }
+
     /// <summary>Adds the cheapest price, its currency and whether anything can be booked now.</summary>
     private static IQueryable<EventSearchRow> WithListingFacts(AppDbContext db, IQueryable<Event> events, DateTimeOffset now) =>
         events.Select(e => new EventSearchRow

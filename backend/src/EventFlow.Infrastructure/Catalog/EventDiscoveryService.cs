@@ -16,11 +16,13 @@ public sealed class EventDiscoveryService : IEventDiscoveryService
 
     private readonly AppDbContext _db;
     private readonly TimeProvider _clock;
+    private readonly IPublicCatalogCache _cache;
 
-    public EventDiscoveryService(AppDbContext db, TimeProvider clock)
+    public EventDiscoveryService(AppDbContext db, TimeProvider clock, IPublicCatalogCache cache)
     {
         _db = db;
         _clock = clock;
+        _cache = cache;
     }
 
     public Task<PagedResult<EventCard>> SearchAsync(
@@ -32,7 +34,7 @@ public sealed class EventDiscoveryService : IEventDiscoveryService
         return CardsAsync(EventSearchQuery.Build(_db, criteria.Normalize(), _clock.GetUtcNow()), page, cancellationToken);
     }
 
-    public async Task<PublicEventView> GetBySlugAsync(string slug, CancellationToken cancellationToken)
+    public Task<PublicEventView> GetBySlugAsync(string slug, CancellationToken cancellationToken)
     {
         var key = slug?.Trim().ToLowerInvariant();
         if (string.IsNullOrEmpty(key) || key.Length > Event.SlugMaxLength)
@@ -40,6 +42,26 @@ public sealed class EventDiscoveryService : IEventDiscoveryService
             throw NotFound("Event not found.");
         }
 
+        // Only found events are cached; a miss throws and is looked up again next time.
+        return _cache.GetOrLoadAsync($"event:{key}", ct => LoadPageAsync(key, ct), cancellationToken);
+    }
+
+    public Task<IReadOnlyList<EventCard>> ListAsync(EventListing listing, int limit, CancellationToken cancellationToken)
+    {
+        if (!Enum.IsDefined(listing))
+        {
+            throw new ArgumentOutOfRangeException(nameof(listing), listing, "Unknown listing.");
+        }
+        var take = Math.Clamp(limit, 1, EventListings.MaxLimit);
+
+        return _cache.GetOrLoadAsync<IReadOnlyList<EventCard>>(
+            $"list:{listing}:{take}",
+            ct => CardsAsync(EventSearchQuery.Listing(_db, listing, _clock.GetUtcNow()), 0, take, ct),
+            cancellationToken);
+    }
+
+    private async Task<PublicEventView> LoadPageAsync(string key, CancellationToken cancellationToken)
+    {
         // Drafts and unpublished events answer exactly like unknown slugs, so their existence does not leak.
         var evt = await _db.Events.AsNoTracking()
             .SingleOrDefaultAsync(e => e.Slug == key && PublicPageStatuses.Contains(e.Status) && e.PublishedAtUtc != null, cancellationToken)
@@ -88,13 +110,21 @@ public sealed class EventDiscoveryService : IEventDiscoveryService
         return await CardsAsync(query, page, cancellationToken);
     }
 
-    /// <summary>One page of listing cards: counts, pages, then adds category, cover and organizer name.</summary>
+    /// <summary>One page of listing cards with the total count.</summary>
     private async Task<PagedResult<EventCard>> CardsAsync(
         IQueryable<EventSearchRow> query, PageRequest page, CancellationToken cancellationToken)
     {
         var total = await query.CountAsync(cancellationToken);
+        var cards = await CardsAsync(query, page.Skip, page.PageSize, cancellationToken);
+        return new PagedResult<EventCard>(cards, page.Page, page.PageSize, total);
+    }
+
+    /// <summary>Cards for rows skip..skip+take, with category, cover and organizer name added.</summary>
+    private async Task<IReadOnlyList<EventCard>> CardsAsync(
+        IQueryable<EventSearchRow> query, int skip, int take, CancellationToken cancellationToken)
+    {
         var rows = await query
-            .Skip(page.Skip).Take(page.PageSize)
+            .Skip(skip).Take(take)
             .Select(r => new
             {
                 Row = r,
@@ -107,7 +137,7 @@ public sealed class EventDiscoveryService : IEventDiscoveryService
             })
             .ToListAsync(cancellationToken);
 
-        var cards = rows.Select(x =>
+        return rows.Select(x =>
         {
             var e = x.Row.Event;
             return new EventCard(
@@ -120,8 +150,6 @@ public sealed class EventDiscoveryService : IEventDiscoveryService
                 x.Row.MinPrice, x.Row.MinPrice is null ? null : x.Row.CurrencyCode,
                 x.Row.HasAvailability, x.Organizer);
         }).ToList();
-
-        return new PagedResult<EventCard>(cards, page.Page, page.PageSize, total);
     }
 
     private static DomainException NotFound(string message) => new(ErrorCodes.NotFound, message, ErrorType.NotFound);

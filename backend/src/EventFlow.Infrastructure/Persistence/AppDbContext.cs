@@ -37,6 +37,8 @@ public sealed class AppDbContext
 
     public DbSet<EventPolicy> EventPolicies => Set<EventPolicy>();
 
+    public DbSet<FeaturedEvent> FeaturedEvents => Set<FeaturedEvent>();
+
     public DbSet<AuditEntry> AuditLog => Set<AuditEntry>();
 
     public DbSet<TicketType> TicketTypes => Set<TicketType>();

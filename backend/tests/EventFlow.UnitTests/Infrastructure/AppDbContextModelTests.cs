@@ -34,7 +34,7 @@ public class AppDbContextModelTests
                 "identity.UserSessions", "identity.RefreshTokens", "identity.DataProtectionKeys",
                 "organizers.OrganizerProfiles",
                 "catalog.EventCategories", "catalog.Events", "catalog.EventVenues", "catalog.EventOnlineAccess",
-                "catalog.EventMedia", "catalog.EventPolicies",
+                "catalog.EventMedia", "catalog.EventPolicies", "catalog.FeaturedEvents",
                 "audit.AuditLog", "inventory.TicketTypes", "inventory.EventSlots", "inventory.InventoryLedger");
     }
 

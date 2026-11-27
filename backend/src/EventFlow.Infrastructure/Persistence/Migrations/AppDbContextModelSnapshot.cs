@@ -455,6 +455,24 @@ namespace EventFlow.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("EventFlow.Domain.Catalog.FeaturedEvent", b =>
+                {
+                    b.Property<Guid>("EventId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("FeaturedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("FeaturedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("EventId");
+
+                    b.HasIndex("FeaturedAtUtc");
+
+                    b.ToTable("FeaturedEvents", "catalog");
+                });
+
             modelBuilder.Entity("EventFlow.Domain.Inventory.EventSlot", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1261,6 +1279,15 @@ namespace EventFlow.Infrastructure.Persistence.Migrations
                 });
 
             modelBuilder.Entity("EventFlow.Domain.Catalog.EventPolicy", b =>
+                {
+                    b.HasOne("EventFlow.Domain.Catalog.Event", null)
+                        .WithMany()
+                        .HasForeignKey("EventId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("EventFlow.Domain.Catalog.FeaturedEvent", b =>
                 {
                     b.HasOne("EventFlow.Domain.Catalog.Event", null)
                         .WithMany()

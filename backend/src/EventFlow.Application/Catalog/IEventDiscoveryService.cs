@@ -22,6 +22,28 @@ public interface IEventDiscoveryService
     /// </summary>
     Task<PagedResult<EventCard>> ListOrganizerEventsAsync(
         Guid organizerId, OrganizerEventsPeriod period, PageRequest page, CancellationToken cancellationToken);
+
+    /// <summary>A short home-page list (FR-DIS-08) of at most <paramref name="limit"/> events (1 to <see cref="EventListings.MaxLimit"/>).</summary>
+    Task<IReadOnlyList<EventCard>> ListAsync(EventListing listing, int limit, CancellationToken cancellationToken);
+}
+
+/// <summary>The home-page lists. Every one holds published events only.</summary>
+public enum EventListing
+{
+    /// <summary>Administrators' picks that have not ended, newest pick first.</summary>
+    Featured,
+
+    /// <summary>Events that have not started yet, soonest first.</summary>
+    Upcoming,
+
+    /// <summary>Events not yet over with confirmed bookings, most booked first.</summary>
+    Popular,
+}
+
+public static class EventListings
+{
+    public const int DefaultLimit = 8;
+    public const int MaxLimit = 24;
 }
 
 public enum OrganizerEventsPeriod
