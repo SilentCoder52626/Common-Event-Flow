@@ -108,9 +108,11 @@ public sealed class EventPolicy : AuditableEntity
 
     /// <summary>Whether an attendee may still cancel at <paramref name="now"/> for an event starting at <paramref name="startsAtUtc"/>.</summary>
     public bool CanAttendeeCancel(DateTimeOffset now, DateTimeOffset startsAtUtc) =>
-        AttendeeCancellationAllowed
-        && CancellationDeadlineHours is { } hours
-        && now <= startsAtUtc.AddHours(-hours);
+        AttendeeMayCancel(AttendeeCancellationAllowed, CancellationDeadlineHours, now, startsAtUtc);
+
+    /// <summary>The attendee-cancellation rule, shared with the snapshot each booking keeps.</summary>
+    public static bool AttendeeMayCancel(bool allowed, int? deadlineHours, DateTimeOffset now, DateTimeOffset startsAtUtc) =>
+        allowed && deadlineHours is { } hours && now <= startsAtUtc.AddHours(-hours);
 
     /// <summary>Plain-language summary shown before booking and in confirmations.</summary>
     public string Describe()

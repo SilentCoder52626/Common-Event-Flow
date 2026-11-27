@@ -1,5 +1,4 @@
-using System.Net.Mail;
-using System.Text.RegularExpressions;
+using EventFlow.Domain.Common;
 using EventFlow.Domain.Common.Errors;
 
 namespace EventFlow.Domain.Organizers;
@@ -18,13 +17,13 @@ public sealed record NormalizedOrganizerProfile(
     string? WebsiteUrl,
     IReadOnlyList<SocialLink> SocialLinks);
 
-public static partial class OrganizerProfileRules
+public static class OrganizerProfileRules
 {
     public const int DisplayNameMinLength = 2;
     public const int DisplayNameMaxLength = 100;
     public const int DescriptionMaxLength = 2000;
     public const int UrlMaxLength = 500;
-    public const int EmailMaxLength = 256;
+    public const int EmailMaxLength = ContactRules.EmailMaxLength;
     public const int MaxSocialLinks = 6;
 
     public static NormalizedOrganizerProfile Normalize(OrganizerProfileDetails input)
@@ -70,13 +69,13 @@ public static partial class OrganizerProfileRules
         }
 
         var publicEmail = Clean(input.PublicEmail);
-        if (publicEmail is not null && !IsEmail(publicEmail))
+        if (publicEmail is not null && !ContactRules.IsEmail(publicEmail))
         {
             Fail("publicEmail", "Enter a valid email address.");
         }
 
         var publicPhone = Clean(input.PublicPhone);
-        if (publicPhone is not null && !PhonePattern().IsMatch(publicPhone))
+        if (publicPhone is not null && !ContactRules.IsPhone(publicPhone))
         {
             Fail("publicPhone", "Enter a phone number with digits, optionally starting with + and a country code.");
         }
@@ -133,14 +132,7 @@ public static partial class OrganizerProfileRules
         && !string.IsNullOrEmpty(uri.Host)
         && string.IsNullOrEmpty(uri.UserInfo); // no "https://user:pass@host" credential links
 
-    private static bool IsEmail(string value) =>
-        value.Length <= EmailMaxLength
-        && MailAddress.TryCreate(value, out var address)
-        && address.Address == value
-        && address.Host.Contains('.', StringComparison.Ordinal);
 
     private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
-    [GeneratedRegex(@"^\+?[0-9(][0-9 ()-]{5,18}[0-9]$")]
-    private static partial Regex PhonePattern();
 }

@@ -35,7 +35,8 @@ public class AppDbContextModelTests
                 "organizers.OrganizerProfiles",
                 "catalog.EventCategories", "catalog.Events", "catalog.EventVenues", "catalog.EventOnlineAccess",
                 "catalog.EventMedia", "catalog.EventPolicies", "catalog.FeaturedEvents",
-                "audit.AuditLog", "inventory.TicketTypes", "inventory.EventSlots", "inventory.InventoryLedger");
+                "audit.AuditLog", "inventory.TicketTypes", "inventory.EventSlots", "inventory.InventoryLedger",
+                "bookings.Bookings", "bookings.BookingItems", "bookings.Attendees", "bookings.BookingStatusHistory");
     }
 
     [Fact]
@@ -137,5 +138,30 @@ public class AppDbContextModelTests
             "CK_InventoryLedger_QuantityPositive", "CK_InventoryLedger_ScopeMatchesItem");
         ledger.GetForeignKeys().Should().HaveCount(3).And.OnlyContain(fk => fk.DeleteBehavior == DeleteBehavior.Restrict);
         ledger.FindProperty("ItemId").Should().BeNull("derived from the scope, not stored");
+    }
+
+    [Fact]
+    public void Bookings_are_unique_per_number_and_per_client_request_and_never_cascade_away()
+    {
+        var model = BuildModel();
+        var booking = model.FindEntityType(typeof(EventFlow.Domain.Bookings.Booking))!;
+
+        booking.GetIndexes().Should().Contain(i => i.IsUnique && i.Properties.Single().Name == "PublicBookingNumber");
+        booking.GetIndexes().Should().Contain(i => i.IsUnique
+            && i.Properties.Select(p => p.Name).SequenceEqual(new[] { "UserId", "IdempotencyKey" }));
+        booking.GetIndexes().Single(i => i.GetDatabaseName() == "IX_Bookings_PendingExpiry")
+            .GetFilter().Should().Be("[Status] = 'PendingPayment'");
+        booking.GetCheckConstraints().Select(c => c.Name).Should().BeEquivalentTo(
+            "CK_Bookings_AmountsNotNegative", "CK_Bookings_TotalAddsUp", "CK_Bookings_PendingHasExpiry");
+        booking.FindProperty("ConcurrencyStamp")!.IsConcurrencyToken.Should().BeTrue();
+        booking.GetForeignKeys().Should().OnlyContain(fk => fk.DeleteBehavior == DeleteBehavior.Restrict, "users and events are never deleted from under a booking");
+
+        var history = model.FindEntityType(typeof(EventFlow.Domain.Bookings.BookingStatusChange))!;
+        history.GetForeignKeys().Single().DeleteBehavior.Should().Be(DeleteBehavior.Restrict, "history is evidence");
+
+        var items = model.FindEntityType(typeof(EventFlow.Domain.Bookings.BookingItem))!;
+        items.GetForeignKeys().Where(fk => fk.PrincipalEntityType.ClrType != typeof(EventFlow.Domain.Bookings.Booking))
+            .Should().HaveCount(2).And.OnlyContain(fk => fk.DeleteBehavior == DeleteBehavior.Restrict, "sold tickets and slots cannot be deleted");
+        items.GetCheckConstraints().Select(c => c.Name).Should().Contain(["CK_BookingItems_TicketOrSlot", "CK_BookingItems_LineTotal"]);
     }
 }

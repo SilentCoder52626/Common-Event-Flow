@@ -22,6 +22,274 @@ namespace EventFlow.Infrastructure.Persistence.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("EventFlow.Domain.Bookings.Attendee", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("BookingId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("BookingItemId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<string>("FullName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Phone")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<Guid?>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BookingId");
+
+                    b.HasIndex("BookingItemId");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("Attendees", "bookings");
+                });
+
+            modelBuilder.Entity("EventFlow.Domain.Bookings.Booking", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("CancellationReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTimeOffset?>("CancelledAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("CancelledBy")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<Guid>("ConcurrencyStamp")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset?>("ConfirmedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid?>("CreatedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("CurrencyCode")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .IsUnicode(false)
+                        .HasColumnType("char(3)")
+                        .IsFixedLength();
+
+                    b.Property<decimal>("DiscountAmount")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<Guid>("EventId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset?>("ExpiresAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<decimal>("FeeAmount")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<string>("Hold")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("IdempotencyKey")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<string>("PublicBookingNumber")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .IsUnicode(false)
+                        .HasColumnType("char(12)")
+                        .IsFixedLength();
+
+                    b.Property<DateTimeOffset>("StartsAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<decimal>("Subtotal")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<decimal>("TaxAmount")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<decimal>("TotalAmount")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<DateTimeOffset?>("UpdatedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid?>("UpdatedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExpiresAtUtc")
+                        .HasDatabaseName("IX_Bookings_PendingExpiry")
+                        .HasFilter("[Status] = 'PendingPayment'");
+
+                    b.HasIndex("PublicBookingNumber")
+                        .IsUnique();
+
+                    b.HasIndex("EventId", "Status");
+
+                    b.HasIndex("UserId", "CreatedAtUtc");
+
+                    b.HasIndex("UserId", "IdempotencyKey")
+                        .IsUnique();
+
+                    b.ToTable("Bookings", "bookings", t =>
+                        {
+                            t.HasCheckConstraint("CK_Bookings_AmountsNotNegative", "[Subtotal] >= 0 AND [DiscountAmount] >= 0 AND [FeeAmount] >= 0 AND [TaxAmount] >= 0 AND [TotalAmount] >= 0");
+
+                            t.HasCheckConstraint("CK_Bookings_PendingHasExpiry", "[Status] <> 'PendingPayment' OR [ExpiresAtUtc] IS NOT NULL");
+
+                            t.HasCheckConstraint("CK_Bookings_TotalAddsUp", "[TotalAmount] = [Subtotal] - [DiscountAmount] + [FeeAmount] + [TaxAmount]");
+                        });
+                });
+
+            modelBuilder.Entity("EventFlow.Domain.Bookings.BookingItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("BookingId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("CurrencyCode")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .IsUnicode(false)
+                        .HasColumnType("char(3)")
+                        .IsFixedLength();
+
+                    b.Property<string>("DescriptionSnapshot")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<Guid?>("EventSlotId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("LineTotal")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("int");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.Property<Guid?>("TicketTypeId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("UnitPrice")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EventSlotId");
+
+                    b.HasIndex("TicketTypeId");
+
+                    b.HasIndex("BookingId", "SortOrder");
+
+                    b.ToTable("BookingItems", "bookings", t =>
+                        {
+                            t.HasCheckConstraint("CK_BookingItems_LineTotal", "[LineTotal] = [UnitPrice] * [Quantity]");
+
+                            t.HasCheckConstraint("CK_BookingItems_PriceNotNegative", "[UnitPrice] >= 0");
+
+                            t.HasCheckConstraint("CK_BookingItems_QuantityPositive", "[Quantity] > 0");
+
+                            t.HasCheckConstraint("CK_BookingItems_TicketOrSlot", "[TicketTypeId] IS NOT NULL OR [EventSlotId] IS NOT NULL");
+                        });
+                });
+
+            modelBuilder.Entity("EventFlow.Domain.Bookings.BookingStatusChange", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Actor")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<Guid>("BookingId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("ChangedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("NewStatus")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("OldStatus")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BookingId", "CreatedAtUtc");
+
+                    b.ToTable("BookingStatusHistory", "bookings");
+                });
+
             modelBuilder.Entity("EventFlow.Domain.Catalog.Event", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1171,6 +1439,113 @@ namespace EventFlow.Infrastructure.Persistence.Migrations
                     b.ToTable("UserTokens", "identity");
                 });
 
+            modelBuilder.Entity("EventFlow.Domain.Bookings.Attendee", b =>
+                {
+                    b.HasOne("EventFlow.Domain.Bookings.Booking", null)
+                        .WithMany("Attendees")
+                        .HasForeignKey("BookingId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("EventFlow.Domain.Bookings.BookingItem", null)
+                        .WithMany()
+                        .HasForeignKey("BookingItemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("EventFlow.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("EventFlow.Domain.Bookings.Booking", b =>
+                {
+                    b.HasOne("EventFlow.Domain.Catalog.Event", null)
+                        .WithMany()
+                        .HasForeignKey("EventId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("EventFlow.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.OwnsOne("EventFlow.Domain.Bookings.BookingPolicy", "Policy", b1 =>
+                        {
+                            b1.Property<Guid>("BookingId")
+                                .HasColumnType("uniqueidentifier");
+
+                            b1.Property<bool>("AttendeeCancellationAllowed")
+                                .HasColumnType("bit")
+                                .HasColumnName("PolicyAttendeeCancellationAllowed");
+
+                            b1.Property<int?>("CancellationDeadlineHours")
+                                .HasColumnType("int")
+                                .HasColumnName("PolicyCancellationDeadlineHours");
+
+                            b1.Property<Guid>("EventPolicyId")
+                                .HasColumnType("uniqueidentifier")
+                                .HasColumnName("PolicyId");
+
+                            b1.Property<bool>("OrganizerMayCancelBookings")
+                                .HasColumnType("bit")
+                                .HasColumnName("PolicyOrganizerMayCancel");
+
+                            b1.Property<int>("PolicyVersion")
+                                .HasColumnType("int")
+                                .HasColumnName("PolicyVersion");
+
+                            b1.Property<int>("RefundPercent")
+                                .HasColumnType("int")
+                                .HasColumnName("PolicyRefundPercent");
+
+                            b1.Property<bool>("ReleaseInventoryOnCancellation")
+                                .HasColumnType("bit")
+                                .HasColumnName("PolicyReleaseInventoryOnCancellation");
+
+                            b1.HasKey("BookingId");
+
+                            b1.ToTable("Bookings", "bookings");
+
+                            b1.WithOwner()
+                                .HasForeignKey("BookingId");
+                        });
+
+                    b.Navigation("Policy")
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("EventFlow.Domain.Bookings.BookingItem", b =>
+                {
+                    b.HasOne("EventFlow.Domain.Bookings.Booking", null)
+                        .WithMany("Items")
+                        .HasForeignKey("BookingId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("EventFlow.Domain.Inventory.EventSlot", null)
+                        .WithMany()
+                        .HasForeignKey("EventSlotId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("EventFlow.Domain.Inventory.TicketType", null)
+                        .WithMany()
+                        .HasForeignKey("TicketTypeId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("EventFlow.Domain.Bookings.BookingStatusChange", b =>
+                {
+                    b.HasOne("EventFlow.Domain.Bookings.Booking", null)
+                        .WithMany("History")
+                        .HasForeignKey("BookingId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("EventFlow.Domain.Catalog.Event", b =>
                 {
                     b.HasOne("EventFlow.Domain.Catalog.EventCategory", null)
@@ -1441,6 +1816,15 @@ namespace EventFlow.Infrastructure.Persistence.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("EventFlow.Domain.Bookings.Booking", b =>
+                {
+                    b.Navigation("Attendees");
+
+                    b.Navigation("History");
+
+                    b.Navigation("Items");
                 });
 
             modelBuilder.Entity("EventFlow.Infrastructure.Identity.Sessions.UserSession", b =>

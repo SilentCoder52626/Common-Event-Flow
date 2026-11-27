@@ -65,6 +65,7 @@ public static class ErrorCodes
     public const string BookingLimitExceeded = "BOOKING_LIMIT_EXCEEDED";
     public const string ReservationExpired = "RESERVATION_EXPIRED";
     public const string DuplicateRequest = "DUPLICATE_REQUEST";
+    public const string BookingNotCancellable = "BOOKING_NOT_CANCELLABLE";
 
     // Payments
     public const string PaymentVerificationFailed = "PAYMENT_VERIFICATION_FAILED";

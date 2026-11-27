@@ -1,3 +1,4 @@
+using EventFlow.Domain.Bookings;
 using EventFlow.Domain.Catalog;
 using EventFlow.Domain.Inventory;
 using EventFlow.Domain.Organizers;
@@ -40,6 +41,14 @@ public sealed class AppDbContext
     public DbSet<FeaturedEvent> FeaturedEvents => Set<FeaturedEvent>();
 
     public DbSet<AuditEntry> AuditLog => Set<AuditEntry>();
+
+    public DbSet<Booking> Bookings => Set<Booking>();
+
+    public DbSet<BookingItem> BookingItems => Set<BookingItem>();
+
+    public DbSet<Attendee> Attendees => Set<Attendee>();
+
+    public DbSet<BookingStatusChange> BookingStatusHistory => Set<BookingStatusChange>();
 
     public DbSet<TicketType> TicketTypes => Set<TicketType>();
 

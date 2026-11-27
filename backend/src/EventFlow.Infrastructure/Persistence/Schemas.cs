@@ -8,4 +8,5 @@ public static class Schemas
     public const string Catalog = "catalog";
     public const string Audit = "audit";
     public const string Inventory = "inventory";
+    public const string Bookings = "bookings";
 }
