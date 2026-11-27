@@ -46,6 +46,16 @@ public sealed class EventDiscoveryService : IEventDiscoveryService
         return _cache.GetOrLoadAsync($"event:{key}", ct => LoadPageAsync(key, ct), cancellationToken);
     }
 
+    public async Task<PublicAttendeeFormView> GetAttendeeFormAsync(Guid eventId, CancellationToken cancellationToken)
+    {
+        if (!await _db.Events.AnyAsync(e => e.Id == eventId && e.Status == EventStatus.Published && e.PublishedAtUtc != null, cancellationToken))
+        {
+            throw NotFound("Event not found.");
+        }
+        var form = await AttendeeFormService.LoadAsync(_db, eventId, tracked: false, cancellationToken) ?? AttendeeForm.Default(eventId);
+        return new PublicAttendeeFormView(form.Mode, form.ActiveQuestions.Select(QuestionView.From).ToList());
+    }
+
     public Task<IReadOnlyList<EventCard>> ListAsync(EventListing listing, int limit, CancellationToken cancellationToken)
     {
         if (!Enum.IsDefined(listing))

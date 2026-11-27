@@ -23,6 +23,9 @@ public interface IEventDiscoveryService
     Task<PagedResult<EventCard>> ListOrganizerEventsAsync(
         Guid organizerId, OrganizerEventsPeriod period, PageRequest page, CancellationToken cancellationToken);
 
+    /// <summary>The attendee form a booking must fill in. NOT_FOUND unless the event is published.</summary>
+    Task<PublicAttendeeFormView> GetAttendeeFormAsync(Guid eventId, CancellationToken cancellationToken);
+
     /// <summary>A short home-page list (FR-DIS-08) of at most <paramref name="limit"/> events (1 to <see cref="EventListings.MaxLimit"/>).</summary>
     Task<IReadOnlyList<EventCard>> ListAsync(EventListing listing, int limit, CancellationToken cancellationToken);
 }

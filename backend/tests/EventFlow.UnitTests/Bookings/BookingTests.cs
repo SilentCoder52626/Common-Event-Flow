@@ -115,21 +115,26 @@ public class BookingTests
             new BookingLineDraft(Ticket, Slot, "Conference pass · Workshop A, 20 Mar 18:00", 1500m, 1),
             new BookingLineDraft(null, Slot, "Workshop A only", 300m, 2),
         };
-        var attendees = new[] { new AttendeeDraft(0, "Asha Rai", "asha@example.com"), new AttendeeDraft(1, "Bikash Thapa", "bikash@example.com") };
+        var attendees = new[]
+        {
+            new AttendeeDraft(0, "Asha Rai", "asha@example.com"),
+            new AttendeeDraft(1, "Bikash Thapa", "bikash@example.com"),
+            new AttendeeDraft(1, "Chandra Gurung", "chandra@example.com"),
+        };
 
         var booking = Booking.Create(Draft(lines: lines, attendees: attendees), Now, Hold).Booking;
 
         booking.Items.Select(i => (i.TicketTypeId, i.EventSlotId, i.LineTotal, i.SortOrder)).Should().Equal(
             (Ticket, Slot, 1500m, 0), (null, Slot, 600m, 1));
         booking.Items.Should().OnlyContain(i => i.CurrencyCode == "NPR" && i.BookingId == booking.Id);
-        booking.Attendees.Select(a => a.BookingItemId).Should().Equal(booking.Items[0].Id, booking.Items[1].Id);
+        booking.Attendees.Select(a => a.BookingItemId).Should().Equal(booking.Items[0].Id, booking.Items[1].Id, booking.Items[1].Id);
         booking.TotalAmount.Should().Be(2100m);
     }
 
     [Fact]
     public void Names_and_descriptions_are_trimmed_and_blank_phones_dropped()
     {
-        var booking = Booking.Create(Draft(attendees: [new AttendeeDraft(0, " Asha Rai ", " asha@example.com ", "  ")]), Now, Hold).Booking;
+        var booking = Booking.Create(Draft(quantity: 1, attendees: [new AttendeeDraft(0, " Asha Rai ", " asha@example.com ", "  ")]), Now, Hold).Booking;
 
         booking.Items[0].DescriptionSnapshot.Should().Be("General");
         booking.Attendees[0].Should().Match<Attendee>(a => a.FullName == "Asha Rai" && a.Email == "asha@example.com" && a.Phone == null);
@@ -161,6 +166,30 @@ public class BookingTests
             "currencyCode", "idempotencyKey", "feeAmount",
             "lines[0]", "lines[0].quantity", "lines[0].description", "lines[1]", "lines[2]",
             "attendees[0].fullName", "attendees[0].email", "attendees[0].phone", "attendees[2].lineIndex");
+    }
+
+    [Fact]
+    public void Every_place_needs_exactly_one_attendee()
+    {
+        Refused(() => Booking.Create(Draft(quantity: 3), Now, Hold)).Errors["lines[0]"].Single().Should().Contain("3 needed, 2 given");
+        Refused(() => Booking.Create(Draft(quantity: 1), Now, Hold)).Errors["lines[0]"].Single().Should().Contain("1 needed, 2 given");
+    }
+
+    [Fact]
+    public void Answers_are_stored_with_their_attendee()
+    {
+        var question = Guid.NewGuid();
+        var attendees = new[]
+        {
+            new AttendeeDraft(0, "Asha Rai", "asha@example.com", Answers: [new AnswerDraft(question, "T-shirt size", "M")]),
+            new AttendeeDraft(0, "Bikash Thapa", "bikash@example.com"),
+        };
+
+        var booking = Booking.Create(Draft(attendees: attendees), Now, Hold).Booking;
+
+        booking.Attendees[0].Answers.Should().ContainSingle().Which.Should().Match<AttendeeAnswer>(a =>
+            a.QuestionId == question && a.QuestionLabel == "T-shirt size" && a.Value == "M" && a.AttendeeId == booking.Attendees[0].Id);
+        booking.Attendees[1].Answers.Should().BeEmpty();
     }
 
     [Fact]

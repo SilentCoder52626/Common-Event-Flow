@@ -11,6 +11,8 @@ public sealed class Attendee
     public const int NameMaxLength = 100;
     public const int PhoneMaxLength = 20;
 
+    private readonly List<AttendeeAnswer> _answers = [];
+
     private Attendee()
     {
         // for EF Core
@@ -25,6 +27,10 @@ public sealed class Attendee
         Email = draft.Email.Trim();
         Phone = string.IsNullOrWhiteSpace(draft.Phone) ? null : draft.Phone.Trim();
         CreatedAtUtc = now;
+        foreach (var answer in draft.Answers ?? [])
+        {
+            _answers.Add(new AttendeeAnswer(Id, answer));
+        }
     }
 
     public Guid Id { get; private set; } = Guid.NewGuid();
@@ -43,4 +49,7 @@ public sealed class Attendee
     public string? Phone { get; private set; }
 
     public DateTimeOffset CreatedAtUtc { get; private set; }
+
+    /// <summary>Answers to the event's custom questions (none for places held on the booker's behalf).</summary>
+    public IReadOnlyList<AttendeeAnswer> Answers => _answers;
 }

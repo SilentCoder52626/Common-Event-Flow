@@ -40,6 +40,10 @@ public sealed class AppDbContext
 
     public DbSet<FeaturedEvent> FeaturedEvents => Set<FeaturedEvent>();
 
+    public DbSet<AttendeeForm> AttendeeForms => Set<AttendeeForm>();
+
+    public DbSet<AttendeeQuestion> AttendeeQuestions => Set<AttendeeQuestion>();
+
     public DbSet<AuditEntry> AuditLog => Set<AuditEntry>();
 
     public DbSet<Booking> Bookings => Set<Booking>();
@@ -49,6 +53,8 @@ public sealed class AppDbContext
     public DbSet<Attendee> Attendees => Set<Attendee>();
 
     public DbSet<BookingStatusChange> BookingStatusHistory => Set<BookingStatusChange>();
+
+    public DbSet<AttendeeAnswer> AttendeeAnswers => Set<AttendeeAnswer>();
 
     public DbSet<TicketType> TicketTypes => Set<TicketType>();
 

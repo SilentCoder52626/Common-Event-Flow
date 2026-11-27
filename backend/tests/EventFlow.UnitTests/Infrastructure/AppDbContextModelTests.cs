@@ -34,9 +34,9 @@ public class AppDbContextModelTests
                 "identity.UserSessions", "identity.RefreshTokens", "identity.DataProtectionKeys",
                 "organizers.OrganizerProfiles",
                 "catalog.EventCategories", "catalog.Events", "catalog.EventVenues", "catalog.EventOnlineAccess",
-                "catalog.EventMedia", "catalog.EventPolicies", "catalog.FeaturedEvents",
+                "catalog.EventMedia", "catalog.EventPolicies", "catalog.FeaturedEvents", "catalog.AttendeeForms", "catalog.AttendeeQuestions",
                 "audit.AuditLog", "inventory.TicketTypes", "inventory.EventSlots", "inventory.InventoryLedger",
-                "bookings.Bookings", "bookings.BookingItems", "bookings.Attendees", "bookings.BookingStatusHistory");
+                "bookings.Bookings", "bookings.BookingItems", "bookings.Attendees", "bookings.BookingStatusHistory", "bookings.AttendeeAnswers");
     }
 
     [Fact]

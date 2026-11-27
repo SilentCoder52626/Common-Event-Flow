@@ -335,17 +335,22 @@ public sealed class Booking : AuditableEntity, IConcurrencyStamped
             {
                 Fail($"attendees[{i}].email", "Enter a valid email address.");
             }
+            if ((a.Answers ?? []).Any(x => x.Value.Length > AttendeeAnswer.ValueMaxLength || x.QuestionLabel.Length > Catalog.AttendeeQuestion.LabelMaxLength))
+            {
+                Fail($"attendees[{i}].answers", "An answer is too long.");
+            }
             if (!string.IsNullOrWhiteSpace(a.Phone) && !ContactRules.IsPhone(a.Phone.Trim()))
             {
                 Fail($"attendees[{i}].phone", "Enter a phone number with digits, optionally starting with + and a country code.");
             }
         }
-        // Each attendee holds one place, so a line cannot have more attendees than places.
-        foreach (var group in attendees.Where(a => a.LineIndex >= 0 && a.LineIndex < lines.Count).GroupBy(a => a.LineIndex))
+        // Each place has exactly one attendee, so each can receive their own ticket (PRD §12.4).
+        for (var i = 0; i < lines.Count; i++)
         {
-            if (group.Count() > lines[group.Key].Quantity)
+            var count = attendees.Count(a => a.LineIndex == i);
+            if (lines[i].Quantity >= 1 && count != lines[i].Quantity)
             {
-                Fail($"lines[{group.Key}]", "More attendees than places on this line.");
+                Fail($"lines[{i}]", $"Give one attendee per place: {lines[i].Quantity} needed, {count} given.");
             }
         }
 

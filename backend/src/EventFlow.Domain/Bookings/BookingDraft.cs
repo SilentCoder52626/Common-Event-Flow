@@ -26,7 +26,8 @@ public sealed record BookingDraft(
 public sealed record BookingLineDraft(Guid? TicketTypeId, Guid? EventSlotId, string Description, decimal UnitPrice, int Quantity);
 
 /// <summary>
-/// A person attending, linked by LineIndex (into <see cref="BookingDraft.Lines"/>) to the line whose
+/// A person attending (one per place; see <see cref="AttendeeCapture"/>), linked by LineIndex (into <see cref="BookingDraft.Lines"/>) to the line whose
 /// place they hold. UserId is their account when known, e.g. the person booking.
 /// </summary>
-public sealed record AttendeeDraft(int LineIndex, string FullName, string Email, string? Phone = null, Guid? UserId = null);
+public sealed record AttendeeDraft(
+    int LineIndex, string FullName, string Email, string? Phone = null, Guid? UserId = null, IReadOnlyList<AnswerDraft>? Answers = null);

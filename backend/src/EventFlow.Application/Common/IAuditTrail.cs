@@ -26,6 +26,7 @@ public static class AuditActions
     public const string EventLocationUpdated = "event.location_updated";
     public const string EventStatusChanged = "event.status_changed";
     public const string EventPolicyChanged = "event.policy_changed";
+    public const string EventAttendeeFormChanged = "event.attendee_form_changed";
     public const string EventFeatured = "event.featured";
     public const string EventUnfeatured = "event.unfeatured";
     public const string TicketCreated = "ticket.created";

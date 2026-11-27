@@ -134,6 +134,7 @@ public static class DependencyInjection
         services.AddScoped<IEventAccessGuard, EventAccessGuard>();
         services.AddScoped<IEventMediaService, EventMediaService>();
         services.AddScoped<IEventPolicyService, EventPolicyService>();
+        services.AddScoped<IAttendeeFormService, AttendeeFormService>();
         services.AddScoped<ITicketTypeService, TicketTypeService>();
         services.AddScoped<ISlotService, SlotService>();
         services.AddScoped<IInventoryReconciliation, InventoryReconciliation>();

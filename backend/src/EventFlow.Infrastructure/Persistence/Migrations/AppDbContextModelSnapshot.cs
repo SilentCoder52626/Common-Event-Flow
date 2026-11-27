@@ -25,7 +25,6 @@ namespace EventFlow.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("EventFlow.Domain.Bookings.Attendee", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<Guid>("BookingId")
@@ -63,6 +62,37 @@ namespace EventFlow.Infrastructure.Persistence.Migrations
                     b.HasIndex("UserId");
 
                     b.ToTable("Attendees", "bookings");
+                });
+
+            modelBuilder.Entity("EventFlow.Domain.Bookings.AttendeeAnswer", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("AttendeeId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("QuestionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("QuestionLabel")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<string>("Value")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("QuestionId");
+
+                    b.HasIndex("AttendeeId", "QuestionId")
+                        .IsUnique();
+
+                    b.ToTable("AttendeeAnswers", "bookings");
                 });
 
             modelBuilder.Entity("EventFlow.Domain.Bookings.Booking", b =>
@@ -192,7 +222,6 @@ namespace EventFlow.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("EventFlow.Domain.Bookings.BookingItem", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<Guid>("BookingId")
@@ -253,7 +282,6 @@ namespace EventFlow.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("EventFlow.Domain.Bookings.BookingStatusChange", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<string>("Actor")
@@ -288,6 +316,103 @@ namespace EventFlow.Infrastructure.Persistence.Migrations
                     b.HasIndex("BookingId", "CreatedAtUtc");
 
                     b.ToTable("BookingStatusHistory", "bookings");
+                });
+
+            modelBuilder.Entity("EventFlow.Domain.Catalog.AttendeeForm", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ConcurrencyStamp")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid?>("CreatedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("EventId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Mode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<DateTimeOffset?>("UpdatedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid?>("UpdatedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EventId")
+                        .IsUnique();
+
+                    b.ToTable("AttendeeForms", "catalog");
+                });
+
+            modelBuilder.Entity("EventFlow.Domain.Catalog.AttendeeQuestion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("AttendeeFormId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("FormId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("HelpText")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<bool>("IsRequired")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsRetired")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Label")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<decimal?>("MaxValue")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<decimal?>("MinValue")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<string>("Options")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AttendeeFormId");
+
+                    b.HasIndex("FormId", "SortOrder");
+
+                    b.ToTable("AttendeeQuestions", "catalog", t =>
+                        {
+                            t.HasCheckConstraint("CK_AttendeeQuestions_Range", "[MinValue] IS NULL OR [MaxValue] IS NULL OR [MinValue] <= [MaxValue]");
+                        });
                 });
 
             modelBuilder.Entity("EventFlow.Domain.Catalog.Event", b =>
@@ -1459,6 +1584,21 @@ namespace EventFlow.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 
+            modelBuilder.Entity("EventFlow.Domain.Bookings.AttendeeAnswer", b =>
+                {
+                    b.HasOne("EventFlow.Domain.Bookings.Attendee", null)
+                        .WithMany("Answers")
+                        .HasForeignKey("AttendeeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("EventFlow.Domain.Catalog.AttendeeQuestion", null)
+                        .WithMany()
+                        .HasForeignKey("QuestionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("EventFlow.Domain.Bookings.Booking", b =>
                 {
                     b.HasOne("EventFlow.Domain.Catalog.Event", null)
@@ -1543,6 +1683,28 @@ namespace EventFlow.Infrastructure.Persistence.Migrations
                         .WithMany("History")
                         .HasForeignKey("BookingId")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("EventFlow.Domain.Catalog.AttendeeForm", b =>
+                {
+                    b.HasOne("EventFlow.Domain.Catalog.Event", null)
+                        .WithMany()
+                        .HasForeignKey("EventId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("EventFlow.Domain.Catalog.AttendeeQuestion", b =>
+                {
+                    b.HasOne("EventFlow.Domain.Catalog.AttendeeForm", null)
+                        .WithMany("ActiveQuestions")
+                        .HasForeignKey("AttendeeFormId");
+
+                    b.HasOne("EventFlow.Domain.Catalog.AttendeeForm", null)
+                        .WithMany("Questions")
+                        .HasForeignKey("FormId")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 
@@ -1818,6 +1980,11 @@ namespace EventFlow.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("EventFlow.Domain.Bookings.Attendee", b =>
+                {
+                    b.Navigation("Answers");
+                });
+
             modelBuilder.Entity("EventFlow.Domain.Bookings.Booking", b =>
                 {
                     b.Navigation("Attendees");
@@ -1825,6 +1992,13 @@ namespace EventFlow.Infrastructure.Persistence.Migrations
                     b.Navigation("History");
 
                     b.Navigation("Items");
+                });
+
+            modelBuilder.Entity("EventFlow.Domain.Catalog.AttendeeForm", b =>
+                {
+                    b.Navigation("ActiveQuestions");
+
+                    b.Navigation("Questions");
                 });
 
             modelBuilder.Entity("EventFlow.Infrastructure.Identity.Sessions.UserSession", b =>
