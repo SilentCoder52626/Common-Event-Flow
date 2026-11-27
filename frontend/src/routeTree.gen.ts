@@ -17,6 +17,9 @@ import { Route as RegisterRouteImport } from './routes/register'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as VerifyEmailRouteImport } from './routes/verify-email'
 import { Route as AuthenticatedAccountRouteImport } from './routes/_authenticated/account'
+import { Route as EventsIndexRouteImport } from './routes/events/index'
+import { Route as EventsSlugRouteImport } from './routes/events/$slug'
+import { Route as OrganizersOrganizerIdRouteImport } from './routes/organizers/$organizerId'
 import { Route as AuthenticatedOrganizerEventsIndexRouteImport } from './routes/_authenticated/organizer/events/index'
 import { Route as AuthenticatedOrganizerEventsEventIdRouteImport } from './routes/_authenticated/organizer/events/$eventId'
 import { Route as AuthenticatedOrganizerEventsNewRouteImport } from './routes/_authenticated/organizer/events/new'
@@ -60,6 +63,21 @@ const AuthenticatedAccountRoute = AuthenticatedAccountRouteImport.update({
   path: '/account',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
+const EventsIndexRoute = EventsIndexRouteImport.update({
+  id: '/events/',
+  path: '/events/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EventsSlugRoute = EventsSlugRouteImport.update({
+  id: '/events/$slug',
+  path: '/events/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OrganizersOrganizerIdRoute = OrganizersOrganizerIdRouteImport.update({
+  id: '/organizers/$organizerId',
+  path: '/organizers/$organizerId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthenticatedOrganizerEventsIndexRoute =
   AuthenticatedOrganizerEventsIndexRouteImport.update({
     id: '/organizer/events/',
@@ -87,6 +105,9 @@ export interface FileRoutesByFullPath {
   '/reset-password': typeof ResetPasswordRoute
   '/verify-email': typeof VerifyEmailRoute
   '/account': typeof AuthenticatedAccountRoute
+  '/events/$slug': typeof EventsSlugRoute
+  '/organizers/$organizerId': typeof OrganizersOrganizerIdRoute
+  '/events/': typeof EventsIndexRoute
   '/organizer/events/$eventId': typeof AuthenticatedOrganizerEventsEventIdRoute
   '/organizer/events/new': typeof AuthenticatedOrganizerEventsNewRoute
   '/organizer/events/': typeof AuthenticatedOrganizerEventsIndexRoute
@@ -99,6 +120,9 @@ export interface FileRoutesByTo {
   '/reset-password': typeof ResetPasswordRoute
   '/verify-email': typeof VerifyEmailRoute
   '/account': typeof AuthenticatedAccountRoute
+  '/events/$slug': typeof EventsSlugRoute
+  '/organizers/$organizerId': typeof OrganizersOrganizerIdRoute
+  '/events': typeof EventsIndexRoute
   '/organizer/events/$eventId': typeof AuthenticatedOrganizerEventsEventIdRoute
   '/organizer/events/new': typeof AuthenticatedOrganizerEventsNewRoute
   '/organizer/events': typeof AuthenticatedOrganizerEventsIndexRoute
@@ -113,6 +137,9 @@ export interface FileRoutesById {
   '/reset-password': typeof ResetPasswordRoute
   '/verify-email': typeof VerifyEmailRoute
   '/_authenticated/account': typeof AuthenticatedAccountRoute
+  '/events/$slug': typeof EventsSlugRoute
+  '/organizers/$organizerId': typeof OrganizersOrganizerIdRoute
+  '/events/': typeof EventsIndexRoute
   '/_authenticated/organizer/events/$eventId': typeof AuthenticatedOrganizerEventsEventIdRoute
   '/_authenticated/organizer/events/new': typeof AuthenticatedOrganizerEventsNewRoute
   '/_authenticated/organizer/events/': typeof AuthenticatedOrganizerEventsIndexRoute
@@ -127,6 +154,9 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/verify-email'
     | '/account'
+    | '/events/$slug'
+    | '/organizers/$organizerId'
+    | '/events/'
     | '/organizer/events/$eventId'
     | '/organizer/events/new'
     | '/organizer/events/'
@@ -139,6 +169,9 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/verify-email'
     | '/account'
+    | '/events/$slug'
+    | '/organizers/$organizerId'
+    | '/events'
     | '/organizer/events/$eventId'
     | '/organizer/events/new'
     | '/organizer/events'
@@ -152,6 +185,9 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/verify-email'
     | '/_authenticated/account'
+    | '/events/$slug'
+    | '/organizers/$organizerId'
+    | '/events/'
     | '/_authenticated/organizer/events/$eventId'
     | '/_authenticated/organizer/events/new'
     | '/_authenticated/organizer/events/'
@@ -165,6 +201,9 @@ export interface RootRouteChildren {
   RegisterRoute: typeof RegisterRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   VerifyEmailRoute: typeof VerifyEmailRoute
+  EventsSlugRoute: typeof EventsSlugRoute
+  OrganizersOrganizerIdRoute: typeof OrganizersOrganizerIdRoute
+  EventsIndexRoute: typeof EventsIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -225,6 +264,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAccountRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/events/': {
+      id: '/events/'
+      path: '/events'
+      fullPath: '/events/'
+      preLoaderRoute: typeof EventsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/events/$slug': {
+      id: '/events/$slug'
+      path: '/events/$slug'
+      fullPath: '/events/$slug'
+      preLoaderRoute: typeof EventsSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/organizers/$organizerId': {
+      id: '/organizers/$organizerId'
+      path: '/organizers/$organizerId'
+      fullPath: '/organizers/$organizerId'
+      preLoaderRoute: typeof OrganizersOrganizerIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_authenticated/organizer/events/': {
       id: '/_authenticated/organizer/events/'
       path: '/organizer/events'
@@ -277,6 +337,9 @@ const rootRouteChildren: RootRouteChildren = {
   RegisterRoute: RegisterRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   VerifyEmailRoute: VerifyEmailRoute,
+  EventsSlugRoute: EventsSlugRoute,
+  OrganizersOrganizerIdRoute: OrganizersOrganizerIdRoute,
+  EventsIndexRoute: EventsIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

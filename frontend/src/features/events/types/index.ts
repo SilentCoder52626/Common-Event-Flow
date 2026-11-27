@@ -1,4 +1,15 @@
-import type { BookingModel, EventInstant, EventStatus } from '~features/organizer/types';
+import type {
+    BookingModel,
+    CategoryRef,
+    EventFormat,
+    EventInstant,
+    EventMode,
+    EventStatus,
+    MeetingPlatform,
+    Media,
+    OrganizerProfile,
+    Venue,
+} from '~features/organizer/types';
 
 export type EventBookingState =
     'Open' | 'NotPublished' | 'NotYetOpen' | 'Closed' | 'Cancelled' | 'Ended';
@@ -54,4 +65,82 @@ export interface EventAvailability {
         cancellationReason: string | null;
     }[];
     checkedAtUtc: string;
+}
+
+/** One event in public lists (backend EventCardResponse). Public data only. */
+export interface EventCard {
+    id: string;
+    slug: string;
+    title: string;
+    summary: string | null;
+    category: CategoryRef;
+    format: EventFormat;
+    mode: EventMode;
+    timeZoneId: string;
+    startsAt: EventInstant;
+    endsAt: EventInstant;
+    city: string | null;
+    countryCode: string | null;
+    coverImageUrl: string | null;
+    /** Cheapest public ticket or slot; null when none is set up. */
+    fromPrice: number | null;
+    currencyCode: string | null;
+    /** Indicative: something could be booked when the list was made. */
+    hasAvailability: boolean;
+    organizerName: string | null;
+}
+
+/** GET /events/{slug}: the public event page. Never contains join details. */
+export interface PublicEvent {
+    id: string;
+    slug: string;
+    title: string;
+    status: EventStatus;
+    cancellationReason: string | null;
+    summary: string | null;
+    description: string | null;
+    category: CategoryRef;
+    format: EventFormat;
+    mode: EventMode;
+    timeZoneId: string;
+    startsAt: EventInstant;
+    endsAt: EventInstant;
+    bookingOpensAt: EventInstant | null;
+    bookingClosesAt: EventInstant | null;
+    capacity: number | null;
+    bookingModel: BookingModel;
+    venue: Venue | null;
+    online: { platform: MeetingPlatform; joinDetailsSharedAfterBooking: boolean } | null;
+    coverImage: Media | null;
+    gallery: Media[];
+    policy: {
+        attendeeCancellationAllowed: boolean;
+        cancellationDeadlineHours: number | null;
+        refundPercent: number;
+        terms: string | null;
+        summary: string;
+    } | null;
+    organizer: { id: string; displayName: string; logoUrl: string | null } | null;
+}
+
+/** GET /organizers/{id}: an organizer's public profile. */
+export type PublicOrganizer = Omit<OrganizerProfile, 'updatedAtUtc'>;
+
+export type EventListing = 'featured' | 'upcoming' | 'popular';
+export type OrganizerEventsPeriod = 'upcoming' | 'past';
+export type PriceFilter = 'free' | 'paid';
+
+/** GET /events query parameters, as the API takes them. */
+export interface EventSearchQuery {
+    q?: string;
+    category?: string;
+    from?: string;
+    to?: string;
+    city?: string;
+    country?: string;
+    mode?: string;
+    price?: PriceFilter;
+    available?: boolean;
+    page?: number;
+    pageSize?: number;
 }

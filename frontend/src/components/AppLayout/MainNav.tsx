@@ -8,6 +8,15 @@ export const MainNav: React.FC = () => {
     const { user } = useAuth();
     return (
         <Box component='nav' aria-label='Main' sx={{ flex: 1, display: 'flex', gap: 1 }}>
+            <Button
+                component={Link}
+                to='/events'
+                color='inherit'
+                activeProps={{ 'aria-current': 'page' }}
+                activeOptions={{ includeSearch: false }}
+            >
+                Explore
+            </Button>
             {user ? (
                 <Button
                     component={Link}

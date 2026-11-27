@@ -98,3 +98,39 @@ export function formatEventTimeRange(startUtc: string, endUtc: string, timeZoneI
     });
     return `${start} – ${end}`;
 }
+
+/**
+ * Compact date for event cards in the event's zone, e.g. "Sat, Mar 20, 6:00 PM GMT+5:45"; the
+ * year appears only when it is not the current one.
+ */
+export function formatEventShort(utc: string, timeZoneId: string, now = new Date()): string {
+    const year = (iso: string) => inZone(iso, timeZoneId, { year: 'numeric' });
+    return inZone(utc, timeZoneId, {
+        weekday: 'short',
+        month: 'short',
+        day: 'numeric',
+        ...(year(utc) === year(now.toISOString()) ? {} : { year: 'numeric' }),
+        hour: 'numeric',
+        minute: '2-digit',
+        timeZoneName: 'short',
+    });
+}
+
+/**
+ * The event's start–end range in the viewer's own zone, or null when the viewer's clock reads the
+ * same as the event's (same UTC offset at that moment), so the page does not repeat itself.
+ */
+export function viewerTimeRange(
+    startUtc: string,
+    endUtc: string,
+    timeZoneId: string,
+    viewerZone = browserTimeZone(),
+): string | null {
+    const offset = (zone: string) => inZone(startUtc, zone, { timeZoneName: 'longOffset' });
+    try {
+        if (offset(viewerZone) === offset(timeZoneId)) return null;
+    } catch {
+        return null;
+    }
+    return formatEventTimeRange(startUtc, endUtc, viewerZone);
+}

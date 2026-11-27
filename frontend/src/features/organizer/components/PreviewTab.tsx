@@ -1,38 +1,17 @@
-import EventOutlined from '@mui/icons-material/EventOutlined';
-import LanguageOutlined from '@mui/icons-material/LanguageOutlined';
-import PlaceOutlined from '@mui/icons-material/PlaceOutlined';
 import { Alert, Box, Chip, Divider, Stack, Typography } from '@mui/material';
 import { useQuery } from '@tanstack/react-query';
 import React from 'react';
 import { eventsApi, eventsQueryKeys } from '~features/events/api/eventsApi';
+import { EventFacts } from '~features/events/components/EventFacts';
+import { placesText } from '~features/events/helpers/eventDisplay';
 import { saleStateLabels } from '~features/events/helpers/saleStates';
 import { organizerProfileApi, organizerProfileKeys } from '../api/organizerProfileApi';
 import { slotKeys, slotsApi } from '../api/slotsApi';
 import { ticketKeys, ticketsApi } from '../api/ticketsApi';
 import { formatLabels } from '../helpers/eventLabels';
 import { formatEventTimeRange } from '../helpers/eventTime';
-import { countryName } from '../helpers/locationForm';
 import { formatMoney } from '../helpers/money';
 import type { OrganizerEvent } from '../types';
-
-const Line: React.FC<{ icon: React.ReactNode; children: React.ReactNode }> = ({
-    icon,
-    children,
-}) => (
-    <Stack direction='row' spacing={1.5} alignItems='flex-start'>
-        <Box sx={{ color: 'text.secondary', pt: 0.25 }} aria-hidden>
-            {icon}
-        </Box>
-        <Box>{children}</Box>
-    </Stack>
-);
-
-const placesText = (left: number | null | undefined): string | null =>
-    left === null || left === undefined
-        ? null
-        : left === 0
-          ? 'No places left'
-          : `${left.toLocaleString()} left`;
 
 /**
  * The event roughly as attendees will see it. Built only from public facts: the online join link
@@ -70,7 +49,6 @@ export const PreviewTab: React.FC<{ event: OrganizerEvent }> = ({ event }) => {
     const publicTickets = (tickets.data ?? []).filter(
         (t) => t.status !== 'Hidden' && t.status !== 'Inactive',
     );
-    const venue = event.venue;
 
     return (
         <Stack spacing={3}>
@@ -112,45 +90,13 @@ export const PreviewTab: React.FC<{ event: OrganizerEvent }> = ({ event }) => {
                     ) : null}
                 </Stack>
 
-                <Stack spacing={1.5}>
-                    <Line icon={<EventOutlined fontSize='small' />}>
-                        <Typography>
-                            {formatEventTimeRange(
-                                event.startsAt.utc,
-                                event.endsAt.utc,
-                                event.timeZoneId,
-                            )}
-                        </Typography>
-                    </Line>
-                    {venue && event.mode !== 'Online' ? (
-                        <Line icon={<PlaceOutlined fontSize='small' />}>
-                            <Typography>{venue.venueName}</Typography>
-                            <Typography variant='body2' color='text.secondary'>
-                                {[
-                                    venue.addressLine,
-                                    venue.city,
-                                    venue.region,
-                                    countryName(venue.countryCode) ?? venue.countryCode,
-                                ]
-                                    .filter(Boolean)
-                                    .join(', ')}
-                            </Typography>
-                            {venue.instructions ? (
-                                <Typography variant='body2' color='text.secondary'>
-                                    {venue.instructions}
-                                </Typography>
-                            ) : null}
-                        </Line>
-                    ) : null}
-                    {event.mode !== 'Physical' ? (
-                        <Line icon={<LanguageOutlined fontSize='small' />}>
-                            <Typography>Online</Typography>
-                            <Typography variant='body2' color='text.secondary'>
-                                Join details are sent to attendees after booking.
-                            </Typography>
-                        </Line>
-                    ) : null}
-                </Stack>
+                <EventFacts
+                    timeZoneId={event.timeZoneId}
+                    startsAt={event.startsAt}
+                    endsAt={event.endsAt}
+                    mode={event.mode}
+                    venue={event.venue}
+                />
 
                 {event.description ? (
                     <Typography sx={{ whiteSpace: 'pre-line' }}>{event.description}</Typography>

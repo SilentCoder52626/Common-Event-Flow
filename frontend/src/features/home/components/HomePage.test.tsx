@@ -1,42 +1,75 @@
-import { screen } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { ApiError } from '@/lib/apiError';
-import { renderWithProviders } from '@/test/renderWithProviders';
-import { systemApi } from '~features/system';
-import { HomePage } from './HomePage';
+import { renderApp } from '@/test/renderApp';
+import { catalogApi } from '~features/catalog/api/catalogApi';
+import { eventsApi } from '~features/events/api/eventsApi';
+import { card, page } from '~features/events/testing/fixtures';
+import type { EventCard, EventListing } from '~features/events/types';
 
-describe('HomePage', () => {
-    it('shows the API as connected when ping succeeds', async () => {
-        vi.spyOn(systemApi, 'ping').mockResolvedValue({
-            status: 'ok',
-            serverTimeUtc: '2026-11-05T10:00:00Z',
+const lists = (byListing: Partial<Record<EventListing, EventCard[]>>) =>
+    vi
+        .spyOn(eventsApi, 'list')
+        .mockImplementation((listing) => Promise.resolve(byListing[listing] ?? []));
+
+beforeEach(() => {
+    vi.spyOn(catalogApi, 'listCategories').mockResolvedValue([
+        { id: 'cat-tech', name: 'Technology', slug: 'technology', description: null },
+        { id: 'cat-biz', name: 'Business', slug: 'business-professional', description: null },
+    ]);
+});
+
+describe('discovery home', () => {
+    it('shows featured and upcoming events and hides an empty popular list', async () => {
+        lists({
+            featured: [card({ id: 'f', title: 'Startup Night', slug: 'startup-night-1' })],
+            upcoming: [card()],
+            popular: [],
         });
 
-        renderWithProviders(<HomePage />);
+        await renderApp('/');
 
-        expect(await screen.findByText('API connected')).toBeInTheDocument();
-        expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/find events/i);
+        const featured = await screen.findByRole('list', { name: 'Featured events' });
+        const link = within(featured).getByRole('link', { name: /startup night/i });
+        expect(link).toHaveAttribute('href', '/events/startup-night-1');
+        const upcoming = await screen.findByRole('list', { name: 'Coming up events' });
+        expect(within(upcoming).getByText('Kathmandu Design Sprint')).toBeInTheDocument();
+        expect(within(upcoming).getByText('From NPR 500.00')).toBeInTheDocument();
+        expect(within(upcoming).getByText('Booking open')).toBeInTheDocument();
+        expect(within(upcoming).getByText('Kathmandu, Nepal · Technology')).toBeInTheDocument();
+        await waitFor(() =>
+            expect(screen.queryByRole('heading', { name: 'Popular' })).not.toBeInTheDocument(),
+        );
     });
 
-    it('shows the error with its trace id and recovers on retry', async () => {
-        const ping = vi
-            .spyOn(systemApi, 'ping')
-            .mockRejectedValueOnce(
-                new ApiError({
-                    message: 'Cannot reach the server.',
-                    status: 0,
-                    code: 'NETWORK_ERROR',
-                    traceId: 'abc123',
-                }),
-            )
-            .mockResolvedValue({ status: 'ok', serverTimeUtc: '2026-11-05T10:00:00Z' });
-        vi.spyOn(console, 'error').mockImplementation(() => undefined); // React logs caught errors
+    it('says so when nothing is coming up', async () => {
+        lists({});
 
-        renderWithProviders(<HomePage />);
+        await renderApp('/');
 
-        expect(await screen.findByText(/cannot reach the server/i)).toHaveTextContent('abc123');
-        await userEvent.click(screen.getByRole('button', { name: /try again/i }));
-        expect(await screen.findByText('API connected')).toBeInTheDocument();
-        expect(ping).toHaveBeenCalledTimes(2);
+        expect(await screen.findByText(/no upcoming events yet/i)).toBeInTheDocument();
+        expect(screen.queryByRole('heading', { name: 'Featured' })).not.toBeInTheDocument();
+    });
+
+    it('searches and browses categories into the search page', async () => {
+        lists({});
+        const search = vi.spyOn(eventsApi, 'search').mockResolvedValue(page([card()]));
+        const { router } = await renderApp('/');
+
+        expect(await screen.findByRole('link', { name: 'Business' })).toHaveAttribute(
+            'href',
+            '/events?category=business-professional',
+        );
+
+        await userEvent.type(
+            screen.getByRole('textbox', { name: 'Search events' }),
+            'design sprint',
+        );
+        await userEvent.click(screen.getByRole('button', { name: 'Search' }));
+
+        await screen.findByRole('heading', { name: 'Explore events', level: 1 });
+        expect(router.state.location.search).toEqual({ q: 'design sprint' });
+        expect(search).toHaveBeenCalledWith(
+            expect.objectContaining({ q: 'design sprint', page: 1 }),
+        );
     });
 });
