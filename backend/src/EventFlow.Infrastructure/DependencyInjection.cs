@@ -1,3 +1,4 @@
+using EventFlow.Application.Bookings;
 using EventFlow.Application.Catalog;
 using EventFlow.Application.Common;
 using EventFlow.Application.Common.Email;
@@ -6,6 +7,7 @@ using EventFlow.Application.Inventory;
 using EventFlow.Application.Media;
 using EventFlow.Application.Organizers;
 using EventFlow.Infrastructure.Authorization;
+using EventFlow.Infrastructure.Bookings;
 using EventFlow.Infrastructure.Catalog;
 using EventFlow.Infrastructure.Email;
 using EventFlow.Infrastructure.Identity;
@@ -22,6 +24,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 
 namespace EventFlow.Infrastructure;
@@ -49,6 +52,7 @@ public static class DependencyInjection
         services.AddIdentityServices(configuration);
         services.AddOrganizerServices();
         services.Configure<CurrencyOptions>(configuration.GetSection(CurrencyOptions.SectionName));
+        services.AddValidatedOptions<PricingOptions, PricingOptionsValidator>(configuration, PricingOptions.SectionName);
         services.AddSmtpEmail(configuration);
         services.Configure<StorageOptions>(configuration.GetSection(StorageOptions.SectionName));
         services.AddSingleton<IFileStorage, LocalFileStorage>();
@@ -119,6 +123,9 @@ public static class DependencyInjection
         services.AddScoped<ICategoryService, CategoryService>();
         services.AddScoped<IOrganizerEventService, OrganizerEventService>();
         services.AddScoped<IEventDiscoveryService, EventDiscoveryService>();
+        // Booking prices. Tests (and later coupons) may register their own discount policy first.
+        services.TryAddScoped<IDiscountPolicy, NoDiscounts>();
+        services.AddScoped<IBookingPricingService, BookingPricingService>();
         services.AddScoped<IFeaturedEventService, FeaturedEventService>();
 
         // Resource-based event authorization (PRD §4.6).

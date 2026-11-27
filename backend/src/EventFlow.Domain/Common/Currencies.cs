@@ -23,6 +23,13 @@ public static class Currencies
     /// <summary>Number of decimal places for the currency, e.g. 2 for NPR, 0 for JPY.</summary>
     public static int DecimalsOf(string code) => MinorUnits[code];
 
+    /// <summary>
+    /// Rounds to the currency's smallest unit, halves away from zero (commercial rounding:
+    /// NPR 10.125 → 10.13), so every computed amount can actually be charged.
+    /// </summary>
+    public static decimal Round(decimal amount, string code) =>
+        decimal.Round(amount, DecimalsOf(code), MidpointRounding.AwayFromZero);
+
     /// <summary>True when <paramref name="amount"/> has no more decimals than the currency allows.</summary>
     public static bool FitsMinorUnits(decimal amount, string code) => decimal.Round(amount, DecimalsOf(code)) == amount;
 }
