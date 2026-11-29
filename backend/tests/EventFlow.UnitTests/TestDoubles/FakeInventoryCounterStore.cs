@@ -22,6 +22,9 @@ public sealed class FakeInventoryCounterStore : IInventoryCounterStore
     /// <summary>Make this counter refuse, as if another booking had just taken its places.</summary>
     public (InventoryScope Scope, Guid ItemId)? RefuseOn { get; set; }
 
+    /// <summary>Runs once before the first move, e.g. to let a "concurrent" request finish first.</summary>
+    public Func<Task>? BeforeFirstMove { get; set; }
+
     public async Task<T> InTransactionAsync<T>(Func<CancellationToken, Task<T>> work, CancellationToken cancellationToken)
     {
         Transactions++;
@@ -39,6 +42,11 @@ public sealed class FakeInventoryCounterStore : IInventoryCounterStore
     public async Task<bool> TryMoveAsync(
         InventoryScope scope, Guid eventId, Guid itemId, InventoryMovement movement, int quantity, CancellationToken cancellationToken)
     {
+        if (BeforeFirstMove is { } before)
+        {
+            BeforeFirstMove = null;
+            await before();
+        }
         Calls.Add((scope, itemId, movement, quantity));
         if (RefuseOn == (scope, itemId))
         {

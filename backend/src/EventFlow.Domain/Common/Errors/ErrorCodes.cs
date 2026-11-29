@@ -66,6 +66,7 @@ public static class ErrorCodes
     public const string ReservationExpired = "RESERVATION_EXPIRED";
     public const string DuplicateRequest = "DUPLICATE_REQUEST";
     public const string BookingNotCancellable = "BOOKING_NOT_CANCELLABLE";
+    public const string NotOnSale = "NOT_ON_SALE";
 
     // Payments
     public const string PaymentVerificationFailed = "PAYMENT_VERIFICATION_FAILED";

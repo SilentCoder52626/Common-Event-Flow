@@ -124,9 +124,10 @@ public sealed class Booking : AuditableEntity, IConcurrencyStamped
         {
             booking._items.Add(new BookingItem(booking.Id, draft.Lines[i], draft.CurrencyCode, i));
         }
-        foreach (var attendee in draft.Attendees)
+        for (var i = 0; i < draft.Attendees.Count; i++)
         {
-            booking._attendees.Add(new Attendee(booking.Id, booking._items[attendee.LineIndex].Id, attendee, now));
+            var attendee = draft.Attendees[i];
+            booking._attendees.Add(new Attendee(booking.Id, booking._items[attendee.LineIndex].Id, attendee, i, now));
         }
         booking.Subtotal = booking._items.Sum(i => i.LineTotal);
         booking.TotalAmount = booking.Subtotal - booking.DiscountAmount + booking.FeeAmount + booking.TaxAmount;

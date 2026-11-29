@@ -18,8 +18,9 @@ public sealed class Attendee
         // for EF Core
     }
 
-    internal Attendee(Guid bookingId, Guid bookingItemId, AttendeeDraft draft, DateTimeOffset now)
+    internal Attendee(Guid bookingId, Guid bookingItemId, AttendeeDraft draft, int position, DateTimeOffset now)
     {
+        Position = position;
         BookingId = bookingId;
         BookingItemId = bookingItemId;
         UserId = draft.UserId;
@@ -41,6 +42,9 @@ public sealed class Attendee
     public Guid BookingItemId { get; private set; }
 
     public Guid? UserId { get; private set; }
+
+    /// <summary>Order within the booking, as entered (0-based).</summary>
+    public int Position { get; private set; }
 
     public string FullName { get; private set; } = string.Empty;
 

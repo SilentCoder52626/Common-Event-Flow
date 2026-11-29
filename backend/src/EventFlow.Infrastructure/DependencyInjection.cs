@@ -53,6 +53,7 @@ public static class DependencyInjection
         services.AddOrganizerServices();
         services.Configure<CurrencyOptions>(configuration.GetSection(CurrencyOptions.SectionName));
         services.AddValidatedOptions<PricingOptions, PricingOptionsValidator>(configuration, PricingOptions.SectionName);
+        services.AddValidatedOptions<BookingOptions, BookingOptionsValidator>(configuration, BookingOptions.SectionName);
         services.AddSmtpEmail(configuration);
         services.Configure<StorageOptions>(configuration.GetSection(StorageOptions.SectionName));
         services.AddSingleton<IFileStorage, LocalFileStorage>();
@@ -140,6 +141,7 @@ public static class DependencyInjection
         services.AddScoped<IInventoryReconciliation, InventoryReconciliation>();
         services.AddScoped<IInventoryCounterStore, SqlInventoryCounterStore>();
         services.AddScoped<IInventoryReservationService, InventoryReservationService>();
+        services.AddScoped<IBookingService, BookingService>();
         services.AddScoped<IEventAvailabilityService, EventAvailabilityService>();
         return services;
     }

@@ -19,7 +19,7 @@ internal sealed class AttendeeConfiguration : IEntityTypeConfiguration<Attendee>
         builder.Property(a => a.Email).HasMaxLength(ContactRules.EmailMaxLength).IsRequired();
         builder.Property(a => a.Phone).HasMaxLength(Attendee.PhoneMaxLength);
 
-        builder.HasIndex(a => a.BookingId);
+        builder.HasIndex(a => new { a.BookingId, a.Position });
 
         builder.HasMany(a => a.Answers).WithOne().HasForeignKey(x => x.AttendeeId).OnDelete(DeleteBehavior.Cascade);
         builder.Navigation(a => a.Answers).HasField("_answers").UsePropertyAccessMode(PropertyAccessMode.Field);

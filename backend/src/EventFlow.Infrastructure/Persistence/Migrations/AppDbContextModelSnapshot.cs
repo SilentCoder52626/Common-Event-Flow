@@ -50,16 +50,19 @@ namespace EventFlow.Infrastructure.Persistence.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
+                    b.Property<int>("Position")
+                        .HasColumnType("int");
+
                     b.Property<Guid?>("UserId")
                         .HasColumnType("uniqueidentifier");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("BookingId");
-
                     b.HasIndex("BookingItemId");
 
                     b.HasIndex("UserId");
+
+                    b.HasIndex("BookingId", "Position");
 
                     b.ToTable("Attendees", "bookings");
                 });
