@@ -10,6 +10,7 @@ using EventFlow.Api.Infrastructure.RateLimiting;
 using EventFlow.Application.Common;
 using EventFlow.Infrastructure;
 using EventFlow.Infrastructure.Identity.Tokens;
+using EventFlow.Infrastructure.Jobs;
 using FastEndpoints;
 using FastEndpoints.Swagger;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -91,6 +92,13 @@ try
     // ---- Persistence and Identity --------------------------------------------------------------
     // Migrations are never applied on startup; run them as a deliberate step (PRD §18.4).
     builder.Services.AddInfrastructure(builder.Configuration);
+
+    // ---- Background jobs -------------------------------------------------------------------------
+    // Recurring work such as expiring unpaid reservations. Not for operator commands.
+    if (!OperatorCommands.IsCommand(args))
+    {
+        builder.Services.AddScheduledJobs(builder.Configuration);
+    }
 
     // ---- Authentication ------------------------------------------------------------------------
     // Bearer access tokens issued by AccessTokenService. Endpoints are secure by default;

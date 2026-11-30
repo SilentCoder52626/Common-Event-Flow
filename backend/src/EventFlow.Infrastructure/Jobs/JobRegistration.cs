@@ -1,0 +1,53 @@
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+
+namespace EventFlow.Infrastructure.Jobs;
+
+public static class JobRegistration
+{
+    /// <summary>
+    /// The web host's recurring jobs. Only the API host calls this; operator commands and tests do not
+    /// start them. "Jobs:Enabled": false turns them all off.
+    /// </summary>
+    public static IServiceCollection AddScheduledJobs(this IServiceCollection services, IConfiguration configuration)
+    {
+        ArgumentNullException.ThrowIfNull(configuration);
+        services.AddOptions<JobOptions>().Bind(configuration.GetSection(JobOptions.SectionName)).ValidateOnStart();
+        services.AddSingleton<IValidateOptions<JobOptions>, JobOptionsValidator>();
+
+        var options = configuration.GetSection(JobOptions.SectionName).Get<JobOptions>() ?? new JobOptions();
+        if (!options.Enabled)
+        {
+            return services;
+        }
+
+        services.AddScoped<ReservationExpiryJob>();
+        services.AddHostedService(sp => new ScheduledJobRunner<ReservationExpiryJob>(
+            sp.GetRequiredService<IServiceScopeFactory>(),
+            sp.GetRequiredService<TimeProvider>(),
+            TimeSpan.FromSeconds(sp.GetRequiredService<IOptions<JobOptions>>().Value.ReservationExpiry.IntervalSeconds),
+            sp.GetRequiredService<ILogger<ScheduledJobRunner<ReservationExpiryJob>>>()));
+        return services;
+    }
+}
+
+public sealed class JobOptionsValidator : IValidateOptions<JobOptions>
+{
+    public ValidateOptionsResult Validate(string? name, JobOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        var expiry = options.ReservationExpiry;
+        var failures = new List<string>();
+        if (expiry.IntervalSeconds is < 1 or > 3600)
+        {
+            failures.Add("Jobs:ReservationExpiry:IntervalSeconds must be between 1 and 3600.");
+        }
+        if (expiry.BatchSize is < 1 or > 1000)
+        {
+            failures.Add("Jobs:ReservationExpiry:BatchSize must be between 1 and 1000.");
+        }
+        return failures.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(failures);
+    }
+}

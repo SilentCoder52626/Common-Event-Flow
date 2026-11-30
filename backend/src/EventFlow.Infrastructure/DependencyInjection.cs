@@ -142,6 +142,7 @@ public static class DependencyInjection
         services.AddScoped<IInventoryCounterStore, SqlInventoryCounterStore>();
         services.AddScoped<IInventoryReservationService, InventoryReservationService>();
         services.AddScoped<IBookingService, BookingService>();
+        services.AddScoped<IReservationExpiryService, ReservationExpiryService>();
         services.AddScoped<IEventAvailabilityService, EventAvailabilityService>();
         return services;
     }
