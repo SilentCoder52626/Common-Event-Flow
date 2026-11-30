@@ -1,4 +1,7 @@
+using EventFlow.Application.Catalog;
+using EventFlow.Application.Common;
 using EventFlow.Domain.Bookings;
+using EventFlow.Domain.Catalog;
 
 namespace EventFlow.Application.Bookings;
 
@@ -23,7 +26,69 @@ public interface IBookingService
     /// the key was already used for this same request, in which case nothing new happens.
     /// </summary>
     Task<(BookingView Booking, bool Replayed)> CreateAsync(Guid userId, CreateBookingCommand command, CancellationToken cancellationToken);
+
+    /// <summary>The user's bookings, newest first (FR-BKG-10).</summary>
+    Task<PagedResult<BookingSummaryView>> ListMineAsync(Guid userId, PageRequest page, CancellationToken cancellationToken);
+
+    /// <summary>One of the user's bookings with its event, policy and history. NOT_FOUND for anyone else's (FR-BKG-10/11).</summary>
+    Task<BookingDetailView> GetMineAsync(Guid userId, Guid bookingId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The attendee cancels their booking (FR-BKG-16): always possible before it is paid; once
+    /// confirmed, only as the booking's policy allows (BOOKING_NOT_CANCELLABLE otherwise). Places go
+    /// back on sale when the policy says so. Refunds, if due, are the payment's business (Phase 6).
+    /// </summary>
+    Task<BookingDetailView> CancelMineAsync(Guid userId, Guid bookingId, string? reason, CancellationToken cancellationToken);
 }
+
+/// <summary>A row of "My bookings".</summary>
+public sealed record BookingSummaryView(
+    Guid Id,
+    string BookingNumber,
+    BookingStatus Status,
+    Guid EventId,
+    string EventTitle,
+    string EventSlug,
+    string TimeZoneId,
+    EventInstant StartsAt,
+    int Places,
+    decimal TotalAmount,
+    string CurrencyCode,
+    DateTimeOffset? ExpiresAtUtc,
+    DateTimeOffset CreatedAtUtc);
+
+/// <summary>The event a booking is for, as its holder sees it.</summary>
+public sealed record BookedEventView(
+    Guid Id,
+    string Slug,
+    string Title,
+    EventStatus Status,
+    string TimeZoneId,
+    EventInstant StartsAt,
+    EventInstant EndsAt,
+    EventMode Mode,
+    VenueView? Venue,
+    BookedOnlineAccessView? Online);
+
+/// <summary>Online join details: only for a confirmed booking of an event that is going ahead.</summary>
+public sealed record BookedOnlineAccessView(MeetingPlatform Platform, string? JoinUrl, string? JoinInstructions);
+
+/// <summary>The cancellation rules the booking was made under, and what they mean right now.</summary>
+public sealed record BookingPolicyView(
+    string Summary,
+    int RefundPercent,
+    bool CanCancelNow,
+    DateTimeOffset? CancelUntilUtc);
+
+public sealed record BookingStepView(BookingStatus? From, BookingStatus To, BookingActor By, string? Reason, DateTimeOffset AtUtc);
+
+public sealed record BookingDetailView(
+    BookingView Booking,
+    BookedEventView Event,
+    BookingPolicyView Policy,
+    IReadOnlyList<BookingStepView> History,
+    DateTimeOffset? CancelledAtUtc,
+    string? CancellationReason);
 
 public sealed record BookingItemView(
     Guid Id, Guid? TicketTypeId, Guid? EventSlotId, string Description, decimal UnitPrice, int Quantity, decimal LineTotal);

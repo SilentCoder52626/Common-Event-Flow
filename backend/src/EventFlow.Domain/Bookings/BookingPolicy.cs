@@ -29,6 +29,13 @@ public sealed record BookingPolicy(
             policy.ReleaseInventoryOnCancellation);
     }
 
+    /// <summary>The policy in plain words, exactly as the event showed it when booking.</summary>
+    public string Describe() => EventPolicy.Describe(AttendeeCancellationAllowed, CancellationDeadlineHours, RefundPercent);
+
+    /// <summary>Until when the attendee may cancel, or null if they may not.</summary>
+    public DateTimeOffset? AttendeeDeadline(DateTimeOffset startsAtUtc) =>
+        AttendeeCancellationAllowed && CancellationDeadlineHours is { } hours ? startsAtUtc.AddHours(-hours) : null;
+
     public bool AttendeeMayCancel(DateTimeOffset now, DateTimeOffset startsAtUtc) =>
         EventPolicy.AttendeeMayCancel(AttendeeCancellationAllowed, CancellationDeadlineHours, now, startsAtUtc);
 }

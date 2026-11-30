@@ -1,9 +1,11 @@
 using System.Globalization;
 using System.Text.Json;
+using EventFlow.Api.Features.Events;
 using EventFlow.Api.Infrastructure.RateLimiting;
 using EventFlow.Application.Bookings;
 using EventFlow.Application.Common;
 using EventFlow.Domain.Bookings;
+using EventFlow.Domain.Catalog;
 using EventFlow.Domain.Common.Errors;
 using FastEndpoints;
 
@@ -168,4 +170,172 @@ public sealed class CreateBookingEndpoint : Endpoint<CreateBookingRequest, Booki
             await Send.ResponseAsync(BookingResponse.From(booking), StatusCodes.Status201Created, ct);
         }
     }
+}
+
+public sealed class ListMyBookingsRequest
+{
+    public int Page { get; set; } = 1;
+    public int PageSize { get; set; } = 20;
+}
+
+public sealed record BookingSummaryResponse(
+    Guid Id,
+    string BookingNumber,
+    BookingStatus Status,
+    Guid EventId,
+    string EventTitle,
+    string EventSlug,
+    string TimeZoneId,
+    EventInstantResponse StartsAt,
+    int Places,
+    decimal TotalAmount,
+    string CurrencyCode,
+    DateTimeOffset? ExpiresAtUtc,
+    DateTimeOffset CreatedAtUtc)
+{
+    public static BookingSummaryResponse From(BookingSummaryView v) => new(
+        v.Id, v.BookingNumber, v.Status, v.EventId, v.EventTitle, v.EventSlug, v.TimeZoneId, EventInstantResponse.From(v.StartsAt),
+        v.Places, v.TotalAmount, v.CurrencyCode, v.ExpiresAtUtc, v.CreatedAtUtc);
+}
+
+public sealed record BookedOnlineAccessResponse(MeetingPlatform Platform, string? JoinUrl, string? JoinInstructions);
+
+public sealed record BookedEventResponse(
+    Guid Id, string Slug, string Title, EventStatus Status, string TimeZoneId, EventInstantResponse StartsAt, EventInstantResponse EndsAt,
+    EventMode Mode, VenueResponse? Venue, BookedOnlineAccessResponse? Online);
+
+public sealed record BookingPolicyResponse(string Summary, int RefundPercent, bool CanCancelNow, DateTimeOffset? CancelUntilUtc);
+
+public sealed record BookingStepResponse(BookingStatus? From, BookingStatus To, BookingActor By, string? Reason, DateTimeOffset AtUtc);
+
+public sealed record BookingDetailResponse(
+    BookingResponse Booking,
+    BookedEventResponse Event,
+    BookingPolicyResponse Policy,
+    IReadOnlyList<BookingStepResponse> History,
+    DateTimeOffset? CancelledAtUtc,
+    string? CancellationReason)
+{
+    public static BookingDetailResponse From(BookingDetailView v) => new(
+        BookingResponse.From(v.Booking),
+        new BookedEventResponse(
+            v.Event.Id, v.Event.Slug, v.Event.Title, v.Event.Status, v.Event.TimeZoneId,
+            EventInstantResponse.From(v.Event.StartsAt), EventInstantResponse.From(v.Event.EndsAt), v.Event.Mode,
+            VenueResponse.From(v.Event.Venue),
+            v.Event.Online is { } o ? new BookedOnlineAccessResponse(o.Platform, o.JoinUrl, o.JoinInstructions) : null),
+        new BookingPolicyResponse(v.Policy.Summary, v.Policy.RefundPercent, v.Policy.CanCancelNow, v.Policy.CancelUntilUtc),
+        v.History.Select(h => new BookingStepResponse(h.From, h.To, h.By, h.Reason, h.AtUtc)).ToList(),
+        v.CancelledAtUtc,
+        v.CancellationReason);
+}
+
+public sealed class BookingRequest
+{
+    public Guid BookingId { get; set; }
+}
+
+public sealed class CancelBookingRequest
+{
+    public Guid BookingId { get; set; }
+
+    /// <summary>Optional, up to 500 characters.</summary>
+    public string? Reason { get; set; }
+}
+
+/// <summary>My bookings (FR-BKG-10).</summary>
+public sealed class ListMyBookingsEndpoint : Endpoint<ListMyBookingsRequest, PageResponse<BookingSummaryResponse>>
+{
+    private readonly IBookingService _bookings;
+    private readonly ICurrentUser _currentUser;
+
+    public ListMyBookingsEndpoint(IBookingService bookings, ICurrentUser currentUser)
+    {
+        _bookings = bookings;
+        _currentUser = currentUser;
+    }
+
+    public override void Configure()
+    {
+        Get("/bookings");
+        Version(1);
+        Description(b => b.WithTags("Bookings"));
+        Summary(s =>
+        {
+            s.Summary = "List my bookings, newest first.";
+            s.Description = $"Paged: page, pageSize (max {PageRequest.MaxPageSize}). expiresAtUtc is set while a booking waits for payment.";
+        });
+    }
+
+    public override async Task HandleAsync(ListMyBookingsRequest req, CancellationToken ct)
+    {
+        var page = await _bookings.ListMineAsync(_currentUser.RequireUserId(), new PageRequest(req.Page, req.PageSize), ct);
+        await Send.OkAsync(PageResponse.From(page, BookingSummaryResponse.From), ct);
+    }
+}
+
+/// <summary>One of my bookings (FR-BKG-10/11).</summary>
+public sealed class GetMyBookingEndpoint : Endpoint<BookingRequest, BookingDetailResponse>
+{
+    private readonly IBookingService _bookings;
+    private readonly ICurrentUser _currentUser;
+
+    public GetMyBookingEndpoint(IBookingService bookings, ICurrentUser currentUser)
+    {
+        _bookings = bookings;
+        _currentUser = currentUser;
+    }
+
+    public override void Configure()
+    {
+        Get("/bookings/{bookingId:guid}");
+        Version(1);
+        Description(b => b.WithTags("Bookings").ProducesProblemDetails(StatusCodes.Status404NotFound));
+        Summary(s =>
+        {
+            s.Summary = "Get one of my bookings.";
+            s.Description =
+                "Lines, attendees and their answers, the event, the cancellation policy the booking was made under " +
+                "(canCancelNow, cancelUntilUtc) and the status history. Online join details appear once the booking is " +
+                "confirmed. Another person's booking is 404.";
+        });
+    }
+
+    public override async Task HandleAsync(BookingRequest req, CancellationToken ct) =>
+        await Send.OkAsync(BookingDetailResponse.From(await _bookings.GetMineAsync(_currentUser.RequireUserId(), req.BookingId, ct)), ct);
+}
+
+/// <summary>Cancel one of my bookings (FR-BKG-16).</summary>
+public sealed class CancelMyBookingEndpoint : Endpoint<CancelBookingRequest, BookingDetailResponse>
+{
+    private readonly IBookingService _bookings;
+    private readonly ICurrentUser _currentUser;
+
+    public CancelMyBookingEndpoint(IBookingService bookings, ICurrentUser currentUser)
+    {
+        _bookings = bookings;
+        _currentUser = currentUser;
+    }
+
+    public override void Configure()
+    {
+        Post("/bookings/{bookingId:guid}/cancel");
+        Version(1);
+        Description(b => b
+            .WithTags("Bookings")
+            .ProducesProblemDetails(StatusCodes.Status404NotFound)
+            .ProducesProblemDetails(StatusCodes.Status409Conflict)
+            .ProducesProblemDetails(StatusCodes.Status422UnprocessableEntity));
+        Summary(s =>
+        {
+            s.Summary = "Cancel one of my bookings.";
+            s.Description =
+                "Before payment: always. Once confirmed: as the booking's policy allows, else 422 BOOKING_NOT_CANCELLABLE. " +
+                "Places go back on sale when the policy says so. Already cancelled or expired: 409 INVALID_STATUS_TRANSITION. " +
+                "Changed meanwhile (e.g. just paid): 409 STALE_VERSION. Refunds follow in the payment phase.";
+        });
+    }
+
+    public override async Task HandleAsync(CancelBookingRequest req, CancellationToken ct) =>
+        await Send.OkAsync(BookingDetailResponse.From(
+            await _bookings.CancelMineAsync(_currentUser.RequireUserId(), req.BookingId, req.Reason, ct)), ct);
 }

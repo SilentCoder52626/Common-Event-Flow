@@ -1,4 +1,6 @@
 using EventFlow.Application.Bookings;
+using EventFlow.Application.Catalog;
+using EventFlow.Application.Common;
 using EventFlow.Application.Inventory;
 using EventFlow.Domain.Bookings;
 using EventFlow.Domain.Catalog;
@@ -130,6 +132,131 @@ public sealed class BookingService : IBookingService
             "Booking {BookingNumber} ({BookingId}) created for event {EventId}: {Places} places, {Status}, {Total} {Currency}",
             booking.PublicBookingNumber, booking.Id, evt.Id, booking.Places, booking.Status, booking.TotalAmount, booking.CurrencyCode);
         return (BookingView.From(booking), false);
+    }
+
+    public async Task<PagedResult<BookingSummaryView>> ListMineAsync(Guid userId, PageRequest page, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+        var mine = _db.Bookings.AsNoTracking().Where(b => b.UserId == userId);
+        var total = await mine.CountAsync(cancellationToken);
+        var rows = await (
+                from b in mine
+                join e in _db.Events.AsNoTracking() on b.EventId equals e.Id
+                orderby b.CreatedAtUtc descending, b.Id
+                select new
+                {
+                    b.Id,
+                    b.PublicBookingNumber,
+                    b.Status,
+                    b.EventId,
+                    e.Title,
+                    e.Slug,
+                    e.TimeZoneId,
+                    e.StartsAtUtc,
+                    Places = b.Items.Sum(i => i.Quantity),
+                    b.TotalAmount,
+                    b.CurrencyCode,
+                    b.ExpiresAtUtc,
+                    b.CreatedAtUtc,
+                })
+            .Skip(page.Skip).Take(page.PageSize)
+            .ToListAsync(cancellationToken);
+
+        var items = rows.Select(r => new BookingSummaryView(
+            r.Id, r.PublicBookingNumber, r.Status, r.EventId, r.Title, r.Slug, r.TimeZoneId,
+            EventMappings.Instant(r.StartsAtUtc, r.TimeZoneId), r.Places, r.TotalAmount, r.CurrencyCode,
+            r.Status == BookingStatus.PendingPayment ? r.ExpiresAtUtc : null, r.CreatedAtUtc)).ToList();
+        return new PagedResult<BookingSummaryView>(items, page.Page, page.PageSize, total);
+    }
+
+    public async Task<BookingDetailView> GetMineAsync(Guid userId, Guid bookingId, CancellationToken cancellationToken)
+    {
+        var booking = await LoadMineAsync(userId, bookingId, tracked: false, cancellationToken);
+        return await DetailAsync(booking, cancellationToken);
+    }
+
+    public async Task<BookingDetailView> CancelMineAsync(Guid userId, Guid bookingId, string? reason, CancellationToken cancellationToken)
+    {
+        Booking? cancelled = null;
+        try
+        {
+            await _transactions.InTransactionAsync(async ct =>
+            {
+                _db.ChangeTracker.Clear(); // a retried attempt starts clean
+                var booking = await LoadMineAsync(userId, bookingId, tracked: true, ct);
+                var transition = booking.Cancel(_clock.GetUtcNow(), BookingActor.Attendee, userId, reason);
+                await _db.SaveChangesAsync(ct); // version check: fails if the booking changed meanwhile
+
+                var lines = booking.Items.Select(i => new CapacityLine(i.TicketTypeId, i.EventSlotId, i.Quantity)).ToList();
+                switch (transition.Effect)
+                {
+                    case InventoryEffect.ReleaseReserved:
+                        await _inventory.ReleaseReservationAsync(booking.EventId, lines, booking.Id, booking.PublicBookingNumber, ct);
+                        break;
+                    case InventoryEffect.ReleaseConfirmed:
+                        await _inventory.ReleaseConfirmedAsync(booking.EventId, lines, booking.Id, booking.PublicBookingNumber, ct);
+                        break;
+                }
+                cancelled = booking;
+                return true;
+            }, cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            _db.ChangeTracker.Clear();
+            throw new DomainException(
+                ErrorCodes.StaleVersion, "This booking was just updated (for example, paid or expired). Reload it and try again.",
+                ErrorType.Conflict);
+        }
+
+        _logger.LogInformation(
+            "Booking {BookingNumber} ({BookingId}) cancelled by its attendee", cancelled!.PublicBookingNumber, cancelled.Id);
+        return await DetailAsync(cancelled, cancellationToken);
+    }
+
+    /// <summary>The user's own booking with everything a detail view needs; anyone else's answers like a missing one.</summary>
+    private async Task<Booking> LoadMineAsync(Guid userId, Guid bookingId, bool tracked, CancellationToken cancellationToken)
+    {
+        var bookings = tracked ? _db.Bookings : _db.Bookings.AsNoTracking();
+        return await bookings
+            .Include(b => b.Items).Include(b => b.Attendees).ThenInclude(a => a.Answers).Include(b => b.History)
+            .AsSplitQuery()
+            .SingleOrDefaultAsync(b => b.Id == bookingId && b.UserId == userId, cancellationToken)
+            ?? throw new DomainException(ErrorCodes.NotFound, "Booking not found.", ErrorType.NotFound);
+    }
+
+    private async Task<BookingDetailView> DetailAsync(Booking booking, CancellationToken cancellationToken)
+    {
+        var evt = await _db.Events.AsNoTracking().SingleAsync(e => e.Id == booking.EventId, cancellationToken);
+        var now = _clock.GetUtcNow();
+        var zone = evt.TimeZoneId;
+
+        // Join details are for people holding a confirmed place at an event that is going ahead.
+        var online = evt.Online is { } o && booking.Status == BookingStatus.Confirmed && evt.Status != EventStatus.Cancelled
+            ? new BookedOnlineAccessView(o.Platform, o.JoinUrl, o.JoinInstructions)
+            : null;
+        var venue = evt.Venue is { } v
+            ? new VenueView(v.VenueName, v.AddressLine, v.City, v.Region, v.CountryCode, v.Latitude, v.Longitude, v.Instructions)
+            : null;
+        var canCancel = booking.Status switch
+        {
+            BookingStatus.PendingPayment or BookingStatus.PaymentReview => true,
+            BookingStatus.Confirmed => booking.Policy.AttendeeMayCancel(now, booking.StartsAtUtc),
+            _ => false,
+        };
+
+        return new BookingDetailView(
+            BookingView.From(booking),
+            new BookedEventView(
+                evt.Id, evt.Slug, evt.Title, evt.Status, zone,
+                EventMappings.Instant(evt.StartsAtUtc, zone), EventMappings.Instant(evt.EndsAtUtc, zone), evt.Mode, venue, online),
+            new BookingPolicyView(
+                booking.Policy.Describe(), booking.Policy.RefundPercent, canCancel,
+                booking.Status == BookingStatus.Confirmed ? booking.Policy.AttendeeDeadline(booking.StartsAtUtc) : null),
+            booking.History.OrderBy(h => h.CreatedAtUtc)
+                .Select(h => new BookingStepView(h.OldStatus, h.NewStatus, h.Actor, h.Reason, h.CreatedAtUtc)).ToList(),
+            booking.CancelledAtUtc,
+            booking.CancellationReason);
     }
 
     /// <summary>

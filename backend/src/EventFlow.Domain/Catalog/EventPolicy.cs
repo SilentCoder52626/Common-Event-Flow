@@ -115,14 +115,17 @@ public sealed class EventPolicy : AuditableEntity
         allowed && deadlineHours is { } hours && now <= startsAtUtc.AddHours(-hours);
 
     /// <summary>Plain-language summary shown before booking and in confirmations.</summary>
-    public string Describe()
+    public string Describe() => Describe(AttendeeCancellationAllowed, CancellationDeadlineHours, RefundPercent);
+
+    /// <summary>The wording, shared with the snapshot each booking keeps.</summary>
+    public static string Describe(bool attendeeCancellationAllowed, int? cancellationDeadlineHours, int refundPercent)
     {
-        if (!AttendeeCancellationAllowed)
+        if (!attendeeCancellationAllowed)
         {
             return "Bookings cannot be cancelled by attendees.";
         }
 
-        var deadline = CancellationDeadlineHours switch
+        var deadline = cancellationDeadlineHours switch
         {
             0 => "until the event starts",
             1 => "until 1 hour before the event starts",
@@ -131,7 +134,7 @@ public sealed class EventPolicy : AuditableEntity
             _ => "until the event starts",
         };
 
-        return RefundPercent switch
+        return refundPercent switch
         {
             100 => $"Free cancellation {deadline} (full refund).",
             0 => $"Cancellation allowed {deadline}, without a refund.",
