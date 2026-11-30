@@ -34,6 +34,7 @@ import { EventDetailsForm } from './EventDetailsForm';
 import { EventLocationForm } from './EventLocationForm';
 import { EventStatusActions } from './EventStatusActions';
 import { OrganizerProfileDialog } from './OrganizerProfileDialog';
+import { AttendeeFormTab } from './AttendeeFormTab';
 import { MediaTab } from './MediaTab';
 import { PolicyTab } from './PolicyTab';
 import { PreviewTab } from './PreviewTab';
@@ -230,6 +231,12 @@ const Workspace: React.FC<{ eventId: string; tab: WorkspaceTab }> = ({ eventId, 
                         aria-controls='panel-policy'
                     />
                     <Tab
+                        label='Attendee details'
+                        value='attendees'
+                        id='tab-attendees'
+                        aria-controls='panel-attendees'
+                    />
+                    <Tab
                         label='Preview'
                         value='preview'
                         id='tab-preview'
@@ -258,6 +265,9 @@ const Workspace: React.FC<{ eventId: string; tab: WorkspaceTab }> = ({ eventId, 
                     {tab === 'media' ? <MediaTab event={event} readOnly={isFinal(event)} /> : null}
                     {tab === 'policy' ? (
                         <PolicyTab event={event} readOnly={isFinal(event)} />
+                    ) : null}
+                    {tab === 'attendees' ? (
+                        <AttendeeFormTab event={event} readOnly={isFinal(event)} />
                     ) : null}
                     {tab === 'preview' ? <PreviewTab event={event} /> : null}
                 </CardContent>

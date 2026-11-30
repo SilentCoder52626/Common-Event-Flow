@@ -1,3 +1,4 @@
+import type { AttendeeDetailsMode, AttendeeQuestion, QuestionType } from '~features/bookings/types';
 /** Mirrors the backend enums, which travel as their names (JsonStringEnumConverter). */
 export type EventStatus = 'Draft' | 'Published' | 'Unpublished' | 'Cancelled' | 'Completed';
 export type EventFormat =
@@ -297,4 +298,29 @@ export interface PolicyRequest {
     organizerMayCancelBookings: boolean;
     releaseInventoryOnCancellation: boolean;
     terms: string | null;
+}
+
+/** GET/PUT /organizer/events/{id}/attendee-form. Version "0": never saved (the default form). */
+export interface OrganizerAttendeeForm {
+    eventId: string;
+    attendeeDetails: AttendeeDetailsMode;
+    questions: AttendeeQuestion[];
+    /** Removed after people answered them; kept so those answers stay meaningful. */
+    retiredQuestions: AttendeeQuestion[];
+    version: string;
+}
+
+export interface AttendeeFormRequest {
+    version: string;
+    attendeeDetails: AttendeeDetailsMode;
+    questions: {
+        id: string | null;
+        label: string;
+        helpText: string | null;
+        type: QuestionType;
+        isRequired: boolean;
+        options: string[];
+        minValue: number | null;
+        maxValue: number | null;
+    }[];
 }

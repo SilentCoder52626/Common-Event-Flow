@@ -6,6 +6,7 @@ export const workspaceTabs = [
     'slots',
     'media',
     'policy',
+    'attendees',
     'preview',
 ] as const;
 export type WorkspaceTab = (typeof workspaceTabs)[number];
