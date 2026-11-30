@@ -1,5 +1,6 @@
 import axios, { type AxiosError, type InternalAxiosRequestConfig } from 'axios';
 import { toApiError } from './apiError';
+import { serverClock } from './serverClock';
 import { tokenStore } from './tokenStore';
 
 declare module 'axios' {
@@ -64,7 +65,10 @@ apiClient.interceptors.request.use((config) => {
 });
 
 apiClient.interceptors.response.use(
-    (response) => response,
+    (response) => {
+        serverClock.observe(response.headers['date'] as string | undefined);
+        return response;
+    },
     async (error: AxiosError) => {
         const config = error.config as RetriableConfig | undefined;
         const canRefresh =

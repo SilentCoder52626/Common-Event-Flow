@@ -1,4 +1,5 @@
 import AccountCircleOutlined from '@mui/icons-material/AccountCircleOutlined';
+import ConfirmationNumberOutlined from '@mui/icons-material/ConfirmationNumberOutlined';
 import EventOutlined from '@mui/icons-material/EventOutlined';
 import {
     Avatar,
@@ -86,6 +87,12 @@ export const UserMenu: React.FC = () => {
                     </Typography>
                 </Box>
                 <Divider />
+                <MenuItem component={Link} to='/bookings' onClick={close}>
+                    <ListItemIcon>
+                        <ConfirmationNumberOutlined fontSize='small' />
+                    </ListItemIcon>
+                    My bookings
+                </MenuItem>
                 <MenuItem component={Link} to='/organizer/events' onClick={close}>
                     <ListItemIcon>
                         <EventOutlined fontSize='small' />

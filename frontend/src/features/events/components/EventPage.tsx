@@ -18,12 +18,11 @@ import React from 'react';
 import { ApiErrorAlert } from '~components/ApiErrorAlert/ApiErrorAlert';
 import { toApiError } from '@/lib/apiError';
 import { formatLabels } from '~features/organizer/helpers/eventLabels';
-import { formatEventDateTime, formatEventTimeRange } from '~features/organizer/helpers/eventTime';
-import { formatMoney } from '~features/organizer/helpers/money';
+import { formatEventDateTime } from '~features/organizer/helpers/eventTime';
 import { eventsApi, eventsQueryKeys } from '../api/eventsApi';
 import { placesText } from '../helpers/eventDisplay';
-import { saleStateLabels } from '../helpers/saleStates';
 import type { EventAvailability, PublicEvent } from '../types';
+import { BookingSelector } from '~features/bookings/components/BookingSelector';
 import { EventFacts } from './EventFacts';
 
 const RouterLink = createLink(MuiLink);
@@ -58,13 +57,6 @@ function bookingStateText(a: EventAvailability, zone: string): string {
             return 'Booking is not available';
     }
 }
-
-const priceOf = (price: number | null, currency: string | null): string | null =>
-    price === null || currency === null
-        ? null
-        : price === 0
-          ? 'Free'
-          : formatMoney(price, currency);
 
 /** What can be booked: live from the availability endpoint (never cached). */
 const BookingPanel: React.FC<{ event: PublicEvent }> = ({ event }) => {
@@ -112,87 +104,7 @@ const BookingPanel: React.FC<{ event: PublicEvent }> = ({ event }) => {
                             ) : null}
                         </Stack>
 
-                        {a.tickets.length > 0 ? (
-                            <Stack
-                                spacing={1}
-                                component='ul'
-                                aria-label='Tickets'
-                                sx={{ p: 0, m: 0 }}
-                            >
-                                {a.tickets.map((t) => (
-                                    <Box component='li' key={t.id} sx={{ listStyle: 'none' }}>
-                                        <Stack
-                                            direction='row'
-                                            spacing={1}
-                                            justifyContent='space-between'
-                                        >
-                                            <Typography sx={{ fontWeight: 600 }}>
-                                                {t.name}
-                                            </Typography>
-                                            <Typography>
-                                                {t.isFree
-                                                    ? 'Free'
-                                                    : formatMoney(t.price, t.currencyCode)}
-                                            </Typography>
-                                        </Stack>
-                                        <Typography variant='body2' color='text.secondary'>
-                                            {t.saleState === 'OnSale'
-                                                ? (placesText(t.placesLeft) ?? 'On sale')
-                                                : saleStateLabels[t.saleState]}
-                                        </Typography>
-                                    </Box>
-                                ))}
-                            </Stack>
-                        ) : null}
-
-                        {a.slots.length > 0 ? (
-                            <Stack
-                                spacing={1}
-                                component='ul'
-                                aria-label='Time slots'
-                                sx={{ p: 0, m: 0 }}
-                            >
-                                {a.slots.map((s) => (
-                                    <Box component='li' key={s.id} sx={{ listStyle: 'none' }}>
-                                        <Stack
-                                            direction='row'
-                                            spacing={1}
-                                            justifyContent='space-between'
-                                        >
-                                            <Typography sx={{ fontWeight: 600 }}>
-                                                {s.name}
-                                            </Typography>
-                                            <Typography>
-                                                {priceOf(s.price, s.currencyCode)}
-                                            </Typography>
-                                        </Stack>
-                                        <Typography variant='body2' color='text.secondary'>
-                                            {formatEventTimeRange(
-                                                s.startsAt.utc,
-                                                s.endsAt.utc,
-                                                event.timeZoneId,
-                                            )}
-                                            {s.room ? ` · ${s.room}` : ''}
-                                        </Typography>
-                                        <Typography variant='body2' color='text.secondary'>
-                                            {s.saleState === 'OnSale'
-                                                ? (placesText(s.placesLeft) ?? 'On sale')
-                                                : saleStateLabels[s.saleState]}
-                                            {s.cancellationReason
-                                                ? ` · ${s.cancellationReason}`
-                                                : ''}
-                                        </Typography>
-                                    </Box>
-                                ))}
-                            </Stack>
-                        ) : null}
-
-                        <Button variant='contained' size='large' disabled>
-                            Book
-                        </Button>
-                        <Typography variant='body2' color='text.secondary'>
-                            Online booking is coming soon.
-                        </Typography>
+                        <BookingSelector event={event} availability={a} />
                     </>
                 )}
             </Stack>

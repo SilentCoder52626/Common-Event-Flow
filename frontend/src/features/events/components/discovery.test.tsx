@@ -122,7 +122,9 @@ describe('event page', () => {
         const tickets = within(booking).getByRole('list', { name: 'Tickets' });
         expect(within(tickets).getByText('40 left')).toBeInTheDocument();
         expect(within(tickets).getByText('Sold out')).toBeInTheDocument();
-        expect(within(booking).getByRole('button', { name: 'Book' })).toBeDisabled();
+        expect(within(booking).getByRole('button', { name: 'One more General' })).toBeEnabled();
+        expect(within(booking).getByRole('button', { name: 'One more VIP' })).toBeDisabled();
+        expect(within(booking).getByRole('button', { name: 'Continue' })).toBeDisabled();
         expect(document.body.textContent).not.toMatch(/zoom\.us|passcode/i);
     });
 
