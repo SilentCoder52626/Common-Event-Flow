@@ -2,6 +2,7 @@ using EventFlow.Domain.Bookings;
 using EventFlow.Domain.Catalog;
 using EventFlow.Domain.Inventory;
 using EventFlow.Domain.Organizers;
+using EventFlow.Domain.Payments;
 using EventFlow.Infrastructure.Audit;
 using EventFlow.Infrastructure.Identity;
 using EventFlow.Infrastructure.Identity.Sessions;
@@ -55,6 +56,12 @@ public sealed class AppDbContext
     public DbSet<BookingStatusChange> BookingStatusHistory => Set<BookingStatusChange>();
 
     public DbSet<AttendeeAnswer> AttendeeAnswers => Set<AttendeeAnswer>();
+
+    public DbSet<Payment> Payments => Set<Payment>();
+
+    public DbSet<PaymentAttempt> PaymentAttempts => Set<PaymentAttempt>();
+
+    public DbSet<PaymentCallbackLog> PaymentCallbackLog => Set<PaymentCallbackLog>();
 
     public DbSet<TicketType> TicketTypes => Set<TicketType>();
 

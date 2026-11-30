@@ -6,6 +6,7 @@ using EventFlow.Application.Identity;
 using EventFlow.Application.Inventory;
 using EventFlow.Application.Media;
 using EventFlow.Application.Organizers;
+using EventFlow.Application.Payments;
 using EventFlow.Infrastructure.Authorization;
 using EventFlow.Infrastructure.Bookings;
 using EventFlow.Infrastructure.Catalog;
@@ -16,6 +17,7 @@ using EventFlow.Infrastructure.Identity.Tokens;
 using EventFlow.Infrastructure.Inventory;
 using EventFlow.Infrastructure.Media;
 using EventFlow.Infrastructure.Organizers;
+using EventFlow.Infrastructure.Payments;
 using EventFlow.Infrastructure.Persistence;
 using EventFlow.Infrastructure.Persistence.Interceptors;
 using Microsoft.AspNetCore.Authorization;
@@ -54,6 +56,7 @@ public static class DependencyInjection
         services.Configure<CurrencyOptions>(configuration.GetSection(CurrencyOptions.SectionName));
         services.AddValidatedOptions<PricingOptions, PricingOptionsValidator>(configuration, PricingOptions.SectionName);
         services.AddValidatedOptions<BookingOptions, BookingOptionsValidator>(configuration, BookingOptions.SectionName);
+        services.Configure<PaymentOptions>(configuration.GetSection(PaymentOptions.SectionName));
         services.AddSmtpEmail(configuration);
         services.Configure<StorageOptions>(configuration.GetSection(StorageOptions.SectionName));
         services.AddSingleton<IFileStorage, LocalFileStorage>();
@@ -143,6 +146,8 @@ public static class DependencyInjection
         services.AddScoped<IInventoryReservationService, InventoryReservationService>();
         services.AddScoped<IBookingService, BookingService>();
         services.AddScoped<IReservationExpiryService, ReservationExpiryService>();
+        // Payment adapters register themselves as IPaymentProvider (simulated: Phase 6.2).
+        services.AddSingleton<IPaymentProviderRegistry, PaymentProviderRegistry>();
         services.AddScoped<IEventAvailabilityService, EventAvailabilityService>();
         return services;
     }

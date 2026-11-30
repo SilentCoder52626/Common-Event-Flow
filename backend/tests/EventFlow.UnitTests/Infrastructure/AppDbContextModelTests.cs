@@ -36,7 +36,8 @@ public class AppDbContextModelTests
                 "catalog.EventCategories", "catalog.Events", "catalog.EventVenues", "catalog.EventOnlineAccess",
                 "catalog.EventMedia", "catalog.EventPolicies", "catalog.FeaturedEvents", "catalog.AttendeeForms", "catalog.AttendeeQuestions",
                 "audit.AuditLog", "inventory.TicketTypes", "inventory.EventSlots", "inventory.InventoryLedger",
-                "bookings.Bookings", "bookings.BookingItems", "bookings.Attendees", "bookings.BookingStatusHistory", "bookings.AttendeeAnswers");
+                "bookings.Bookings", "bookings.BookingItems", "bookings.Attendees", "bookings.BookingStatusHistory", "bookings.AttendeeAnswers",
+                "payments.Payments", "payments.PaymentAttempts", "payments.PaymentCallbackLog");
     }
 
     [Fact]
@@ -163,5 +164,21 @@ public class AppDbContextModelTests
         items.GetForeignKeys().Where(fk => fk.PrincipalEntityType.ClrType != typeof(EventFlow.Domain.Bookings.Booking))
             .Should().HaveCount(2).And.OnlyContain(fk => fk.DeleteBehavior == DeleteBehavior.Restrict, "sold tickets and slots cannot be deleted");
         items.GetCheckConstraints().Select(c => c.Name).Should().Contain(["CK_BookingItems_TicketOrSlot", "CK_BookingItems_LineTotal"]);
+    }
+
+    [Fact]
+    public void Payments_are_unique_by_reference_and_provider_transaction_and_one_open_per_booking()
+    {
+        var payment = BuildModel().FindEntityType(typeof(EventFlow.Domain.Payments.Payment))!;
+        var indexes = payment.GetIndexes().ToList();
+
+        indexes.Should().Contain(i => i.IsUnique && i.Properties.Single().Name == "MerchantReference");
+        indexes.Single(i => i.Properties.Select(p => p.Name).SequenceEqual(new[] { "Provider", "ProviderTransactionId" }))
+            .Should().Match<Microsoft.EntityFrameworkCore.Metadata.IIndex>(i => i.IsUnique && i.GetFilter() == "[ProviderTransactionId] IS NOT NULL");
+        indexes.Single(i => i.GetDatabaseName() == "IX_Payments_OneOpenPerBooking")
+            .Should().Match<Microsoft.EntityFrameworkCore.Metadata.IIndex>(i => i.IsUnique && i.GetFilter() == "[Status] IN ('Initiated', 'Pending', 'VerificationFailed')");
+        payment.GetCheckConstraints().Select(c => c.Name).Should().BeEquivalentTo("CK_Payments_AmountPositive", "CK_Payments_RefundedWithinAmount");
+        payment.FindProperty("ConcurrencyStamp")!.IsConcurrencyToken.Should().BeTrue();
+        payment.GetForeignKeys().Single().DeleteBehavior.Should().Be(DeleteBehavior.Restrict, "a booking's payments are evidence");
     }
 }
