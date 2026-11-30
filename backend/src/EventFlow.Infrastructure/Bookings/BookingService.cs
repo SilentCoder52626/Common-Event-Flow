@@ -175,45 +175,6 @@ public sealed class BookingService : IBookingService
         return await DetailAsync(booking, cancellationToken);
     }
 
-    public async Task<BookingDetailView> CancelMineAsync(Guid userId, Guid bookingId, string? reason, CancellationToken cancellationToken)
-    {
-        Booking? cancelled = null;
-        try
-        {
-            await _transactions.InTransactionAsync(async ct =>
-            {
-                _db.ChangeTracker.Clear(); // a retried attempt starts clean
-                var booking = await LoadMineAsync(userId, bookingId, tracked: true, ct);
-                var transition = booking.Cancel(_clock.GetUtcNow(), BookingActor.Attendee, userId, reason);
-                await _db.SaveChangesAsync(ct); // version check: fails if the booking changed meanwhile
-
-                var lines = booking.Items.Select(i => new CapacityLine(i.TicketTypeId, i.EventSlotId, i.Quantity)).ToList();
-                switch (transition.Effect)
-                {
-                    case InventoryEffect.ReleaseReserved:
-                        await _inventory.ReleaseReservationAsync(booking.EventId, lines, booking.Id, booking.PublicBookingNumber, ct);
-                        break;
-                    case InventoryEffect.ReleaseConfirmed:
-                        await _inventory.ReleaseConfirmedAsync(booking.EventId, lines, booking.Id, booking.PublicBookingNumber, ct);
-                        break;
-                }
-                cancelled = booking;
-                return true;
-            }, cancellationToken);
-        }
-        catch (DbUpdateConcurrencyException)
-        {
-            _db.ChangeTracker.Clear();
-            throw new DomainException(
-                ErrorCodes.StaleVersion, "This booking was just updated (for example, paid or expired). Reload it and try again.",
-                ErrorType.Conflict);
-        }
-
-        _logger.LogInformation(
-            "Booking {BookingNumber} ({BookingId}) cancelled by its attendee", cancelled!.PublicBookingNumber, cancelled.Id);
-        return await DetailAsync(cancelled, cancellationToken);
-    }
-
     /// <summary>The user's own booking with everything a detail view needs; anyone else's answers like a missing one.</summary>
     private async Task<Booking> LoadMineAsync(Guid userId, Guid bookingId, bool tracked, CancellationToken cancellationToken)
     {

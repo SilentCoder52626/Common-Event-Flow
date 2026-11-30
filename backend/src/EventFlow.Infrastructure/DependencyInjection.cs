@@ -146,6 +146,7 @@ public static class DependencyInjection
         services.AddScoped<IInventoryReservationService, InventoryReservationService>();
         services.AddScoped<IBookingService, BookingService>();
         services.AddScoped<IReservationExpiryService, ReservationExpiryService>();
+        services.AddScoped<IBookingCancellationService, BookingCancellationService>();
         // Payment adapters register themselves as IPaymentProvider (simulated: Phase 6.2, eSewa: 6.5).
         services.AddSingleton<IPaymentProviderRegistry, PaymentProviderRegistry>();
         services.AddSingleton<SimulatedPaymentProvider>();
@@ -155,6 +156,7 @@ public static class DependencyInjection
             client.Timeout = TimeSpan.FromSeconds(sp.GetRequiredService<IOptions<PaymentOptions>>().Value.Esewa.TimeoutSeconds));
         services.AddSingleton<IPaymentProvider, EsewaPaymentProvider>();
         services.AddScoped<IRefundService, RefundService>();
+        services.AddScoped<IRefundManagementService, RefundManagementService>();
         services.AddScoped<IPaymentProcessor, PaymentProcessor>();
         services.AddScoped<IPaymentService, PaymentService>();
         services.AddScoped<IPaymentCallbackHandler, PaymentCallbackHandler>();

@@ -14,6 +14,9 @@ public enum EventOperation
     ViewAttendees,
     CheckIn,
     ViewFinancials,
+
+    /// <summary>Cancel bookings and refund payments (FR-BKG-17, FR-PAY-13).</summary>
+    ManageBookings,
 }
 
 /// <summary>

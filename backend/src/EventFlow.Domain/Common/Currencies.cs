@@ -30,6 +30,16 @@ public static class Currencies
     public static decimal Round(decimal amount, string code) =>
         decimal.Round(amount, DecimalsOf(code), MidpointRounding.AwayFromZero);
 
+    /// <summary>
+    /// Rounds down to the currency's smallest unit (NPR 333.339 → 333.33), for amounts the platform
+    /// pays out under a percentage rule, so it never gives back more than the rule allows.
+    /// </summary>
+    public static decimal RoundDown(decimal amount, string code)
+    {
+        var factor = (decimal)Math.Pow(10, DecimalsOf(code));
+        return decimal.Floor(amount * factor) / factor;
+    }
+
     /// <summary>True when <paramref name="amount"/> has no more decimals than the currency allows.</summary>
     public static bool FitsMinorUnits(decimal amount, string code) => decimal.Round(amount, DecimalsOf(code)) == amount;
 }

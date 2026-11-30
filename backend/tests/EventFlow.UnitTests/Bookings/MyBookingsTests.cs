@@ -3,6 +3,7 @@ using EventFlow.Application.Catalog;
 using EventFlow.Application.Common;
 using EventFlow.Application.Inventory;
 using EventFlow.Application.Organizers;
+using EventFlow.Application.Payments;
 using EventFlow.Domain.Bookings;
 using EventFlow.Domain.Catalog;
 using EventFlow.Domain.Common.Errors;
@@ -10,6 +11,7 @@ using EventFlow.Domain.Inventory;
 using EventFlow.Domain.Organizers;
 using EventFlow.Infrastructure.Bookings;
 using EventFlow.Infrastructure.Inventory;
+using EventFlow.Infrastructure.Payments;
 using EventFlow.Infrastructure.Persistence;
 using EventFlow.UnitTests.Catalog;
 using EventFlow.UnitTests.Inventory;
@@ -46,6 +48,17 @@ public sealed class MyBookingsTests : IAsyncDisposable
         return new BookingService(
             Db, _host.Get<IBookingPricingService>(), inventory, Store, _host.Clock,
             Options.Create(new BookingOptions()), NullLogger<BookingService>.Instance);
+    }
+
+    /// <summary>Cancelling, with no payment providers (these bookings are free or unpaid).</summary>
+    private BookingCancellationService Cancellations()
+    {
+        var bookings = Bookings();
+        var registry = new PaymentProviderRegistry([], Options.Create(new PaymentOptions()), new TestHostEnvironment());
+        return new BookingCancellationService(Db, bookings,
+            new InventoryReservationService(Db, Store, _host.Clock, NullLogger<InventoryReservationService>.Instance), Store,
+            new RefundService(Db, registry, _host.Clock, NullLogger<RefundService>.Instance),
+            _host.Get<IEventAccessGuard>(), _host.Get<IAuditTrail>(), _host.Clock, NullLogger<BookingCancellationService>.Instance);
     }
 
     /// <summary>A published hybrid event on 20 March 2027 (18:00 Kathmandu) with one ticket at the given price.</summary>
@@ -114,7 +127,7 @@ public sealed class MyBookingsTests : IAsyncDisposable
 
         (await RefusedAsync(() => Bookings().GetMineAsync(_bikash, booking.Id, None))).Code.Should().Be(ErrorCodes.NotFound);
         (await RefusedAsync(() => Bookings().GetMineAsync(_asha, Guid.NewGuid(), None))).Code.Should().Be(ErrorCodes.NotFound);
-        (await RefusedAsync(() => Bookings().CancelMineAsync(_bikash, booking.Id, null, None))).Code.Should().Be(ErrorCodes.NotFound);
+        (await RefusedAsync(() => Cancellations().CancelMineAsync(_bikash, booking.Id, null, None))).Code.Should().Be(ErrorCodes.NotFound);
         (await Db.Bookings.AsNoTracking().SingleAsync()).Status.Should().Be(BookingStatus.Confirmed);
     }
 
@@ -157,7 +170,7 @@ public sealed class MyBookingsTests : IAsyncDisposable
         var (e, ticket) = await EventAsync(price: 500m);
         var booking = await BookAsync(_asha, e, ticket, 3);
 
-        var detail = await Bookings().CancelMineAsync(_asha, booking.Id, "  Changed my plans.  ", None);
+        var detail = await Cancellations().CancelMineAsync(_asha, booking.Id, "  Changed my plans.  ", None);
 
         detail.Booking.Status.Should().Be(BookingStatus.Cancelled);
         detail.CancellationReason.Should().Be("Changed my plans.");
@@ -174,7 +187,7 @@ public sealed class MyBookingsTests : IAsyncDisposable
         var (e, ticket) = await EventAsync();
         var booking = await BookAsync(_asha, e, ticket, 2);
 
-        await Bookings().CancelMineAsync(_asha, booking.Id, null, None);
+        await Cancellations().CancelMineAsync(_asha, booking.Id, null, None);
 
         (await TicketAsync(ticket)).Should().Be(new InventoryCounts(20, 0, 0));
         Store.Calls.Should().OnlyContain(c => c.Movement == InventoryMovement.ReleaseConfirmed);
@@ -189,7 +202,7 @@ public sealed class MyBookingsTests : IAsyncDisposable
         _host.Clock.Now = detail.Policy.CancelUntilUtc!.Value.AddMinutes(1);
 
         (await Bookings().GetMineAsync(_asha, booking.Id, None)).Policy.CanCancelNow.Should().BeFalse();
-        (await RefusedAsync(() => Bookings().CancelMineAsync(_asha, booking.Id, null, None))).Code.Should().Be(ErrorCodes.BookingNotCancellable);
+        (await RefusedAsync(() => Cancellations().CancelMineAsync(_asha, booking.Id, null, None))).Code.Should().Be(ErrorCodes.BookingNotCancellable);
 
         (await Db.Bookings.AsNoTracking().SingleAsync()).Status.Should().Be(BookingStatus.Confirmed);
         (await TicketAsync(ticket)).Should().Be(new InventoryCounts(20, 0, 2));
@@ -204,7 +217,7 @@ public sealed class MyBookingsTests : IAsyncDisposable
         await _host.Get<IEventPolicyService>().UpdateAsync(_organizer, e, 2, new PolicyDetails(false, null, 0, true, true, null), None);
 
         (await Bookings().GetMineAsync(_asha, booking.Id, None)).Policy.CanCancelNow.Should().BeTrue();
-        await Bookings().CancelMineAsync(_asha, booking.Id, null, None);
+        await Cancellations().CancelMineAsync(_asha, booking.Id, null, None);
 
         (await TicketAsync(ticket)).Should().Be(new InventoryCounts(20, 0, 2), "this booking's policy keeps cancelled places off sale");
     }
@@ -214,9 +227,9 @@ public sealed class MyBookingsTests : IAsyncDisposable
     {
         var (e, ticket) = await EventAsync();
         var booking = await BookAsync(_asha, e, ticket);
-        await Bookings().CancelMineAsync(_asha, booking.Id, null, None);
+        await Cancellations().CancelMineAsync(_asha, booking.Id, null, None);
 
-        (await RefusedAsync(() => Bookings().CancelMineAsync(_asha, booking.Id, null, None))).Code.Should().Be(ErrorCodes.InvalidStatusTransition);
+        (await RefusedAsync(() => Cancellations().CancelMineAsync(_asha, booking.Id, null, None))).Code.Should().Be(ErrorCodes.InvalidStatusTransition);
         (await TicketAsync(ticket)).Should().Be(new InventoryCounts(20, 0, 0), "released once");
     }
 }

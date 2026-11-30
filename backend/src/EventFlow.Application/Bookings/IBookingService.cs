@@ -32,13 +32,6 @@ public interface IBookingService
 
     /// <summary>One of the user's bookings with its event, policy and history. NOT_FOUND for anyone else's (FR-BKG-10/11).</summary>
     Task<BookingDetailView> GetMineAsync(Guid userId, Guid bookingId, CancellationToken cancellationToken);
-
-    /// <summary>
-    /// The attendee cancels their booking (FR-BKG-16): always possible before it is paid; once
-    /// confirmed, only as the booking's policy allows (BOOKING_NOT_CANCELLABLE otherwise). Places go
-    /// back on sale when the policy says so. Refunds, if due, are the payment's business (Phase 6).
-    /// </summary>
-    Task<BookingDetailView> CancelMineAsync(Guid userId, Guid bookingId, string? reason, CancellationToken cancellationToken);
 }
 
 /// <summary>A row of "My bookings".</summary>

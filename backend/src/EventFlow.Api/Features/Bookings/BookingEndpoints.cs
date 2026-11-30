@@ -307,12 +307,12 @@ public sealed class GetMyBookingEndpoint : Endpoint<BookingRequest, BookingDetai
 /// <summary>Cancel one of my bookings (FR-BKG-16).</summary>
 public sealed class CancelMyBookingEndpoint : Endpoint<CancelBookingRequest, BookingDetailResponse>
 {
-    private readonly IBookingService _bookings;
+    private readonly IBookingCancellationService _cancellations;
     private readonly ICurrentUser _currentUser;
 
-    public CancelMyBookingEndpoint(IBookingService bookings, ICurrentUser currentUser)
+    public CancelMyBookingEndpoint(IBookingCancellationService cancellations, ICurrentUser currentUser)
     {
-        _bookings = bookings;
+        _cancellations = cancellations;
         _currentUser = currentUser;
     }
 
@@ -331,11 +331,12 @@ public sealed class CancelMyBookingEndpoint : Endpoint<CancelBookingRequest, Boo
             s.Description =
                 "Before payment: always. Once confirmed: as the booking's policy allows, else 422 BOOKING_NOT_CANCELLABLE. " +
                 "Places go back on sale when the policy says so. Already cancelled or expired: 409 INVALID_STATUS_TRANSITION. " +
-                "Changed meanwhile (e.g. just paid): 409 STALE_VERSION. Refunds follow in the payment phase.";
+                "Changed meanwhile (e.g. just paid): 409 STALE_VERSION. A paid booking is refunded the policy's percentage of what " +
+                "was paid (rounded down); the refund is sent to the payment provider and shows on GET /payments/{id}/refunds.";
         });
     }
 
     public override async Task HandleAsync(CancelBookingRequest req, CancellationToken ct) =>
         await Send.OkAsync(BookingDetailResponse.From(
-            await _bookings.CancelMineAsync(_currentUser.RequireUserId(), req.BookingId, req.Reason, ct)), ct);
+            await _cancellations.CancelMineAsync(_currentUser.RequireUserId(), req.BookingId, req.Reason, ct)), ct);
 }
