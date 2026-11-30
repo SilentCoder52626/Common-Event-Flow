@@ -93,7 +93,8 @@ public sealed class PaymentFlowTests : IAsyncDisposable
         var registry = new PaymentProviderRegistry([gateway, _other],
             Options.Create(new PaymentOptions { EnabledProviders = enabled.Length == 0 ? ["simulated", "otherpay"] : [.. enabled] }),
             new Env("Development"));
-        var processor = new PaymentProcessor(Db, inventory, Store, _host.Clock, NullLogger<PaymentProcessor>.Instance);
+        var refunds = new RefundService(Db, registry, _host.Clock, NullLogger<RefundService>.Instance);
+        var processor = new PaymentProcessor(Db, inventory, Store, refunds, _host.Clock, NullLogger<PaymentProcessor>.Instance);
         var service = new PaymentService(Db, registry, processor, _host.Clock,
             Options.Create(new AppUrlOptions { WebBaseUrl = "https://events.example.test" }), NullLogger<PaymentService>.Instance);
         return (service, gateway);
@@ -314,7 +315,7 @@ public sealed class PaymentFlowTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task Money_after_the_hold_ended_is_recorded_and_the_booking_goes_to_review()
+    public async Task Money_after_the_hold_ended_takes_the_places_again_when_they_are_still_free()
     {
         await SetUpAsync();
         var booking = await BookAsync();
@@ -328,11 +329,12 @@ public sealed class PaymentFlowTests : IAsyncDisposable
             new InventoryReservationService(Db, Store, _host.Clock, NullLogger<InventoryReservationService>.Instance),
             Store, _host.Clock, NullLogger<ReservationExpiryService>.Instance);
         (await expiry.ExpireDueAsync(10, None)).Should().Be(1);
+        (await TicketAsync()).Should().Be(new InventoryCounts(20, 0, 0));
 
         var verified = await payments.VerifyMineAsync(_attendee, payment.Id, None);
 
-        verified.Should().Match<PaymentView>(p => p.Status == PaymentStatus.Succeeded && p.BookingStatus == BookingStatus.PaymentReview);
-        (await TicketAsync()).Should().Be(new InventoryCounts(20, 0, 0), "the places went back on sale; Phase 6.4 decides between taking them again and refunding");
+        verified.Should().Match<PaymentView>(p => p.Status == PaymentStatus.Succeeded && p.BookingStatus == BookingStatus.Confirmed);
+        (await TicketAsync()).Should().Be(new InventoryCounts(20, 0, 2), "the places were taken again and confirmed");
     }
 
     [Fact]

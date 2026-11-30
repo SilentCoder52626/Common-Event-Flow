@@ -63,6 +63,8 @@ public sealed class AppDbContext
 
     public DbSet<PaymentCallbackLog> PaymentCallbackLog => Set<PaymentCallbackLog>();
 
+    public DbSet<Refund> Refunds => Set<Refund>();
+
     public DbSet<TicketType> TicketTypes => Set<TicketType>();
 
     public DbSet<EventSlot> EventSlots => Set<EventSlot>();

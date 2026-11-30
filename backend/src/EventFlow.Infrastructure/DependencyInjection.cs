@@ -151,6 +151,7 @@ public static class DependencyInjection
         services.AddSingleton<SimulatedPaymentProvider>();
         services.AddSingleton<IPaymentProvider>(sp => sp.GetRequiredService<SimulatedPaymentProvider>());
         services.AddSingleton<ISimulatedGateway>(sp => sp.GetRequiredService<SimulatedPaymentProvider>());
+        services.AddScoped<IRefundService, RefundService>();
         services.AddScoped<IPaymentProcessor, PaymentProcessor>();
         services.AddScoped<IPaymentService, PaymentService>();
         services.AddScoped<IPaymentCallbackHandler, PaymentCallbackHandler>();

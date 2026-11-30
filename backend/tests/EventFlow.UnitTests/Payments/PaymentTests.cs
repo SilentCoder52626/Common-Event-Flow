@@ -31,7 +31,7 @@ public class PaymentTests
             "Pending->Succeeded", "Pending->Failed", "Pending->Cancelled", "Pending->VerificationFailed", "Pending->ReconciliationRequired",
             "VerificationFailed->Pending", "VerificationFailed->Succeeded", "VerificationFailed->Failed", "VerificationFailed->Cancelled", "VerificationFailed->ReconciliationRequired",
             "Succeeded->RefundPending", "Succeeded->ReconciliationRequired",
-            "RefundPending->Succeeded", "RefundPending->PartiallyRefunded", "RefundPending->Refunded",
+            "RefundPending->Succeeded", "RefundPending->PartiallyRefunded", "RefundPending->Refunded", "RefundPending->ReconciliationRequired",
             "PartiallyRefunded->RefundPending",
             "ReconciliationRequired->Succeeded", "ReconciliationRequired->Failed", "ReconciliationRequired->RefundPending",
             "Failed->ReconciliationRequired", "Cancelled->ReconciliationRequired");

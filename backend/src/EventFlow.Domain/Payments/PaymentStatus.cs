@@ -77,7 +77,7 @@ public enum BookingAction
 /// <item>Pending → Succeeded, Failed, Cancelled, VerificationFailed, ReconciliationRequired.</item>
 /// <item>VerificationFailed → Pending, Succeeded, Failed, Cancelled, ReconciliationRequired (verification retried).</item>
 /// <item>Succeeded → RefundPending, ReconciliationRequired.</item>
-/// <item>RefundPending → Succeeded or PartiallyRefunded (refund failed: back to where it was), PartiallyRefunded, Refunded.</item>
+/// <item>RefundPending → Succeeded, PartiallyRefunded or ReconciliationRequired (refund failed: back to where it was), PartiallyRefunded, Refunded.</item>
 /// <item>PartiallyRefunded → RefundPending.</item>
 /// <item>ReconciliationRequired → Succeeded, Failed, RefundPending (resolved by a person).</item>
 /// </list>
@@ -102,7 +102,8 @@ public static class PaymentStatusRules
             PaymentStatus.ReconciliationRequired,
         ],
         [PaymentStatus.Succeeded] = [PaymentStatus.RefundPending, PaymentStatus.ReconciliationRequired],
-        [PaymentStatus.RefundPending] = [PaymentStatus.Succeeded, PaymentStatus.PartiallyRefunded, PaymentStatus.Refunded],
+        [PaymentStatus.RefundPending] =
+            [PaymentStatus.Succeeded, PaymentStatus.PartiallyRefunded, PaymentStatus.Refunded, PaymentStatus.ReconciliationRequired],
         [PaymentStatus.PartiallyRefunded] = [PaymentStatus.RefundPending],
         [PaymentStatus.ReconciliationRequired] = [PaymentStatus.Succeeded, PaymentStatus.Failed, PaymentStatus.RefundPending],
         [PaymentStatus.Failed] = [PaymentStatus.ReconciliationRequired],

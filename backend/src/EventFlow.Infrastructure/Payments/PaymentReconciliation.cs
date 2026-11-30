@@ -21,15 +21,18 @@ public sealed class PaymentReconciliation : IPaymentReconciliation
     private readonly AppDbContext _db;
     private readonly IPaymentProviderRegistry _providers;
     private readonly IPaymentProcessor _processor;
+    private readonly IRefundService _refunds;
     private readonly TimeProvider _clock;
     private readonly ILogger<PaymentReconciliation> _logger;
 
     public PaymentReconciliation(
-        AppDbContext db, IPaymentProviderRegistry providers, IPaymentProcessor processor, TimeProvider clock, ILogger<PaymentReconciliation> logger)
+        AppDbContext db, IPaymentProviderRegistry providers, IPaymentProcessor processor, IRefundService refunds, TimeProvider clock,
+        ILogger<PaymentReconciliation> logger)
     {
         _db = db;
         _providers = providers;
         _processor = processor;
+        _refunds = refunds;
         _clock = clock;
         _logger = logger;
     }
@@ -73,6 +76,8 @@ public sealed class PaymentReconciliation : IPaymentReconciliation
                 await MarkCheckedAsync(p.Id, now, cancellationToken);
             }
         }
+        // Refunds that could not reach their provider, or are still being processed there, move on too.
+        await _refunds.ProgressInFlightAsync(batchSize, cancellationToken);
         return due.Count;
     }
 

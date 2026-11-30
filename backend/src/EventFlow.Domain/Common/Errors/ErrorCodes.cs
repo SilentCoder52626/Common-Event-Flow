@@ -72,6 +72,7 @@ public static class ErrorCodes
     public const string PaymentVerificationFailed = "PAYMENT_VERIFICATION_FAILED";
     public const string PaymentProviderUnavailable = "PAYMENT_PROVIDER_UNAVAILABLE";
     public const string PaymentNotAllowed = "PAYMENT_NOT_ALLOWED";
+    public const string RefundNotAllowed = "REFUND_NOT_ALLOWED";
 
     // Check-in
     public const string TicketAlreadyCheckedIn = "TICKET_ALREADY_CHECKED_IN";

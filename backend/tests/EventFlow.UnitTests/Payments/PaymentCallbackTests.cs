@@ -93,12 +93,13 @@ public sealed class PaymentCallbackTests : IAsyncDisposable
         var inventory = new InventoryReservationService(Db, store, _host.Clock, NullLogger<InventoryReservationService>.Instance);
         var registry = new PaymentProviderRegistry([_provider],
             Options.Create(new PaymentOptions { EnabledProviders = enabled.Length == 0 ? ["simulated"] : [.. enabled] }), new Env());
-        var processor = new PaymentProcessor(Db, inventory, store, _host.Clock, NullLogger<PaymentProcessor>.Instance);
+        var refunds = new RefundService(Db, registry, _host.Clock, NullLogger<RefundService>.Instance);
+        var processor = new PaymentProcessor(Db, inventory, store, refunds, _host.Clock, NullLogger<PaymentProcessor>.Instance);
         return new Services(
             new PaymentService(Db, registry, processor, _host.Clock,
                 Options.Create(new AppUrlOptions { WebBaseUrl = "https://events.example.test" }), NullLogger<PaymentService>.Instance),
             new PaymentCallbackHandler(Db, registry, processor, _host.Clock, NullLogger<PaymentCallbackHandler>.Instance),
-            new PaymentReconciliation(Db, registry, processor, _host.Clock, NullLogger<PaymentReconciliation>.Instance));
+            new PaymentReconciliation(Db, registry, processor, refunds, _host.Clock, NullLogger<PaymentReconciliation>.Instance));
     }
 
     private async Task SetUpAsync()

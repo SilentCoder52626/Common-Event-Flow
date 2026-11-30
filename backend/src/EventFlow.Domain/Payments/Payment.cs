@@ -55,6 +55,9 @@ public sealed class Payment : AuditableEntity, IConcurrencyStamped
     /// <summary>When the re-check job last asked the provider about this payment.</summary>
     public DateTimeOffset? LastCheckedAtUtc { get; private set; }
 
+    /// <summary>The status a refund in progress returns to if it fails.</summary>
+    public PaymentStatus? StatusBeforeRefund { get; private set; }
+
     /// <summary>Refunded so far (partial refunds add up, FR-PAY-15).</summary>
     public decimal RefundedAmount { get; private set; }
 
@@ -146,6 +149,69 @@ public sealed class Payment : AuditableEntity, IConcurrencyStamped
         if (!string.IsNullOrWhiteSpace(providerReference) && ProviderTransactionId is null)
         {
             ProviderTransactionId = Clip(providerReference.Trim(), ProviderTransactionIdMaxLength);
+        }
+    }
+
+    /// <summary>What can still be refunded: paid, minus refunded so far.</summary>
+    public decimal Refundable => PaymentStatusRules.MoneyReceived(Status) || Status == PaymentStatus.ReconciliationRequired
+        ? Amount - RefundedAmount
+        : 0m;
+
+    /// <summary>
+    /// Starts giving money back (FR-PAY-13..15): all or part of what is left, one refund at a time. The
+    /// payment shows RefundPending until <see cref="CompleteRefund"/>.
+    /// </summary>
+    public Refund RequestRefund(decimal amount, string reason, BookingActor requestedBy, DateTimeOffset now)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(reason);
+        if (Status is not (PaymentStatus.Succeeded or PaymentStatus.PartiallyRefunded or PaymentStatus.ReconciliationRequired))
+        {
+            throw new DomainException(
+                ErrorCodes.RefundNotAllowed,
+                Status == PaymentStatus.RefundPending ? "A refund for this payment is already in progress." : "Nothing was paid that could be refunded.",
+                ErrorType.Conflict);
+        }
+        if (amount <= 0m || amount > Refundable || (Currencies.IsKnown(CurrencyCode) && !Currencies.FitsMinorUnits(amount, CurrencyCode)))
+        {
+            throw new DomainException(
+                ErrorCodes.RefundNotAllowed,
+                $"Refund between 0 and {Money(Refundable)} {CurrencyCode}.",
+                ErrorType.Validation,
+                new Dictionary<string, string[]> { ["amount"] = [$"At most {Money(Refundable)} {CurrencyCode} can be refunded."] });
+        }
+        StatusBeforeRefund = Status;
+        Status = PaymentStatus.RefundPending;
+        return new Refund(this, amount, reason.Trim(), requestedBy, now);
+    }
+
+    /// <summary>
+    /// The provider finished the refund. Success adds it to what was refunded (fully or partly refunded);
+    /// failure puts the payment back as it was, for a person or a retry.
+    /// </summary>
+    public void CompleteRefund(Refund refund, bool succeeded, string? providerReference, string? failureMessage, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(refund);
+        if (refund.PaymentId != Id)
+        {
+            throw new InvalidOperationException("The refund belongs to another payment.");
+        }
+        if (Status != PaymentStatus.RefundPending)
+        {
+            throw new DomainException(ErrorCodes.InvalidStatusTransition, "No refund is in progress for this payment.", ErrorType.Conflict);
+        }
+        if (succeeded)
+        {
+            refund.Succeed(providerReference, now);
+            RefundedAmount += refund.Amount;
+            Status = RefundedAmount >= Amount ? PaymentStatus.Refunded : PaymentStatus.PartiallyRefunded;
+        }
+        else
+        {
+            refund.Fail(failureMessage, now);
+            // Back to where it was: paid (fully or partly refunded before), or waiting for a person.
+            Status = RefundedAmount > 0m ? PaymentStatus.PartiallyRefunded
+                : StatusBeforeRefund == PaymentStatus.ReconciliationRequired ? PaymentStatus.ReconciliationRequired
+                : PaymentStatus.Succeeded;
         }
     }
 
