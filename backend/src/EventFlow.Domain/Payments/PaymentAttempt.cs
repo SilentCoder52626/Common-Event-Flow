@@ -8,6 +8,7 @@ public sealed class PaymentAttempt
 {
     public const int IdempotencyKeyMaxLength = 100;
     public const int ReferenceMaxLength = 200;
+    public const int RedirectUrlMaxLength = 2000;
 
     private PaymentAttempt()
     {
@@ -42,12 +43,36 @@ public sealed class PaymentAttempt
 
     public PaymentAttemptStatus Status { get; private set; }
 
+    /// <summary>Where the payer was sent, so a retried request returns the same place (no second provider session).</summary>
+    public string? RedirectUrl { get; private set; }
+
+    /// <summary>"GET", or "POST" with <see cref="RedirectFieldsJson"/> as the form (e.g. eSewa).</summary>
+    public string? RedirectMethod { get; private set; }
+
+    /// <summary>Form fields for a POST redirect, as JSON. Only what the payer's browser sends to the provider anyway.</summary>
+    public string? RedirectFieldsJson { get; private set; }
+
+    public bool HasRedirect => RedirectUrl is not null;
+
     public DateTimeOffset CreatedAtUtc { get; private set; }
 
     public void RecordRequest(string? requestReference, string? providerResponseReference)
     {
         RequestReference = Clip(requestReference);
         ProviderResponseReference = Clip(providerResponseReference);
+    }
+
+    /// <summary>Remembers the provider's answer to starting this attempt.</summary>
+    public void RecordRedirect(string redirectUrl, string method, string? fieldsJson)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(redirectUrl);
+        if (redirectUrl.Length > RedirectUrlMaxLength)
+        {
+            throw new ArgumentException("Redirect URL is too long.", nameof(redirectUrl));
+        }
+        RedirectUrl = redirectUrl;
+        RedirectMethod = method.ToUpperInvariant();
+        RedirectFieldsJson = fieldsJson;
     }
 
     public void Complete(bool succeeded) => Status = succeeded ? PaymentAttemptStatus.Succeeded : PaymentAttemptStatus.Failed;

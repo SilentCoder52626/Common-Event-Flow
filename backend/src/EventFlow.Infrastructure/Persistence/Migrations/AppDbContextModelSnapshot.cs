@@ -1316,6 +1316,18 @@ namespace EventFlow.Infrastructure.Persistence.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
 
+                    b.Property<string>("RedirectFieldsJson")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("RedirectMethod")
+                        .HasMaxLength(10)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(10)");
+
+                    b.Property<string>("RedirectUrl")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
                     b.Property<string>("RequestReference")
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");

@@ -147,6 +147,19 @@ public sealed class Payment : AuditableEntity, IConcurrencyStamped
     }
 
     /// <summary>
+    /// The payer switched to another provider (or this attempt was otherwise given up) before paying.
+    /// If money arrives here after all, <see cref="ApplyOutcome"/> sends it to reconciliation.
+    /// </summary>
+    public void Abandon(string reason)
+    {
+        if (!PaymentStatusRules.IsOpen(Status))
+        {
+            throw new DomainException(ErrorCodes.InvalidStatusTransition, "Only an open payment can be abandoned.", ErrorType.Conflict);
+        }
+        Fail(PaymentStatus.Cancelled, "ABANDONED", reason);
+    }
+
+    /// <summary>
     /// Applies a verified provider answer (FR-PAY-06..08, FR-PAY-11). Success is accepted only when the
     /// reference, amount and currency all match; anything else that claims money was paid goes to
     /// reconciliation, so money is never lost silently and a booking is never confirmed on a mismatch.
@@ -187,8 +200,8 @@ public sealed class Payment : AuditableEntity, IConcurrencyStamped
                 if (outcome.Amount != Amount || !string.Equals(outcome.CurrencyCode, CurrencyCode, StringComparison.OrdinalIgnoreCase))
                 {
                     Fail(PaymentStatus.ReconciliationRequired, "AMOUNT_MISMATCH",
-                        $"The provider reports {outcome.Amount?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "no amount"} " +
-                        $"{outcome.CurrencyCode ?? ""} paid; {Amount.ToString(System.Globalization.CultureInfo.InvariantCulture)} {CurrencyCode} was due.");
+                        $"The provider reports {(outcome.Amount is { } paid ? $"{Money(paid)} {outcome.CurrencyCode}" : "no amount")} paid; " +
+                        $"{Money(Amount)} {CurrencyCode} was due.");
                     return new PaymentUpdate(from, Status, BookingAction.Review);
                 }
                 if (Status is PaymentStatus.Failed or PaymentStatus.Cancelled)
@@ -250,6 +263,10 @@ public sealed class Payment : AuditableEntity, IConcurrencyStamped
         FailureCode = code is null ? null : Clip(code, FailureCodeMaxLength);
         FailureMessage = message is null ? null : Clip(message, FailureMessageMaxLength);
     }
+
+    /// <summary>"1000.00" for NPR, "1000" for JPY: the currency's own decimal places.</summary>
+    private string Money(decimal amount) =>
+        amount.ToString($"F{(Currencies.IsKnown(CurrencyCode) ? Currencies.DecimalsOf(CurrencyCode) : 2)}", System.Globalization.CultureInfo.InvariantCulture);
 
     private static string Clip(string value, int max) => value.Length <= max ? value : value[..max];
 }

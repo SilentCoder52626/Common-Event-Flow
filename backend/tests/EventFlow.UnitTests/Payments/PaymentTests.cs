@@ -145,6 +145,7 @@ public class PaymentTests
 
         update.Should().Be(new PaymentUpdate(PaymentStatus.Initiated, PaymentStatus.ReconciliationRequired, BookingAction.Review));
         payment.FailureCode.Should().Be("AMOUNT_MISMATCH");
+        payment.FailureMessage.Should().EndWith("1000.00 NPR was due.");
         payment.VerifiedAtUtc.Should().BeNull();
     }
 

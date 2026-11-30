@@ -15,6 +15,8 @@ internal sealed class PaymentAttemptConfiguration : IEntityTypeConfiguration<Pay
         builder.Property(a => a.IdempotencyKey).HasMaxLength(PaymentAttempt.IdempotencyKeyMaxLength).IsUnicode(false).IsRequired();
         builder.Property(a => a.RequestReference).HasMaxLength(PaymentAttempt.ReferenceMaxLength);
         builder.Property(a => a.ProviderResponseReference).HasMaxLength(PaymentAttempt.ReferenceMaxLength);
+        builder.Property(a => a.RedirectUrl).HasMaxLength(PaymentAttempt.RedirectUrlMaxLength);
+        builder.Property(a => a.RedirectMethod).HasMaxLength(10).IsUnicode(false);
 
         builder.HasIndex(a => new { a.PaymentId, a.AttemptNumber }).IsUnique();
         builder.HasIndex(a => new { a.PaymentId, a.IdempotencyKey }).IsUnique();

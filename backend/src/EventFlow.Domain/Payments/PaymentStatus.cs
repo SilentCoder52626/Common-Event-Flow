@@ -122,6 +122,10 @@ public static class PaymentStatusRules
     public static bool IsOpen(PaymentStatus status) =>
         status is PaymentStatus.Initiated or PaymentStatus.Pending or PaymentStatus.VerificationFailed;
 
+    /// <summary>The statuses in which money was received, for queries.</summary>
+    public static readonly PaymentStatus[] MoneyReceivedStatuses =
+        [PaymentStatus.Succeeded, PaymentStatus.RefundPending, PaymentStatus.PartiallyRefunded, PaymentStatus.Refunded];
+
     /// <summary>Money was received (even if some or all of it has since been refunded).</summary>
     public static bool MoneyReceived(PaymentStatus status) =>
         status is PaymentStatus.Succeeded or PaymentStatus.RefundPending or PaymentStatus.PartiallyRefunded or PaymentStatus.Refunded;

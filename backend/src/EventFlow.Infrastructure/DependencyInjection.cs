@@ -148,6 +148,11 @@ public static class DependencyInjection
         services.AddScoped<IReservationExpiryService, ReservationExpiryService>();
         // Payment adapters register themselves as IPaymentProvider (simulated: Phase 6.2).
         services.AddSingleton<IPaymentProviderRegistry, PaymentProviderRegistry>();
+        services.AddSingleton<SimulatedPaymentProvider>();
+        services.AddSingleton<IPaymentProvider>(sp => sp.GetRequiredService<SimulatedPaymentProvider>());
+        services.AddSingleton<ISimulatedGateway>(sp => sp.GetRequiredService<SimulatedPaymentProvider>());
+        services.AddScoped<IPaymentProcessor, PaymentProcessor>();
+        services.AddScoped<IPaymentService, PaymentService>();
         services.AddScoped<IEventAvailabilityService, EventAvailabilityService>();
         return services;
     }
