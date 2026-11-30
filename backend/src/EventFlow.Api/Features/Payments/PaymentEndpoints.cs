@@ -191,7 +191,8 @@ public sealed class SimulatedSessionRequest
     public string Reference { get; set; } = string.Empty;
 }
 
-public sealed record SimulatedSessionResponse(string Reference, string BookingNumber, decimal Amount, string CurrencyCode, string Status);
+/// <summary>ReturnUrl/CancelUrl: where the payer goes back to (the booking page), also once the session is finished.</summary>
+public sealed record SimulatedSessionResponse(string Reference, string BookingNumber, decimal Amount, string CurrencyCode, string Status, Uri ReturnUrl, Uri CancelUrl);
 
 public sealed class CompleteSimulatedRequest
 {
@@ -254,7 +255,7 @@ public sealed class GetSimulatedSessionEndpoint : Endpoint<SimulatedSessionReque
         await SimulatedGatewayAccess.EnsureAsync(_providers, _db, _currentUser.RequireUserId(), req.Reference, ct);
         var session = await _gateway.GetAsync(req.Reference, ct)
             ?? throw new DomainException(ErrorCodes.NotFound, "No simulated payment with this reference.", ErrorType.NotFound);
-        await Send.OkAsync(new SimulatedSessionResponse(session.MerchantReference, session.BookingNumber, session.Amount, session.CurrencyCode, session.Status), ct);
+        await Send.OkAsync(new SimulatedSessionResponse(session.MerchantReference, session.BookingNumber, session.Amount, session.CurrencyCode, session.Status, session.ReturnUrl, session.CancelUrl), ct);
     }
 }
 

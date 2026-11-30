@@ -13,6 +13,8 @@ import React, { useState } from 'react';
 import { ApiErrorAlert } from '~components/ApiErrorAlert/ApiErrorAlert';
 import { useMuiSnackbar } from '@/hooks/useMuiSnackbar';
 import { eventsQueryKeys } from '~features/events/api/eventsApi';
+import { formatMoney } from '~features/organizer/helpers/money';
+import { moneyReceived, policyRefund } from '~features/payments/helpers/payments';
 import { bookingKeys, bookingsApi } from '../api/bookingsApi';
 import type { BookingDetail } from '../types';
 
@@ -41,6 +43,15 @@ export const CancelBookingDialog: React.FC<{
         },
     });
     const unpaid = detail.booking.status === 'PendingPayment';
+    const paid = detail.payment && moneyReceived(detail.payment.status) ? detail.payment : null;
+    const refund = paid
+        ? policyRefund(
+              paid.amount,
+              paid.refundedAmount,
+              detail.policy.refundPercent,
+              paid.currencyCode,
+          )
+        : 0;
 
     return (
         <Dialog
@@ -61,6 +72,13 @@ export const CancelBookingDialog: React.FC<{
                             : `This event's policy: ${detail.policy.summary}`}{' '}
                         This cannot be undone.
                     </DialogContentText>
+                    {paid ? (
+                        <DialogContentText sx={{ fontWeight: 600, color: 'text.primary' }}>
+                            {refund > 0
+                                ? `You get ${formatMoney(refund, paid.currencyCode)} back, to the account you paid with.`
+                                : 'You will not get a refund.'}
+                        </DialogContentText>
+                    ) : null}
                     <TextField
                         label='Reason (optional)'
                         multiline

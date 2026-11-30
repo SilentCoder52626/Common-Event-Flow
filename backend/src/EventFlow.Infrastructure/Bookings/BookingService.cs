@@ -206,6 +206,17 @@ public sealed class BookingService : IBookingService
             _ => false,
         };
 
+        var payment = await _db.Payments.AsNoTracking()
+            .Where(p => p.BookingId == booking.Id)
+            .OrderByDescending(p => p.CreatedAtUtc)
+            .Select(p => new BookingPaymentView(p.Id, p.Provider, p.Status, p.Amount, p.RefundedAmount, p.CurrencyCode, p.FailureMessage, p.CreatedAtUtc))
+            .FirstOrDefaultAsync(cancellationToken);
+        var refunds = await _db.Refunds.AsNoTracking()
+            .Where(r => r.BookingId == booking.Id)
+            .OrderByDescending(r => r.RequestedAtUtc)
+            .Select(r => new BookingRefundView(r.Id, r.Amount, r.CurrencyCode, r.Status, r.RequestedAtUtc, r.CompletedAtUtc))
+            .ToListAsync(cancellationToken);
+
         return new BookingDetailView(
             BookingView.From(booking),
             new BookedEventView(
@@ -217,7 +228,9 @@ public sealed class BookingService : IBookingService
             booking.History.OrderBy(h => h.CreatedAtUtc)
                 .Select(h => new BookingStepView(h.OldStatus, h.NewStatus, h.Actor, h.Reason, h.CreatedAtUtc)).ToList(),
             booking.CancelledAtUtc,
-            booking.CancellationReason);
+            booking.CancellationReason,
+            payment,
+            refunds);
     }
 
     /// <summary>

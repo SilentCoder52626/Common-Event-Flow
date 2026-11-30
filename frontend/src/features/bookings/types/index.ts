@@ -1,3 +1,4 @@
+import type { PaymentStatus, RefundStatus } from '~features/payments/types';
 import type {
     EventInstant,
     EventMode,
@@ -146,6 +147,30 @@ export interface BookingDetail {
     }[];
     cancelledAtUtc: string | null;
     cancellationReason: string | null;
+    /** The latest payment, once one was started. */
+    payment: BookingPayment | null;
+    /** Newest first. */
+    refunds: BookingRefund[];
+}
+
+export interface BookingPayment {
+    id: string;
+    provider: string;
+    status: PaymentStatus;
+    amount: number;
+    refundedAmount: number;
+    currencyCode: string;
+    failureMessage: string | null;
+    createdAtUtc: string;
+}
+
+export interface BookingRefund {
+    id: string;
+    amount: number;
+    currencyCode: string;
+    status: RefundStatus;
+    requestedAtUtc: string;
+    completedAtUtc: string | null;
 }
 
 /** A row of GET /bookings. */

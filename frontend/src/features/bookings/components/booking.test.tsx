@@ -6,6 +6,8 @@ import { tokenStore } from '@/lib/tokenStore';
 import { renderApp } from '@/test/renderApp';
 import { eventsApi } from '~features/events/api/eventsApi';
 import { availability, publicEvent } from '~features/events/testing/fixtures';
+import { paymentsApi } from '~features/payments/api/paymentsApi';
+import { methods } from '~features/payments/testing/fixtures';
 import { bookingsApi } from '../api/bookingsApi';
 import { bookingDetail, bookingSummary, generalId, quote } from '../testing/fixtures';
 import type { PublicAttendeeForm } from '../types';
@@ -277,11 +279,13 @@ describe('a booking', () => {
             ),
         );
 
+        vi.spyOn(paymentsApi, 'methods').mockResolvedValue(methods());
+
         await renderApp('/bookings/booking-1', { signedIn: true });
 
         // Ten minutes by the server's clock (the device's own clock would say eleven).
         expect(await screen.findByRole('timer')).toHaveTextContent(/^(10:0\d|9:5\d)$/);
-        expect(screen.getByText(/Online payment is not available yet/)).toBeInTheDocument();
+        expect(await screen.findByRole('button', { name: /^Pay NPR/ })).toBeEnabled();
     });
 
     it('cancels after confirming, with an optional reason', async () => {

@@ -13,6 +13,11 @@ import type { Booking, BookingDetail, Quote } from '../types';
 import { CancelBookingDialog } from './CancelBookingDialog';
 import { OrderSummary } from './OrderSummary';
 import { TicketStub } from './TicketStub';
+import { BookingPaymentSummary } from '~features/payments/components/BookingPaymentSummary';
+import { PaymentReturnNotice } from '~features/payments/components/PaymentReturnNotice';
+import { PayPanel } from '~features/payments/components/PayPanel';
+import { isOpen, type PaymentReturnSearch } from '~features/payments/helpers/payments';
+import { usePaymentReturn } from '~features/payments/hooks/usePaymentReturn';
 
 const RouterLink = createLink(MuiLink);
 
@@ -105,7 +110,6 @@ const StatusPanel: React.FC<{ detail: BookingDetail }> = ({ detail }) => {
                     </Typography>
                     <Typography variant='body2'>
                         They are held until {formatEventDateTime(booking.expiresAtUtc ?? '', zone)}.
-                        Online payment is not available yet.
                     </Typography>
                 </Alert>
             );
@@ -172,23 +176,37 @@ const StatusPanel: React.FC<{ detail: BookingDetail }> = ({ detail }) => {
     }
 };
 
-const BookingDetails: React.FC<{ bookingId: string }> = ({ bookingId }) => {
+interface BookingDetailsProps {
+    bookingId: string;
+    paymentReturn: PaymentReturnSearch;
+    onDismissPaymentReturn: () => void;
+}
+
+const BookingDetails: React.FC<BookingDetailsProps> = ({
+    bookingId,
+    paymentReturn,
+    onDismissPaymentReturn,
+}) => {
     const [cancelling, setCancelling] = useState(false);
+    const returned = usePaymentReturn(paymentReturn.payment, bookingId);
     const { data: detail } = useSuspenseQuery({
         queryKey: bookingKeys.detail(bookingId),
         queryFn: () => bookingsApi.get(bookingId),
-        // Once a hold runs out, look again until the server has expired it.
         refetchInterval: (query) => {
-            const b = query.state.data?.booking;
-            return b?.status === 'PendingPayment' &&
-                b.expiresAtUtc &&
-                Date.parse(b.expiresAtUtc) <= serverClock.now()
-                ? 5000
-                : false;
+            const d = query.state.data;
+            const b = d?.booking;
+            if (b?.status !== 'PendingPayment') return false;
+            // Once a hold runs out, look again until the server has expired it.
+            if (b.expiresAtUtc && Date.parse(b.expiresAtUtc) <= serverClock.now()) return 5000;
+            // A payment is under way (perhaps in another tab): its result shows here by itself.
+            return d?.payment && isOpen(d.payment.status) ? 10_000 : false;
         },
     });
     const { booking, event, policy } = detail;
     const zone = event.timeZoneId;
+    const holdOver = useCountdown(
+        booking.status === 'PendingPayment' ? booking.expiresAtUtc : null,
+    ).expired;
     const itemName = (itemId: string): string =>
         booking.items.find((i) => i.id === itemId)?.description ?? '';
 
@@ -198,7 +216,39 @@ const BookingDetails: React.FC<{ bookingId: string }> = ({ bookingId }) => {
                 My bookings
             </RouterLink>
             <TicketStub detail={detail} />
+            {paymentReturn.payment ? (
+                <PaymentReturnNotice
+                    state={returned}
+                    cancelled={paymentReturn.cancelled === true}
+                    canPayAgain={booking.status === 'PendingPayment'}
+                    onDismiss={onDismissPaymentReturn}
+                />
+            ) : null}
             <StatusPanel detail={detail} />
+            {booking.status === 'PendingPayment' && !returned.waiting && !holdOver ? (
+                <QueryErrorBoundary fallbackTitle='Could not load the payment methods.'>
+                    <SuspenseLoader minHeight={160} label='Loading payment methods'>
+                        <PayPanel
+                            bookingId={booking.id}
+                            amount={booking.totalAmount}
+                            currencyCode={booking.currencyCode}
+                            unfinished={
+                                detail.payment &&
+                                isOpen(detail.payment.status) &&
+                                !paymentReturn.payment
+                                    ? {
+                                          provider: detail.payment.provider,
+                                          startedAtLabel: formatEventDateTime(
+                                              detail.payment.createdAtUtc,
+                                              zone,
+                                          ),
+                                      }
+                                    : null
+                            }
+                        />
+                    </SuspenseLoader>
+                </QueryErrorBoundary>
+            ) : null}
 
             <Box
                 sx={{
@@ -233,6 +283,18 @@ const BookingDetails: React.FC<{ bookingId: string }> = ({ bookingId }) => {
                     </Box>
                 </Section>
             </Box>
+
+            {detail.payment &&
+            (detail.payment.status !== 'Pending' || detail.refunds.length > 0) &&
+            booking.status !== 'PendingPayment' ? (
+                <Section title='Payment'>
+                    <BookingPaymentSummary
+                        payment={detail.payment}
+                        refunds={detail.refunds}
+                        timeZoneId={zone}
+                    />
+                </Section>
+            ) : null}
 
             <Divider />
             <Section title='Cancellation'>
@@ -291,10 +353,19 @@ const BookingDetails: React.FC<{ bookingId: string }> = ({ bookingId }) => {
 };
 
 /** One booking (FR-BKG-10/11): the ticket, what happens next, the details and what can still be done. */
-export const BookingPage: React.FC<{ bookingId: string }> = ({ bookingId }) => (
+export const BookingPage: React.FC<{
+    bookingId: string;
+    /** Set when a payment provider has just sent the payer back here. */
+    paymentReturn?: PaymentReturnSearch;
+    onDismissPaymentReturn?: () => void;
+}> = ({ bookingId, paymentReturn = {}, onDismissPaymentReturn = () => undefined }) => (
     <QueryErrorBoundary fallbackTitle='Could not load this booking.'>
         <SuspenseLoader minHeight={320} label='Loading booking'>
-            <BookingDetails bookingId={bookingId} />
+            <BookingDetails
+                bookingId={bookingId}
+                paymentReturn={paymentReturn}
+                onDismissPaymentReturn={onDismissPaymentReturn}
+            />
         </SuspenseLoader>
     </QueryErrorBoundary>
 );

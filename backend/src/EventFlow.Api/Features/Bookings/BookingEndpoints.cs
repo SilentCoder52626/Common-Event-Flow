@@ -7,6 +7,7 @@ using EventFlow.Application.Common;
 using EventFlow.Domain.Bookings;
 using EventFlow.Domain.Catalog;
 using EventFlow.Domain.Common.Errors;
+using EventFlow.Domain.Payments;
 using FastEndpoints;
 
 namespace EventFlow.Api.Features.Bookings;
@@ -214,7 +215,9 @@ public sealed record BookingDetailResponse(
     BookingPolicyResponse Policy,
     IReadOnlyList<BookingStepResponse> History,
     DateTimeOffset? CancelledAtUtc,
-    string? CancellationReason)
+    string? CancellationReason,
+    BookingPaymentResponse? Payment,
+    IReadOnlyList<BookingRefundResponse> Refunds)
 {
     public static BookingDetailResponse From(BookingDetailView v) => new(
         BookingResponse.From(v.Booking),
@@ -226,8 +229,24 @@ public sealed record BookingDetailResponse(
         new BookingPolicyResponse(v.Policy.Summary, v.Policy.RefundPercent, v.Policy.CanCancelNow, v.Policy.CancelUntilUtc),
         v.History.Select(h => new BookingStepResponse(h.From, h.To, h.By, h.Reason, h.AtUtc)).ToList(),
         v.CancelledAtUtc,
-        v.CancellationReason);
+        v.CancellationReason,
+        v.Payment is { } p
+            ? new BookingPaymentResponse(p.Id, p.Provider, p.Status, p.Amount, p.RefundedAmount, p.CurrencyCode, p.FailureMessage, p.CreatedAtUtc)
+            : null,
+        v.Refunds.Select(r => new BookingRefundResponse(r.Id, r.Amount, r.CurrencyCode, r.Status, r.RequestedAtUtc, r.CompletedAtUtc)).ToList());
 }
+
+public sealed record BookingPaymentResponse(
+    Guid Id,
+    string Provider,
+    PaymentStatus Status,
+    decimal Amount,
+    decimal RefundedAmount,
+    string CurrencyCode,
+    string? FailureMessage,
+    DateTimeOffset CreatedAtUtc);
+
+public sealed record BookingRefundResponse(Guid Id, decimal Amount, string CurrencyCode, RefundStatus Status, DateTimeOffset RequestedAtUtc, DateTimeOffset? CompletedAtUtc);
 
 public sealed class BookingRequest
 {

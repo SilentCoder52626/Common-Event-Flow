@@ -116,6 +116,8 @@ export const bookingDetail = (
     ],
     cancelledAtUtc: null,
     cancellationReason: null,
+    payment: null,
+    refunds: [],
     ...rest,
 });
 

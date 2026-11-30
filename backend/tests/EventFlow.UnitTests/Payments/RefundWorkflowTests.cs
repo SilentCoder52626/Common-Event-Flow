@@ -171,6 +171,9 @@ public sealed class RefundWorkflowTests : IAsyncDisposable
         var detail = await s.Cancellations.CancelMineAsync(_attendee, booking.Id, "Can't make it.", None);
 
         detail.Booking.Status.Should().Be(BookingStatus.Cancelled);
+        detail.Payment.Should().Match<BookingPaymentView>(p =>
+            p.Id == payment.Id && p.Status == PaymentStatus.PartiallyRefunded && p.RefundedAmount == 499.99m && p.Amount == 999.99m);
+        detail.Refunds.Should().ContainSingle().Which.Should().Match<BookingRefundView>(r => r.Amount == 499.99m && r.Status == RefundStatus.Succeeded);
         (await RefundsAsync()).Should().ContainSingle().Which.Should().Match<Refund>(r =>
             r.Amount == 499.99m && r.Status == RefundStatus.Succeeded && r.RequestedBy == BookingActor.Attendee && r.ProviderRefundReference == "SIMR-1");
         (await PaymentAsync(payment.Id)).Should().Match<Payment>(p => p.Status == PaymentStatus.PartiallyRefunded && p.RefundedAmount == 499.99m);

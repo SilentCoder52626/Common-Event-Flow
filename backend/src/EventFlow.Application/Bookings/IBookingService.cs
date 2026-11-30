@@ -2,6 +2,7 @@ using EventFlow.Application.Catalog;
 using EventFlow.Application.Common;
 using EventFlow.Domain.Bookings;
 using EventFlow.Domain.Catalog;
+using EventFlow.Domain.Payments;
 
 namespace EventFlow.Application.Bookings;
 
@@ -75,13 +76,29 @@ public sealed record BookingPolicyView(
 
 public sealed record BookingStepView(BookingStatus? From, BookingStatus To, BookingActor By, string? Reason, DateTimeOffset AtUtc);
 
+/// <summary>Payment is the booking's latest payment, if one was started; Refunds are newest first.</summary>
 public sealed record BookingDetailView(
     BookingView Booking,
     BookedEventView Event,
     BookingPolicyView Policy,
     IReadOnlyList<BookingStepView> History,
     DateTimeOffset? CancelledAtUtc,
-    string? CancellationReason);
+    string? CancellationReason,
+    BookingPaymentView? Payment,
+    IReadOnlyList<BookingRefundView> Refunds);
+
+/// <summary>The booking's latest payment, as its payer sees it.</summary>
+public sealed record BookingPaymentView(
+    Guid Id,
+    string Provider,
+    PaymentStatus Status,
+    decimal Amount,
+    decimal RefundedAmount,
+    string CurrencyCode,
+    string? FailureMessage,
+    DateTimeOffset CreatedAtUtc);
+
+public sealed record BookingRefundView(Guid Id, decimal Amount, string CurrencyCode, RefundStatus Status, DateTimeOffset RequestedAtUtc, DateTimeOffset? CompletedAtUtc);
 
 public sealed record BookingItemView(
     Guid Id, Guid? TicketTypeId, Guid? EventSlotId, string Description, decimal UnitPrice, int Quantity, decimal LineTotal);
