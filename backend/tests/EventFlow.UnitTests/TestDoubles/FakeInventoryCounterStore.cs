@@ -19,6 +19,15 @@ public sealed class FakeInventoryCounterStore : IInventoryCounterStore
 
     public int Transactions { get; private set; }
 
+    /// <summary>Locks taken, in order (the in-memory database runs one request at a time, so they only record).</summary>
+    public List<string> Locks { get; } = [];
+
+    public Task LockAsync(string resource, CancellationToken cancellationToken)
+    {
+        Locks.Add(resource);
+        return Task.CompletedTask;
+    }
+
     /// <summary>Make this counter refuse, as if another booking had just taken its places.</summary>
     public (InventoryScope Scope, Guid ItemId)? RefuseOn { get; set; }
 

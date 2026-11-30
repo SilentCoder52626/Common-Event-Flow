@@ -9,4 +9,8 @@ public static class RateLimitPolicies
     public const string AccountToken = "AccountToken";
     public const string Session = "Session";
     public const string Uploads = "Uploads";
+    public const string Bookings = "Bookings";
+
+    /// <summary>Policies counted per signed-in user (falling back to the client address), not per address.</summary>
+    public static readonly IReadOnlySet<string> PerUser = new HashSet<string>(StringComparer.Ordinal) { Bookings };
 }

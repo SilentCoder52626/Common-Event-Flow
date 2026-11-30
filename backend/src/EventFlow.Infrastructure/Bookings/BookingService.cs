@@ -67,6 +67,10 @@ public sealed class BookingService : IBookingService
         var tickets = await _db.TicketTypes.AsNoTracking().Where(t => t.EventId == evt.Id).ToListAsync(cancellationToken);
         var slots = await _db.EventSlots.AsNoTracking().Where(s => s.EventId == evt.Id).ToListAsync(cancellationToken);
         EnsureOnSale(evt, quote.Lines, tickets, slots, now);
+        var limits = new Limits(
+            tickets.ToDictionary(t => t.Id, t => new OrderLimit(t.Name, t.MinPerOrder, t.MaxPerOrder)),
+            slots.ToDictionary(s => s.Id, s => new OrderLimit(s.Name, s.MinPerOrder, s.MaxPerOrder)));
+        BookingLimits.EnsurePerOrder(quote.Lines, limits.Tickets, limits.Slots);
 
         var form = await AttendeeFormService.LoadAsync(_db, evt.Id, tracked: false, cancellationToken) ?? AttendeeForm.Default(evt.Id);
         var attendees = AttendeeCapture.Build(
@@ -91,7 +95,7 @@ public sealed class BookingService : IBookingService
         {
             try
             {
-                await SaveWithInventoryAsync(booking, effect, capacity, cancellationToken);
+                await SaveWithInventoryAsync(booking, effect, capacity, quote.Lines, limits, now, cancellationToken);
                 break;
             }
             catch (DomainException)
@@ -128,11 +132,19 @@ public sealed class BookingService : IBookingService
         return (BookingView.From(booking), false);
     }
 
-    /// <summary>Counters, ledger rows and the booking: all saved together or not at all.</summary>
-    private Task<bool> SaveWithInventoryAsync(Booking booking, InventoryEffect effect, IReadOnlyList<CapacityLine> capacity, CancellationToken cancellationToken) =>
+    /// <summary>
+    /// Counters, ledger rows and the booking: all saved together or not at all. The person's limits are
+    /// checked under a lock on (person, event), so two of their bookings at once cannot both slip under them.
+    /// </summary>
+    private Task<bool> SaveWithInventoryAsync(
+        Booking booking, InventoryEffect effect, IReadOnlyList<CapacityLine> capacity, IReadOnlyList<PriceLine> lines, Limits limits,
+        DateTimeOffset now, CancellationToken cancellationToken) =>
         _transactions.InTransactionAsync(async ct =>
         {
             _db.ChangeTracker.Clear(); // a retried attempt starts clean
+            await _transactions.LockAsync($"booking-limits:{booking.UserId:N}:{booking.EventId:N}", ct);
+            var held = await HeldPlacesAsync(booking.UserId, booking.EventId, now, ct);
+            BookingLimits.EnsurePerUser(lines, limits.Tickets, limits.Slots, held, _options.MaxPlacesPerUserPerEvent);
             await _inventory.ReserveAsync(booking.EventId, capacity, booking.Id, booking.PublicBookingNumber, ct);
             if (effect == InventoryEffect.ReserveAndConfirm)
             {
@@ -142,6 +154,29 @@ public sealed class BookingService : IBookingService
             await _db.SaveChangesAsync(ct);
             return true;
         }, cancellationToken);
+
+    /// <summary>
+    /// Places the person already holds at the event: confirmed, under payment review, or unpaid with
+    /// the hold still running (an unpaid booking past its deadline no longer counts, even before the
+    /// expiry job has run).
+    /// </summary>
+    private async Task<HeldPlaces> HeldPlacesAsync(Guid userId, Guid eventId, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var items = await (
+                from b in _db.Bookings.AsNoTracking()
+                where b.UserId == userId && b.EventId == eventId
+                    && (b.Status == BookingStatus.Confirmed || b.Status == BookingStatus.PaymentReview
+                        || (b.Status == BookingStatus.PendingPayment && b.ExpiresAtUtc > now))
+                from i in b.Items
+                select new { i.TicketTypeId, i.EventSlotId, i.Quantity })
+            .ToListAsync(cancellationToken);
+        return new HeldPlaces(
+            items.Sum(i => i.Quantity),
+            items.Where(i => i.TicketTypeId is not null).GroupBy(i => i.TicketTypeId!.Value).ToDictionary(g => g.Key, g => g.Sum(i => i.Quantity)),
+            items.Where(i => i.EventSlotId is not null).GroupBy(i => i.EventSlotId!.Value).ToDictionary(g => g.Key, g => g.Sum(i => i.Quantity)));
+    }
+
+    private sealed record Limits(IReadOnlyDictionary<Guid, OrderLimit> Tickets, IReadOnlyDictionary<Guid, OrderLimit> Slots);
 
     private Task<Booking?> FindByKeyAsync(Guid userId, string key, CancellationToken cancellationToken) =>
         _db.Bookings.AsNoTracking()

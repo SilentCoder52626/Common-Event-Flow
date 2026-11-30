@@ -49,7 +49,7 @@ public static class RateLimitingSetup
 
         var limit = options.For(policy);
         return RateLimitPartition.GetSlidingWindowLimiter(
-            ClientPartitionKey.From(context),
+            PartitionKey(context, policy),
             _ => new SlidingWindowRateLimiterOptions
             {
                 PermitLimit = limit.PermitLimit,
@@ -58,6 +58,20 @@ public static class RateLimitingSetup
                 QueueLimit = 0, // reject immediately; never hold requests open
                 AutoReplenishment = true,
             });
+    }
+
+    /// <summary>
+    /// Per-user policies count each signed-in user separately, so people sharing an address (an office,
+    /// a mobile network) do not use up each other's allowance. Requests without a user fall back to the
+    /// client address.
+    /// </summary>
+    public static string PartitionKey(HttpContext context, string policy)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        var user = context.User.FindFirst("sub")?.Value;
+        return RateLimitPolicies.PerUser.Contains(policy) && context.User.Identity?.IsAuthenticated == true && !string.IsNullOrEmpty(user)
+            ? $"user:{user}"
+            : ClientPartitionKey.From(context);
     }
 
     /// <summary>

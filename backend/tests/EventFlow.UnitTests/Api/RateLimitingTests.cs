@@ -100,7 +100,7 @@ public class RateLimitingTests
         new RateLimitingOptionsValidator().Validate(null, new RateLimitingOptions()).Succeeded.Should().BeTrue();
         new RateLimitingOptions().All().Select(p => p.Policy).Should().OnlyHaveUniqueItems()
             .And.BeEquivalentTo(RateLimitPolicies.Login, RateLimitPolicies.Register, RateLimitPolicies.AccountEmail,
-                RateLimitPolicies.AccountToken, RateLimitPolicies.Session, RateLimitPolicies.Uploads);
+                RateLimitPolicies.AccountToken, RateLimitPolicies.Session, RateLimitPolicies.Uploads, RateLimitPolicies.Bookings);
     }
 
     [Fact]
@@ -155,4 +155,40 @@ public class RateLimitingTests
     [Fact]
     public void Retry_hint_falls_back_to_a_minute_without_a_policy()
         => RateLimitingSetup.EarliestRetry(Request("198.51.100.7")).Should().Be(TimeSpan.FromSeconds(60));
+
+    // ---- Per-user policies ---------------------------------------------------------------------
+
+    private static DefaultHttpContext SignedIn(string ip, string? userId)
+    {
+        var context = Request(ip);
+        if (userId is not null)
+        {
+            context.User = new System.Security.Claims.ClaimsPrincipal(
+                new System.Security.Claims.ClaimsIdentity([new System.Security.Claims.Claim("sub", userId)], "Bearer"));
+        }
+        return context;
+    }
+
+    [Fact]
+    public void Bookings_are_limited_per_signed_in_user_not_per_address()
+    {
+        var limiter = PartitionedRateLimiter.Create<HttpContext, string>(ctx => RateLimitingSetup.CreatePartition(ctx, RateLimitPolicies.Bookings));
+
+        // Two people behind the same address each get the full allowance.
+        for (var i = 0; i < 10; i++)
+        {
+            limiter.AttemptAcquire(SignedIn("198.51.100.5", "user-a")).IsAcquired.Should().BeTrue();
+        }
+        limiter.AttemptAcquire(SignedIn("198.51.100.5", "user-a")).IsAcquired.Should().BeFalse();
+        limiter.AttemptAcquire(SignedIn("198.51.100.5", "user-b")).IsAcquired.Should().BeTrue();
+        // Changing address does not reset a person's allowance.
+        limiter.AttemptAcquire(SignedIn("203.0.113.77", "user-a")).IsAcquired.Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData("user-a", RateLimitPolicies.Bookings, "user:user-a")]
+    [InlineData(null, RateLimitPolicies.Bookings, "198.51.100.5")]
+    [InlineData("user-a", RateLimitPolicies.Login, "198.51.100.5")]
+    public void Only_per_user_policies_key_by_user_and_anonymous_requests_fall_back_to_the_address(string? user, string policy, string expected)
+        => RateLimitingSetup.PartitionKey(SignedIn("198.51.100.5", user), policy).Should().Be(expected);
 }

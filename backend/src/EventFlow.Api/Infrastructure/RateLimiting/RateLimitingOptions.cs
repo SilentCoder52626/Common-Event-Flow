@@ -28,6 +28,12 @@ public sealed class RateLimitingOptions
     /// <summary>File uploads: each can be several megabytes, so these are limited more tightly.</summary>
     public WindowLimit Uploads { get; set; } = new(30, 600);
 
+    /// <summary>
+    /// Booking attempts per signed-in user (FR-BKG rate limit). Retries with the same idempotency key count
+    /// too, so this stays well above what a person checking out needs.
+    /// </summary>
+    public WindowLimit Bookings { get; set; } = new(10, 60);
+
     public IEnumerable<(string Policy, WindowLimit Limit)> All() =>
     [
         (RateLimitPolicies.Login, Login),
@@ -36,6 +42,7 @@ public sealed class RateLimitingOptions
         (RateLimitPolicies.AccountToken, AccountToken),
         (RateLimitPolicies.Session, Session),
         (RateLimitPolicies.Uploads, Uploads),
+        (RateLimitPolicies.Bookings, Bookings),
     ];
 
     public WindowLimit For(string policy) => All().Single(p => p.Policy == policy).Limit;

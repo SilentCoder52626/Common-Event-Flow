@@ -22,4 +22,11 @@ public interface IInventoryCounterStore
     /// </summary>
     Task<bool> TryMoveAsync(
         InventoryScope scope, Guid eventId, Guid itemId, InventoryMovement movement, int quantity, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Inside <see cref="InTransactionAsync{T}"/>: waits for an exclusive lock on
+    /// <paramref name="resource"/>, held until the transaction ends. Serializes check-then-act work
+    /// that no row lock covers, e.g. one person's limit across their bookings.
+    /// </summary>
+    Task LockAsync(string resource, CancellationToken cancellationToken);
 }

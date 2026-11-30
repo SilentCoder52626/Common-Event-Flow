@@ -1,5 +1,7 @@
+using System.Data;
 using EventFlow.Domain.Inventory;
 using EventFlow.Infrastructure.Persistence;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
 namespace EventFlow.Infrastructure.Inventory;
@@ -13,6 +15,9 @@ namespace EventFlow.Infrastructure.Inventory;
 /// </summary>
 public sealed class SqlInventoryCounterStore : IInventoryCounterStore
 {
+    /// <summary>Longer than any booking transaction should take; a timeout means something is stuck.</summary>
+    public static readonly TimeSpan LockTimeout = TimeSpan.FromSeconds(10);
+
     private readonly AppDbContext _db;
 
     public SqlInventoryCounterStore(AppDbContext db) => _db = db;
@@ -33,6 +38,26 @@ public sealed class SqlInventoryCounterStore : IInventoryCounterStore
             await transaction.CommitAsync(ct);
             return result;
         }, cancellationToken);
+    }
+
+    public async Task LockAsync(string resource, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(resource);
+        if (_db.Database.CurrentTransaction is null)
+        {
+            throw new InvalidOperationException("Take locks inside InTransactionAsync: they are released when the transaction ends.");
+        }
+
+        var result = new SqlParameter("@result", SqlDbType.Int) { Direction = ParameterDirection.Output };
+        await _db.Database.ExecuteSqlRawAsync(
+            "EXEC @result = sp_getapplock @Resource = @resource, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = @timeout",
+            [result, new SqlParameter("@resource", resource), new SqlParameter("@timeout", (int)LockTimeout.TotalMilliseconds)],
+            cancellationToken);
+        // 0: granted at once, 1: granted after waiting; negative: timed out, cancelled or deadlock victim.
+        if (result.Value is not int code || code < 0)
+        {
+            throw new TimeoutException($"Could not lock '{resource}' within {LockTimeout.TotalSeconds}s (sp_getapplock returned {result.Value}).");
+        }
     }
 
     public Task<bool> TryMoveAsync(

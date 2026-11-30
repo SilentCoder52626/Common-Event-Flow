@@ -40,13 +40,13 @@ public sealed class BookingServiceTests : IAsyncDisposable
 
     private FakeInventoryCounterStore Store { get; set; } = null!;
 
-    private BookingService Bookings()
+    private BookingService Bookings(BookingOptions? options = null)
     {
         Store = new FakeInventoryCounterStore(Db);
         var inventory = new InventoryReservationService(Db, Store, _host.Clock, NullLogger<InventoryReservationService>.Instance);
         return new BookingService(
             Db, _host.Get<IBookingPricingService>(), inventory, Store, _host.Clock,
-            Options.Create(new BookingOptions()), NullLogger<BookingService>.Instance);
+            Options.Create(options ?? new BookingOptions()), NullLogger<BookingService>.Instance);
     }
 
     private async Task UsersAsync()
@@ -67,9 +67,11 @@ public sealed class BookingServiceTests : IAsyncDisposable
         { Venue = EventLocationTests.Venue() }, None);
     }
 
-    private Task<TicketTypeView> TicketAsync(Guid eventId, decimal price = 500m, int quantity = 10, TicketStatus status = TicketStatus.Active, DateTime? salesStart = null) =>
+    private Task<TicketTypeView> TicketAsync(
+        Guid eventId, decimal price = 500m, int quantity = 10, TicketStatus status = TicketStatus.Active, DateTime? salesStart = null,
+        int? min = null, int? max = null) =>
         _host.Get<ITicketTypeService>().CreateAsync(_organizer, eventId,
-            TicketTypeTests.Details("General", price: price, quantity: quantity, status: status, salesStart: salesStart), None);
+            TicketTypeTests.Details("General", price: price, quantity: quantity, status: status, salesStart: salesStart, min: min, max: max), None);
 
     private Task<OrganizerEventView> PublishAsync(Guid eventId) => Events.PublishAsync(_organizer, eventId, None);
 
@@ -216,12 +218,13 @@ public sealed class BookingServiceTests : IAsyncDisposable
         var e = await DraftAsync();
         var ticket = await TicketAsync(e.Id, quantity: 3);
         await PublishAsync(e.Id);
+        await Bookings().CreateAsync(_organizer, Command(e.Id, "checkout-full-0000", new SelectedLine(ticket.Id, null, 2)), None);
 
-        (await RefusedAsync(() => Bookings().CreateAsync(_attendee, Command(e.Id, "checkout-full-0001", new SelectedLine(ticket.Id, null, 4)), None)))
+        (await RefusedAsync(() => Bookings().CreateAsync(_attendee, Command(e.Id, "checkout-full-0001", new SelectedLine(ticket.Id, null, 2)), None)))
             .Code.Should().Be(ErrorCodes.TicketSoldOut);
 
-        (await Db.Bookings.CountAsync()).Should().Be(0);
-        (await TicketCountsAsync(ticket.Id)).Should().Be(new InventoryCounts(3, 0, 0));
+        (await Db.Bookings.CountAsync()).Should().Be(1);
+        (await TicketCountsAsync(ticket.Id)).Should().Be(new InventoryCounts(3, 2, 0));
     }
 
     [Fact]
@@ -266,6 +269,85 @@ public sealed class BookingServiceTests : IAsyncDisposable
 
         (await RefusedAsync(() => Bookings().CreateAsync(_attendee, Command(e.Id, "checkout-hidden-0001", new SelectedLine(hidden.Id, null, 1)), None)))
             .Errors.Should().ContainKey("lines[0].ticketTypeId");
+    }
+
+    // ---- Quantity limits ------------------------------------------------------------------------
+
+    [Fact]
+    public async Task Each_order_must_respect_the_tickets_minimum_and_maximum()
+    {
+        var e = await DraftAsync();
+        var ticket = await TicketAsync(e.Id, quantity: 20, min: 2, max: 4);
+        await PublishAsync(e.Id);
+
+        var tooFew = await RefusedAsync(() => Bookings().CreateAsync(_attendee, Command(e.Id, "checkout-min-0001", new SelectedLine(ticket.Id, null, 1)), None));
+        tooFew.Code.Should().Be(ErrorCodes.BookingLimitExceeded);
+        tooFew.Errors["lines[0].quantity"].Should().Equal("General: book at least 2 per order.");
+        (await RefusedAsync(() => Bookings().CreateAsync(_attendee, Command(e.Id, "checkout-max-0001", new SelectedLine(ticket.Id, null, 5)), None)))
+            .Errors["lines[0].quantity"].Should().Equal("General: book at most 4 per order.");
+        (await TicketCountsAsync(ticket.Id)).Should().Be(new InventoryCounts(20, 0, 0));
+    }
+
+    [Fact]
+    public async Task A_person_cannot_split_an_order_to_get_past_the_maximum()
+    {
+        var e = await DraftAsync();
+        var ticket = await TicketAsync(e.Id, quantity: 20, max: 4);
+        await PublishAsync(e.Id);
+
+        await Bookings().CreateAsync(_attendee, Command(e.Id, "checkout-split-0001", new SelectedLine(ticket.Id, null, 3)), None);
+        var refused = await RefusedAsync(() => Bookings().CreateAsync(_attendee, Command(e.Id, "checkout-split-0002", new SelectedLine(ticket.Id, null, 2)), None));
+
+        refused.Errors["lines[0].quantity"].Should().Equal("General: at most 4 per person and you already have 3, so you can add 1 more.");
+        await Bookings().CreateAsync(_attendee, Command(e.Id, "checkout-split-0003", new SelectedLine(ticket.Id, null, 1)), None);
+        Store.Locks.Should().Equal($"booking-limits:{_attendee:N}:{e.Id:N}");
+        // Someone else has their own allowance.
+        await Bookings().CreateAsync(_organizer, Command(e.Id, "checkout-split-0004", new SelectedLine(ticket.Id, null, 4)), None);
+    }
+
+    [Fact]
+    public async Task Expired_and_cancelled_bookings_no_longer_count_against_the_person()
+    {
+        var e = await DraftAsync();
+        var ticket = await TicketAsync(e.Id, quantity: 20, max: 4);
+        await PublishAsync(e.Id);
+        var (unpaid, _) = await Bookings().CreateAsync(_attendee, Command(e.Id, "checkout-gone-0001", new SelectedLine(ticket.Id, null, 4)), None);
+
+        // The hold has run out (even before the expiry job has released it).
+        _host.Clock.Now = unpaid.ExpiresAtUtc!.Value;
+        var (second, _) = await Bookings().CreateAsync(_attendee, Command(e.Id, "checkout-gone-0002", new SelectedLine(ticket.Id, null, 4)), None);
+
+        var booking = await Db.Bookings.SingleAsync(b => b.Id == second.Id);
+        booking.Cancel(_host.Clock.Now, BookingActor.Attendee, _attendee);
+        await Db.SaveChangesAsync();
+        Db.ChangeTracker.Clear();
+
+        await Bookings().CreateAsync(_attendee, Command(e.Id, "checkout-gone-0003", new SelectedLine(ticket.Id, null, 4)), None);
+    }
+
+    [Fact]
+    public async Task The_platform_cap_limits_one_persons_places_at_an_event()
+    {
+        var e = await DraftAsync();
+        var ticket = await TicketAsync(e.Id, quantity: 20, max: 10);
+        await PublishAsync(e.Id);
+        var options = new BookingOptions { MaxPlacesPerUserPerEvent = 5 };
+
+        (await RefusedAsync(() => Bookings(options).CreateAsync(_attendee, Command(e.Id, "checkout-cap-0001", new SelectedLine(ticket.Id, null, 6)), None)))
+            .Errors["lines"].Should().Equal("One person can hold at most 5 places at this event; you already have 0.");
+        (await Db.Bookings.CountAsync()).Should().Be(0);
+    }
+
+    [Theory]
+    [InlineData(0, 100, "ReservationMinutes")]
+    [InlineData(15, 0, "MaxPlacesPerUserPerEvent")]
+    [InlineData(15, 1001, "MaxPlacesPerUserPerEvent")]
+    public void Wrong_booking_settings_stop_the_app_from_starting(int minutes, int maxPlaces, string named)
+    {
+        var result = new BookingOptionsValidator().Validate(null, new BookingOptions { ReservationMinutes = minutes, MaxPlacesPerUserPerEvent = maxPlaces });
+
+        result.Failed.Should().BeTrue();
+        result.FailureMessage.Should().Contain(named);
     }
 
     // ---- Slots, combined lines and attendee forms ----------------------------------------------

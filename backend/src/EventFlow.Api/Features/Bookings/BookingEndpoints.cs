@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using EventFlow.Api.Infrastructure.RateLimiting;
 using EventFlow.Application.Bookings;
 using EventFlow.Application.Common;
 using EventFlow.Domain.Bookings;
@@ -131,6 +132,7 @@ public sealed class CreateBookingEndpoint : Endpoint<CreateBookingRequest, Booki
     {
         Post("/bookings");
         Version(1);
+        Options(x => x.RequireRateLimiting(RateLimitPolicies.Bookings));
         Description(b => b
             .WithTags("Bookings")
             .Produces<BookingResponse>(StatusCodes.Status201Created)
@@ -147,7 +149,9 @@ public sealed class CreateBookingEndpoint : Endpoint<CreateBookingRequest, Booki
                 "PendingPayment until expiresAtUtc. 201 for a new booking. Retrying with the same idempotency key returns " +
                 $"the same booking (200, header {ReplayedHeader}: true); the same key with a different request is 409 " +
                 "DUPLICATE_REQUEST. Other errors: 409 TICKET_SOLD_OUT / SLOT_SOLD_OUT / EVENT_CAPACITY_EXCEEDED, 422 " +
-                "NOT_ON_SALE / BOOKING_WINDOW_CLOSED / EVENT_NOT_BOOKABLE, 400 for invalid lines or attendee details.";
+                "NOT_ON_SALE / BOOKING_WINDOW_CLOSED / EVENT_NOT_BOOKABLE / BOOKING_LIMIT_EXCEEDED (each ticket and slot's minimum " +
+                "and maximum per order; its maximum also caps one person's total across their bookings), 400 for invalid lines " +
+                "or attendee details, 429 RATE_LIMITED for too many attempts per minute.";
         });
     }
 
