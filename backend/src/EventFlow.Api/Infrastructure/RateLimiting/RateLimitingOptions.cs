@@ -34,6 +34,9 @@ public sealed class RateLimitingOptions
     /// </summary>
     public WindowLimit Bookings { get; set; } = new(10, 60);
 
+    /// <summary>Payment provider callbacks, per sending address. Generous: providers retry and send bursts.</summary>
+    public WindowLimit Webhooks { get; set; } = new(120, 60);
+
     public IEnumerable<(string Policy, WindowLimit Limit)> All() =>
     [
         (RateLimitPolicies.Login, Login),
@@ -43,6 +46,7 @@ public sealed class RateLimitingOptions
         (RateLimitPolicies.Session, Session),
         (RateLimitPolicies.Uploads, Uploads),
         (RateLimitPolicies.Bookings, Bookings),
+        (RateLimitPolicies.Webhooks, Webhooks),
     ];
 
     public WindowLimit For(string policy) => All().Single(p => p.Policy == policy).Limit;

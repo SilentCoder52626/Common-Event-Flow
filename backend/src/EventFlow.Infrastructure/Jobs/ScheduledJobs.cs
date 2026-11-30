@@ -19,6 +19,16 @@ public sealed class JobOptions
     public bool Enabled { get; set; } = true;
 
     public ReservationExpiryJobOptions ReservationExpiry { get; set; } = new();
+
+    public PaymentReconciliationJobOptions PaymentReconciliation { get; set; } = new();
+}
+
+public sealed class PaymentReconciliationJobOptions
+{
+    /// <summary>How often to ask providers about payments that are still open.</summary>
+    public int IntervalSeconds { get; set; } = 60;
+
+    public int BatchSize { get; set; } = 50;
 }
 
 public sealed class ReservationExpiryJobOptions

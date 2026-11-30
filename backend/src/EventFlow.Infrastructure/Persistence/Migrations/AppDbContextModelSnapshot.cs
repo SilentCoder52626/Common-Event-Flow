@@ -1229,6 +1229,9 @@ namespace EventFlow.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset>("InitiatedAtUtc")
                         .HasColumnType("datetimeoffset");
 
+                    b.Property<DateTimeOffset?>("LastCheckedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
                     b.Property<string>("MerchantReference")
                         .IsRequired()
                         .HasMaxLength(16)
@@ -1271,14 +1274,14 @@ namespace EventFlow.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("IX_Payments_OneOpenPerBooking")
                         .HasFilter("[Status] IN ('Initiated', 'Pending', 'VerificationFailed')");
 
-                    b.HasIndex("CreatedAtUtc")
-                        .HasDatabaseName("IX_Payments_Unsettled")
-                        .HasFilter("[Status] IN ('Pending', 'VerificationFailed')");
-
                     b.HasIndex("MerchantReference")
                         .IsUnique();
 
                     b.HasIndex("BookingId", "CreatedAtUtc");
+
+                    b.HasIndex("LastCheckedAtUtc", "CreatedAtUtc")
+                        .HasDatabaseName("IX_Payments_Unsettled")
+                        .HasFilter("[Status] IN ('Pending', 'VerificationFailed')");
 
                     b.HasIndex("Provider", "ProviderTransactionId")
                         .IsUnique()

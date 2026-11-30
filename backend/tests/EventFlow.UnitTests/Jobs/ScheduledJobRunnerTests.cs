@@ -89,6 +89,18 @@ public class ScheduledJobRunnerTests
         result.FailureMessage.Should().Contain(named);
     }
 
+    [Fact]
+    public void Wrong_payment_recheck_settings_stop_the_app_from_starting()
+    {
+        var result = new JobOptionsValidator().Validate(null, new JobOptions
+        {
+            PaymentReconciliation = new PaymentReconciliationJobOptions { IntervalSeconds = 1, BatchSize = 0 },
+        });
+
+        result.FailureMessage.Should().Contain("PaymentReconciliation:IntervalSeconds").And.Contain("PaymentReconciliation:BatchSize");
+        new JobOptionsValidator().Validate(null, new JobOptions()).Succeeded.Should().BeTrue();
+    }
+
     private sealed class FixedExpiry(int expired) : IReservationExpiryService
     {
         public Task<int> ExpireDueAsync(int batchSize, CancellationToken cancellationToken) => Task.FromResult(expired);

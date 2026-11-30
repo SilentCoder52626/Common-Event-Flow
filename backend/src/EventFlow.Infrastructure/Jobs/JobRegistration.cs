@@ -29,6 +29,12 @@ public static class JobRegistration
             sp.GetRequiredService<TimeProvider>(),
             TimeSpan.FromSeconds(sp.GetRequiredService<IOptions<JobOptions>>().Value.ReservationExpiry.IntervalSeconds),
             sp.GetRequiredService<ILogger<ScheduledJobRunner<ReservationExpiryJob>>>()));
+        services.AddScoped<PaymentReconciliationJob>();
+        services.AddHostedService(sp => new ScheduledJobRunner<PaymentReconciliationJob>(
+            sp.GetRequiredService<IServiceScopeFactory>(),
+            sp.GetRequiredService<TimeProvider>(),
+            TimeSpan.FromSeconds(sp.GetRequiredService<IOptions<JobOptions>>().Value.PaymentReconciliation.IntervalSeconds),
+            sp.GetRequiredService<ILogger<ScheduledJobRunner<PaymentReconciliationJob>>>()));
         return services;
     }
 }
@@ -47,6 +53,15 @@ public sealed class JobOptionsValidator : IValidateOptions<JobOptions>
         if (expiry.BatchSize is < 1 or > 1000)
         {
             failures.Add("Jobs:ReservationExpiry:BatchSize must be between 1 and 1000.");
+        }
+        var payments = options.PaymentReconciliation;
+        if (payments.IntervalSeconds is < 5 or > 3600)
+        {
+            failures.Add("Jobs:PaymentReconciliation:IntervalSeconds must be between 5 and 3600.");
+        }
+        if (payments.BatchSize is < 1 or > 500)
+        {
+            failures.Add("Jobs:PaymentReconciliation:BatchSize must be between 1 and 500.");
         }
         return failures.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(failures);
     }

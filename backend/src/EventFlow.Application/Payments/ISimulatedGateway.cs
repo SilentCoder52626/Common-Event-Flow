@@ -32,4 +32,10 @@ public interface ISimulatedGateway
     /// lets tests simulate a provider reporting a different amount than was due.
     /// </summary>
     Task<Uri> CompleteAsync(string merchantReference, SimulatedChoice choice, decimal? paidAmount, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The signed callback the gateway sends after a payer's choice, as a real provider's webhook would
+    /// arrive. Null while the session is still pending (nothing to report).
+    /// </summary>
+    Task<ProviderCallback?> CallbackForAsync(string merchantReference, CancellationToken cancellationToken);
 }

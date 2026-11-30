@@ -52,6 +52,9 @@ public sealed class Payment : AuditableEntity, IConcurrencyStamped
 
     public string? FailureMessage { get; private set; }
 
+    /// <summary>When the re-check job last asked the provider about this payment.</summary>
+    public DateTimeOffset? LastCheckedAtUtc { get; private set; }
+
     /// <summary>Refunded so far (partial refunds add up, FR-PAY-15).</summary>
     public decimal RefundedAmount { get; private set; }
 
@@ -145,6 +148,9 @@ public sealed class Payment : AuditableEntity, IConcurrencyStamped
             ProviderTransactionId = Clip(providerReference.Trim(), ProviderTransactionIdMaxLength);
         }
     }
+
+    /// <summary>Records that the provider was asked (whatever it said), so re-checks take turns.</summary>
+    public void MarkChecked(DateTimeOffset now) => LastCheckedAtUtc = now;
 
     /// <summary>
     /// The payer switched to another provider (or this attempt was otherwise given up) before paying.

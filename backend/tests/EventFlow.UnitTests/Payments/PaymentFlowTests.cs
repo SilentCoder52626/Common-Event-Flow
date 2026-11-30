@@ -45,7 +45,7 @@ public sealed class PaymentFlowTests : IAsyncDisposable
 
     private FakeInventoryCounterStore Store { get; set; } = null!;
 
-    private SimulatedPaymentProvider Simulated => new(_host.Get<IDistributedCache>(), Options.Create(new AppUrlOptions { WebBaseUrl = "https://events.example.test" }));
+    private SimulatedPaymentProvider Simulated => new(_host.Get<IDistributedCache>(), Options.Create(new AppUrlOptions { WebBaseUrl = "https://events.example.test" }), Options.Create(new PaymentOptions()));
 
     private sealed class Env(string name) : IHostEnvironment
     {

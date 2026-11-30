@@ -18,3 +18,23 @@ public sealed class ReservationExpiryJob : IScheduledJob
     public async Task<bool> RunOnceAsync(CancellationToken cancellationToken) =>
         await _expiry.ExpireDueAsync(_batchSize, cancellationToken) >= _batchSize;
 }
+
+/// <summary>Re-checks open payments with their providers (a lost callback must not strand a paid booking).</summary>
+public sealed class PaymentReconciliationJob : IScheduledJob
+{
+    private readonly EventFlow.Application.Payments.IPaymentReconciliation _reconciliation;
+    private readonly int _batchSize;
+
+    public PaymentReconciliationJob(EventFlow.Application.Payments.IPaymentReconciliation reconciliation, IOptions<JobOptions> options)
+    {
+        _reconciliation = reconciliation;
+        _batchSize = options.Value.PaymentReconciliation.BatchSize;
+    }
+
+    // One batch per tick: the oldest-checked come first, so each tick moves on to the next ones.
+    public async Task<bool> RunOnceAsync(CancellationToken cancellationToken)
+    {
+        await _reconciliation.RecheckOpenPaymentsAsync(_batchSize, cancellationToken);
+        return false;
+    }
+}

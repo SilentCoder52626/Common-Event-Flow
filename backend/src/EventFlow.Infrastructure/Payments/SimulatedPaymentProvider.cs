@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using EventFlow.Application.Payments;
 using EventFlow.Domain.Common.Errors;
@@ -24,11 +25,13 @@ public sealed class SimulatedPaymentProvider : IPaymentProvider, ISimulatedGatew
 
     private readonly IDistributedCache _store;
     private readonly AppUrlOptions _urls;
+    private readonly byte[] _secret;
 
-    public SimulatedPaymentProvider(IDistributedCache store, IOptions<AppUrlOptions> urls)
+    public SimulatedPaymentProvider(IDistributedCache store, IOptions<AppUrlOptions> urls, IOptions<PaymentOptions> options)
     {
         _store = store;
         _urls = urls.Value;
+        _secret = Encoding.UTF8.GetBytes(options.Value.SimulatedWebhookSecret);
     }
 
     public string Code => ProviderCode;
@@ -67,8 +70,59 @@ public sealed class SimulatedPaymentProvider : IPaymentProvider, ISimulatedGatew
         };
     }
 
-    public Task<CallbackParseResult> ParseCallbackAsync(ProviderCallback callback, CancellationToken cancellationToken) =>
-        Task.FromResult(CallbackParseResult.Reject("The simulated provider does not send callbacks; verify instead."));
+    /// <summary>
+    /// Form fields reference, event and transaction, signed with HMAC-SHA256 over "reference|event|transaction"
+    /// (hex, field "signature"). Like real providers' signatures, it proves the gateway sent it; the
+    /// outcome is still verified separately.
+    /// </summary>
+    public Task<CallbackParseResult> ParseCallbackAsync(ProviderCallback callback, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(callback);
+        string Field(string name) => callback.Form.TryGetValue(name, out var v) ? v : string.Empty;
+        var reference = Field("reference");
+        var evt = Field("event");
+        var transaction = Field("transaction");
+        var signature = Field("signature");
+        if (reference.Length == 0 || evt.Length == 0 || signature.Length == 0)
+        {
+            return Task.FromResult(CallbackParseResult.Reject("Missing reference, event or signature."));
+        }
+        byte[] given;
+        try
+        {
+            given = Convert.FromHexString(signature);
+        }
+        catch (FormatException)
+        {
+            return Task.FromResult(CallbackParseResult.Reject("Malformed signature."));
+        }
+        if (!CryptographicOperations.FixedTimeEquals(given, Sign(reference, evt, transaction)))
+        {
+            return Task.FromResult(CallbackParseResult.Reject("Bad signature."));
+        }
+        return Task.FromResult(new CallbackParseResult(true, reference, transaction.Length == 0 ? null : transaction, $"{reference}:{evt}", null));
+    }
+
+    public async Task<ProviderCallback?> CallbackForAsync(string merchantReference, CancellationToken cancellationToken)
+    {
+        var state = await LoadAsync(merchantReference, cancellationToken);
+        if (state is null || state.Status == "Pending")
+        {
+            return null;
+        }
+        var transaction = state.TransactionId ?? string.Empty;
+        var form = new Dictionary<string, string>
+        {
+            ["reference"] = state.MerchantReference,
+            ["event"] = state.Status,
+            ["transaction"] = transaction,
+            ["signature"] = Convert.ToHexString(Sign(state.MerchantReference, state.Status, transaction)).ToLowerInvariant(),
+        };
+        return new ProviderCallback(new Dictionary<string, string>(), form, new Dictionary<string, string>(), null);
+    }
+
+    private byte[] Sign(string reference, string evt, string transaction) =>
+        HMACSHA256.HashData(_secret, Encoding.UTF8.GetBytes($"{reference}|{evt}|{transaction}"));
 
     public Task<RefundOutcome> RefundAsync(RefundPaymentRequest request, CancellationToken cancellationToken) =>
         Task.FromResult(new RefundOutcome(ProviderRefundStatus.Succeeded, $"SIMR-{Random(10)}", null));

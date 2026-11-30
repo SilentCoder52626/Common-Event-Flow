@@ -34,7 +34,8 @@ internal sealed class PaymentConfiguration : IEntityTypeConfiguration<Payment>
             .HasDatabaseName("IX_Payments_OneOpenPerBooking");
         builder.HasIndex(p => new { p.BookingId, p.CreatedAtUtc });
         // Work queue for re-verifying unclear payments.
-        builder.HasIndex(p => p.CreatedAtUtc).HasFilter("[Status] IN ('Pending', 'VerificationFailed')").HasDatabaseName("IX_Payments_Unsettled");
+        builder.HasIndex(p => new { p.LastCheckedAtUtc, p.CreatedAtUtc })
+            .HasFilter("[Status] IN ('Pending', 'VerificationFailed')").HasDatabaseName("IX_Payments_Unsettled");
 
         builder.HasOne<Booking>().WithMany().HasForeignKey(p => p.BookingId).OnDelete(DeleteBehavior.Restrict);
         builder.HasMany(p => p.Attempts).WithOne().HasForeignKey(a => a.PaymentId).OnDelete(DeleteBehavior.Cascade);

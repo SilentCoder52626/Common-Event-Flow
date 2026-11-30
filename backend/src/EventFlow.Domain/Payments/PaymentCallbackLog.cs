@@ -55,6 +55,15 @@ public sealed class PaymentCallbackLog
     public static string Hash(string rawPayload) =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(rawPayload))).ToLowerInvariant();
 
+    /// <summary>The provider's event id, once the adapter has read it from the callback.</summary>
+    public void Identify(string? externalEventId)
+    {
+        if (!string.IsNullOrWhiteSpace(externalEventId))
+        {
+            ExternalEventId = Clip(externalEventId.Trim(), ExternalEventIdMaxLength);
+        }
+    }
+
     public void Processed(Guid paymentId)
     {
         PaymentId = paymentId;

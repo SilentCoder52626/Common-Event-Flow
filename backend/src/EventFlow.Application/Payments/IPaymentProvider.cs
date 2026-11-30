@@ -138,4 +138,10 @@ public sealed class PaymentOptions
 
     /// <summary>Provider codes to enable, e.g. ["simulated"]. The simulated provider is refused in Production.</summary>
     public List<string> EnabledProviders { get; set; } = [];
+
+    /// <summary>
+    /// Signs the simulated gateway's callbacks. Test money only, and the simulated provider is never
+    /// available in production, so the built-in default is acceptable; set your own if you like.
+    /// </summary>
+    public string SimulatedWebhookSecret { get; set; } = "simulated-gateway-test-money-only";
 }

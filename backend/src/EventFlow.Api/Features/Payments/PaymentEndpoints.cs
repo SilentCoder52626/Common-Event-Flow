@@ -202,6 +202,9 @@ public sealed class CompleteSimulatedRequest
 
     /// <summary>For testing: make the gateway report a different amount than was due.</summary>
     public decimal? PaidAmount { get; set; }
+
+    /// <summary>Send the gateway's signed callback at once, as providers do (default). False: only a later verify or re-check learns of it.</summary>
+    public bool SendCallback { get; set; } = true;
 }
 
 public sealed record CompleteSimulatedResponse(Uri ReturnUrl);
@@ -259,13 +262,16 @@ public sealed class CompleteSimulatedPaymentEndpoint : Endpoint<CompleteSimulate
 {
     private readonly ISimulatedGateway _gateway;
     private readonly IPaymentProviderRegistry _providers;
+    private readonly IPaymentCallbackHandler _callbacks;
     private readonly AppDbContext _db;
     private readonly ICurrentUser _currentUser;
 
-    public CompleteSimulatedPaymentEndpoint(ISimulatedGateway gateway, IPaymentProviderRegistry providers, AppDbContext db, ICurrentUser currentUser)
+    public CompleteSimulatedPaymentEndpoint(
+        ISimulatedGateway gateway, IPaymentProviderRegistry providers, IPaymentCallbackHandler callbacks, AppDbContext db, ICurrentUser currentUser)
     {
         _gateway = gateway;
         _providers = providers;
+        _callbacks = callbacks;
         _db = db;
         _currentUser = currentUser;
     }
@@ -279,8 +285,9 @@ public sealed class CompleteSimulatedPaymentEndpoint : Endpoint<CompleteSimulate
         {
             s.Summary = "Pay, fail or cancel on the simulated gateway (test money).";
             s.Description =
-                "Plays the provider's side only and returns where the gateway sends the payer back. Nothing changes on the " +
-                "platform until POST /payments/{id}/verify asks the gateway, as with a real provider.";
+                "Plays the provider's side and returns where the gateway sends the payer back. Like a real provider, the " +
+                "gateway then sends a signed callback (unless sendCallback is false); the platform still verifies with the " +
+                "gateway before changing anything, and POST /payments/{id}/verify does the same when the payer returns.";
         });
     }
 
@@ -288,6 +295,78 @@ public sealed class CompleteSimulatedPaymentEndpoint : Endpoint<CompleteSimulate
     {
         await SimulatedGatewayAccess.EnsureAsync(_providers, _db, _currentUser.RequireUserId(), req.Reference, ct);
         var back = await _gateway.CompleteAsync(req.Reference, req.Choice, req.PaidAmount, ct);
+        if (req.SendCallback && await _gateway.CallbackForAsync(req.Reference, ct) is { } callback)
+        {
+            await _callbacks.HandleAsync(SimulatedPaymentProvider.ProviderCode, callback, ct);
+        }
         await Send.OkAsync(new CompleteSimulatedResponse(back), ct);
+    }
+}
+
+// ---- Provider callbacks ---------------------------------------------------------------------------
+
+public sealed record WebhookResponse(string Status, string Message);
+
+/// <summary>
+/// Where providers send payment callbacks (PRD §15.7). Public, since providers call it; each callback
+/// is authenticated by its provider's adapter and then verified with the provider before anything
+/// changes. Replays are recognised and have no effect.
+/// </summary>
+public sealed class PaymentWebhookEndpoint : EndpointWithoutRequest<WebhookResponse>
+{
+    /// <summary>Callbacks are small; anything bigger is not from a provider.</summary>
+    public const int MaxBodyBytes = 64 * 1024;
+
+    private static readonly HashSet<string> PrivateHeaders = new(StringComparer.OrdinalIgnoreCase) { "Authorization", "Cookie" };
+
+    private readonly IPaymentCallbackHandler _callbacks;
+
+    public PaymentWebhookEndpoint(IPaymentCallbackHandler callbacks) => _callbacks = callbacks;
+
+    public override void Configure()
+    {
+        Post("/payments/webhooks/{provider}");
+        Version(1);
+        AllowAnonymous();
+        AllowFormData(urlEncoded: true);
+        Options(x => x.RequireRateLimiting(RateLimitPolicies.Webhooks));
+        Description(b => b
+            .WithTags("Payments")
+            .ProducesProblemDetails(StatusCodes.Status400BadRequest)
+            .ProducesProblemDetails(StatusCodes.Status422UnprocessableEntity));
+        Summary(s =>
+        {
+            s.Summary = "Payment provider callback.";
+            s.Description =
+                "For payment providers. 200 when handled or already handled (replays have no effect); 400 when the callback " +
+                "is not authentic or is about an unknown payment; 422 for a provider that is not enabled. The outcome always " +
+                "comes from asking the provider directly, never from the callback alone.";
+        });
+    }
+
+    public override async Task HandleAsync(CancellationToken ct)
+    {
+        var request = HttpContext.Request;
+        var provider = Route<string>("provider") ?? string.Empty;
+        var query = request.Query.ToDictionary(q => q.Key, q => q.Value.ToString());
+        var headers = request.Headers.Where(h => !PrivateHeaders.Contains(h.Key)).ToDictionary(h => h.Key, h => h.Value.ToString());
+        var form = new Dictionary<string, string>();
+        string? body = null;
+        if (request.HasFormContentType)
+        {
+            var fields = await request.ReadFormAsync(ct);
+            form = fields.ToDictionary(f => f.Key, f => f.Value.ToString());
+        }
+        else if (request.ContentLength is null or <= MaxBodyBytes)
+        {
+            using var reader = new StreamReader(request.Body);
+            var buffer = new char[MaxBodyBytes + 1];
+            var read = await reader.ReadBlockAsync(buffer.AsMemory(), ct);
+            body = read > MaxBodyBytes ? null : new string(buffer, 0, read);
+        }
+
+        var result = await _callbacks.HandleAsync(provider, new ProviderCallback(query, form, headers, body), ct);
+        var status = result.Status is CallbackProcessingStatus.Rejected ? StatusCodes.Status400BadRequest : StatusCodes.Status200OK;
+        await Send.ResponseAsync(new WebhookResponse(result.Status.ToString(), result.Message), status, ct);
     }
 }
