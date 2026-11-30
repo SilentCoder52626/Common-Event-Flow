@@ -285,7 +285,7 @@ public sealed class LatePaymentTests : IAsyncDisposable
             new PaymentProviderRegistry([_provider], Options.Create(new PaymentOptions { EnabledProviders = ["simulated"] }), new Env()),
             new PaymentProcessor(Db, new InventoryReservationService(Db, s.Store, _host.Clock, NullLogger<InventoryReservationService>.Instance),
                 s.Store, s.Refunds, _host.Clock, NullLogger<PaymentProcessor>.Instance),
-            _host.Clock, NullLogger<PaymentCallbackHandler>.Instance);
+            _host.Clock, Options.Create(new AppUrlOptions { WebBaseUrl = "https://events.example.test" }), NullLogger<PaymentCallbackHandler>.Instance);
         (await callbacks.HandleAsync("simulated", callback, None)).Status.Should().Be(CallbackProcessingStatus.Duplicate);
 
         (await RefundsAsync()).Should().ContainSingle();

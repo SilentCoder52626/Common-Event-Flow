@@ -370,3 +370,45 @@ public sealed class PaymentWebhookEndpoint : EndpointWithoutRequest<WebhookRespo
         await Send.ResponseAsync(new WebhookResponse(result.Status.ToString(), result.Message), status, ct);
     }
 }
+
+/// <summary>
+/// Where a provider sends the payer's browser back, for providers whose return carries signed data
+/// the server must read (eSewa adds "?data=…" to success_url and sends nothing to failure_url). The
+/// data is handled like a callback (authenticated, then verified with the provider), and the payer is
+/// redirected to their booking page, which shows the verified state. Always a redirect, never an error
+/// page: a forged or broken return just changes nothing.
+/// </summary>
+public sealed class PaymentReturnEndpoint : EndpointWithoutRequest
+{
+    private readonly IPaymentCallbackHandler _callbacks;
+
+    public PaymentReturnEndpoint(IPaymentCallbackHandler callbacks) => _callbacks = callbacks;
+
+    public override void Configure()
+    {
+        Get("/payments/return/{provider}/{reference}", "/payments/return/{provider}/{reference}/failed");
+        Version(1);
+        AllowAnonymous();
+        Options(x => x.RequireRateLimiting(RateLimitPolicies.Webhooks));
+        Description(b => b.WithTags("Payments").Produces(StatusCodes.Status302Found));
+        Summary(s =>
+        {
+            s.Summary = "The payer coming back from a payment provider.";
+            s.Description =
+                "For payers' browsers, sent here by the provider (eSewa: success_url and failure_url). Redirects (302) to the " +
+                "booking page; the payment's state there comes from asking the provider, never from this request alone.";
+        });
+    }
+
+    public override async Task HandleAsync(CancellationToken ct)
+    {
+        var request = HttpContext.Request;
+        var cancelled = request.Path.Value?.EndsWith("/failed", StringComparison.OrdinalIgnoreCase) ?? false;
+        var query = request.Query.ToDictionary(q => q.Key, q => q.Value.ToString());
+        var callback = new ProviderCallback(query, new Dictionary<string, string>(), new Dictionary<string, string>(), null);
+
+        var page = await _callbacks.HandleReturnAsync(
+            Route<string>("provider") ?? string.Empty, Route<string>("reference") ?? string.Empty, cancelled, callback, ct);
+        await Send.RedirectAsync(page.ToString(), isPermanent: false, allowRemoteRedirects: true);
+    }
+}

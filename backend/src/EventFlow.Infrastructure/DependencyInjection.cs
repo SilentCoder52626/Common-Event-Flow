@@ -56,7 +56,7 @@ public static class DependencyInjection
         services.Configure<CurrencyOptions>(configuration.GetSection(CurrencyOptions.SectionName));
         services.AddValidatedOptions<PricingOptions, PricingOptionsValidator>(configuration, PricingOptions.SectionName);
         services.AddValidatedOptions<BookingOptions, BookingOptionsValidator>(configuration, BookingOptions.SectionName);
-        services.Configure<PaymentOptions>(configuration.GetSection(PaymentOptions.SectionName));
+        services.AddValidatedOptions<PaymentOptions, PaymentOptionsValidator>(configuration, PaymentOptions.SectionName);
         services.AddSmtpEmail(configuration);
         services.Configure<StorageOptions>(configuration.GetSection(StorageOptions.SectionName));
         services.AddSingleton<IFileStorage, LocalFileStorage>();
@@ -146,11 +146,14 @@ public static class DependencyInjection
         services.AddScoped<IInventoryReservationService, InventoryReservationService>();
         services.AddScoped<IBookingService, BookingService>();
         services.AddScoped<IReservationExpiryService, ReservationExpiryService>();
-        // Payment adapters register themselves as IPaymentProvider (simulated: Phase 6.2).
+        // Payment adapters register themselves as IPaymentProvider (simulated: Phase 6.2, eSewa: 6.5).
         services.AddSingleton<IPaymentProviderRegistry, PaymentProviderRegistry>();
         services.AddSingleton<SimulatedPaymentProvider>();
         services.AddSingleton<IPaymentProvider>(sp => sp.GetRequiredService<SimulatedPaymentProvider>());
         services.AddSingleton<ISimulatedGateway>(sp => sp.GetRequiredService<SimulatedPaymentProvider>());
+        services.AddHttpClient(EsewaPaymentProvider.HttpClientName, (sp, client) =>
+            client.Timeout = TimeSpan.FromSeconds(sp.GetRequiredService<IOptions<PaymentOptions>>().Value.Esewa.TimeoutSeconds));
+        services.AddSingleton<IPaymentProvider, EsewaPaymentProvider>();
         services.AddScoped<IRefundService, RefundService>();
         services.AddScoped<IPaymentProcessor, PaymentProcessor>();
         services.AddScoped<IPaymentService, PaymentService>();

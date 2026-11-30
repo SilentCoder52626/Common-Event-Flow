@@ -84,14 +84,16 @@ public sealed class PaymentService : IPaymentService
         var booker = await _db.Users.AsNoTracking().Where(u => u.Id == userId)
             .Select(u => new PaymentCustomer(u.Name, u.Email!, u.PhoneNumber)).SingleAsync(cancellationToken);
         var title = await _db.Events.AsNoTracking().Where(e => e.Id == booking.EventId).Select(e => e.Title).SingleAsync(cancellationToken);
-        var back = $"{_urls.WebBaseUrl.TrimEnd('/')}/bookings/{booking.Id}?payment={payment.Id}";
-
         PaymentInitiation started;
         try
         {
             started = await adapter.InitiateAsync(new InitiatePaymentRequest(
                 payment.Id, payment.MerchantReference, payment.Amount, payment.CurrencyCode, booking.PublicBookingNumber,
-                $"{title} ({booking.PublicBookingNumber})", new Uri(back), new Uri($"{back}&cancelled=1"), booker), cancellationToken);
+                $"{title} ({booking.PublicBookingNumber})",
+                PaymentLinks.BookingPage(_urls, booking.Id, payment.Id), PaymentLinks.BookingPage(_urls, booking.Id, payment.Id, cancelled: true),
+                booker, attempt.AttemptNumber,
+                PaymentLinks.GatewayReturn(_urls, adapter.Code, payment.MerchantReference, cancelled: false),
+                PaymentLinks.GatewayReturn(_urls, adapter.Code, payment.MerchantReference, cancelled: true)), cancellationToken);
         }
         catch (Exception ex) when (ex is not OperationCanceledException and not DomainException)
         {
@@ -125,7 +127,7 @@ public sealed class PaymentService : IPaymentService
         if (PaymentStatusRules.IsOpen(payment.Status))
         {
             var outcome = await _providers.Get(payment.Provider).VerifyAsync(
-                new VerifyPaymentRequest(payment.MerchantReference, payment.ProviderTransactionId, payment.Amount, payment.CurrencyCode),
+                new VerifyPaymentRequest(payment.MerchantReference, payment.ProviderTransactionId, payment.Amount, payment.CurrencyCode, payment.Attempts.Count),
                 cancellationToken);
             await _processor.ApplyAsync(payment.Id, outcome, cancellationToken);
             payment = await LoadMineAsync(userId, paymentId, cancellationToken);

@@ -47,6 +47,12 @@ public sealed record PaymentProviderCapabilities(
 
 public sealed record PaymentCustomer(string Name, string Email, string? Phone);
 
+/// <summary>
+/// ReturnUrl and CancelUrl are web-app pages for the payer. GatewayReturnUrl and GatewayCancelUrl are
+/// the platform's own return endpoint, for providers that send the payer back with signed data the
+/// server must read first (eSewa). AttemptNumber counts trips to the provider for this payment, for
+/// providers that need a new transaction id on each trip.
+/// </summary>
 public sealed record InitiatePaymentRequest(
     Guid PaymentId,
     string MerchantReference,
@@ -56,7 +62,10 @@ public sealed record InitiatePaymentRequest(
     string Description,
     Uri ReturnUrl,
     Uri CancelUrl,
-    PaymentCustomer Customer);
+    PaymentCustomer Customer,
+    int AttemptNumber,
+    Uri GatewayReturnUrl,
+    Uri GatewayCancelUrl);
 
 /// <summary>
 /// Where the payer goes next: a URL to open, or (for providers that need it, like eSewa) a form to
@@ -69,11 +78,13 @@ public sealed record PaymentInitiation(
     string? ProviderReference,
     DateTimeOffset? ExpiresAtUtc);
 
+/// <summary>AttemptCount: how many trips to the provider this payment has had (each may have its own provider transaction).</summary>
 public sealed record VerifyPaymentRequest(
     string MerchantReference,
     string? ProviderReference,
     decimal ExpectedAmount,
-    string CurrencyCode);
+    string CurrencyCode,
+    int AttemptCount);
 
 /// <summary>A raw callback as received: whichever parts the provider uses.</summary>
 public sealed record ProviderCallback(
@@ -102,13 +113,16 @@ public sealed record CallbackParseResult(
     public static CallbackParseResult Reject(string reason) => new(false, null, null, null, reason);
 }
 
+/// <summary>PaymentAmount is the whole payment; Amount is what to refund now. AttemptCount as for verification.</summary>
 public sealed record RefundPaymentRequest(
     Guid RefundId,
     string MerchantReference,
     string? ProviderTransactionId,
     decimal Amount,
     string CurrencyCode,
-    string Reason);
+    string Reason,
+    decimal PaymentAmount,
+    int AttemptCount);
 
 public sealed record RefundLookup(Guid RefundId, string? ProviderRefundReference);
 
@@ -144,4 +158,36 @@ public sealed class PaymentOptions
     /// available in production, so the built-in default is acceptable; set your own if you like.
     /// </summary>
     public string SimulatedWebhookSecret { get; set; } = "simulated-gateway-test-money-only";
+
+    /// <summary>eSewa ePay v2 ("Payments:Esewa"); used when "esewa" is enabled.</summary>
+    public EsewaOptions Esewa { get; set; } = new();
+}
+
+/// <summary>
+/// eSewa ePay v2 merchant settings (developer.esewa.com.np, "Epay"). The URL defaults are eSewa's test
+/// environment (UAT); production needs eSewa's production URLs and the merchant's own product code and
+/// secret key, which belong in secret configuration only.
+/// </summary>
+public sealed class EsewaOptions
+{
+    /// <summary>eSewa's published UAT merchant code and secret key: test money only, refused in Production.</summary>
+    public const string UatProductCode = "EPAYTEST";
+    public const string UatSecretKey = "8gBm/:&EnhH.1/q";
+    public const string UatFormUrl = "https://rc-epay.esewa.com.np/api/epay/main/v2/form";
+    public const string UatStatusUrl = "https://rc.esewa.com.np/api/epay/transaction/status/";
+
+    /// <summary>The merchant code eSewa issued ("product_code").</summary>
+    public string ProductCode { get; set; } = string.Empty;
+
+    /// <summary>The HMAC-SHA256 secret key eSewa issued.</summary>
+    public string SecretKey { get; set; } = string.Empty;
+
+    /// <summary>Where the payer's browser posts the payment form.</summary>
+    public string FormUrl { get; set; } = UatFormUrl;
+
+    /// <summary>The server-to-server transaction status check.</summary>
+    public string StatusUrl { get; set; } = UatStatusUrl;
+
+    /// <summary>How long to wait for the status check.</summary>
+    public int TimeoutSeconds { get; set; } = 15;
 }

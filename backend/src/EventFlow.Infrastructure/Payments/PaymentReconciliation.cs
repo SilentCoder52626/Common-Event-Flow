@@ -48,7 +48,7 @@ public sealed class PaymentReconciliation : IPaymentReconciliation
         var due = await _db.Payments.AsNoTracking()
             .Where(p => Unsettled.Contains(p.Status) && p.CreatedAtUtc <= newest && p.CreatedAtUtc >= oldest && enabled.Contains(p.Provider))
             .OrderBy(p => p.LastCheckedAtUtc ?? DateTimeOffset.MinValue).ThenBy(p => p.CreatedAtUtc)
-            .Select(p => new { p.Id, p.Provider, p.MerchantReference, p.ProviderTransactionId, p.Amount, p.CurrencyCode })
+            .Select(p => new { p.Id, p.Provider, p.MerchantReference, p.ProviderTransactionId, p.Amount, p.CurrencyCode, Attempts = p.Attempts.Count })
             .Take(batchSize)
             .ToListAsync(cancellationToken);
 
@@ -59,7 +59,7 @@ public sealed class PaymentReconciliation : IPaymentReconciliation
             {
                 var adapter = _providers.Get(p.Provider);
                 var outcome = await adapter.VerifyAsync(
-                    new VerifyPaymentRequest(p.MerchantReference, p.ProviderTransactionId, p.Amount, p.CurrencyCode), cancellationToken);
+                    new VerifyPaymentRequest(p.MerchantReference, p.ProviderTransactionId, p.Amount, p.CurrencyCode, p.Attempts), cancellationToken);
                 var update = await _processor.ApplyAsync(p.Id, outcome, cancellationToken);
                 if (update.Changed)
                 {

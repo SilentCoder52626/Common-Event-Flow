@@ -98,7 +98,7 @@ public sealed class PaymentCallbackTests : IAsyncDisposable
         return new Services(
             new PaymentService(Db, registry, processor, _host.Clock,
                 Options.Create(new AppUrlOptions { WebBaseUrl = "https://events.example.test" }), NullLogger<PaymentService>.Instance),
-            new PaymentCallbackHandler(Db, registry, processor, _host.Clock, NullLogger<PaymentCallbackHandler>.Instance),
+            new PaymentCallbackHandler(Db, registry, processor, _host.Clock, Options.Create(new AppUrlOptions { WebBaseUrl = "https://events.example.test" }), NullLogger<PaymentCallbackHandler>.Instance),
             new PaymentReconciliation(Db, registry, processor, refunds, _host.Clock, NullLogger<PaymentReconciliation>.Instance));
     }
 

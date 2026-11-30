@@ -14,6 +14,15 @@ public sealed record CallbackHandling(CallbackProcessingStatus Status, string Me
 public interface IPaymentCallbackHandler
 {
     Task<CallbackHandling> HandleAsync(string provider, ProviderCallback callback, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The payer's browser coming back from a provider to the platform's return endpoint, as eSewa
+    /// does. Whatever it carries is handled like a callback (authenticated, then verified with the
+    /// provider); the payer is then sent on to the booking page, which shows the verified state.
+    /// Returns that page (the bookings list if the payment is unknown); never throws for bad input.
+    /// </summary>
+    Task<Uri> HandleReturnAsync(
+        string provider, string merchantReference, bool cancelled, ProviderCallback callback, CancellationToken cancellationToken);
 }
 
 /// <summary>Re-checks payments whose outcome is still open with their providers (a lost callback must not strand a paid booking).</summary>

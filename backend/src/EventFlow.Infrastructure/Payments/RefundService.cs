@@ -39,7 +39,7 @@ public sealed class RefundService : IRefundService
         {
             return refund.Status;
         }
-        var payment = await _db.Payments.AsNoTracking().SingleAsync(p => p.Id == refund.PaymentId, cancellationToken);
+        var payment = await _db.Payments.AsNoTracking().Include(p => p.Attempts).SingleAsync(p => p.Id == refund.PaymentId, cancellationToken);
 
         RefundOutcome outcome;
         try
@@ -47,7 +47,8 @@ public sealed class RefundService : IRefundService
             var provider = _providers.Get(payment.Provider);
             outcome = refund.Status == RefundStatus.Pending
                 ? await provider.RefundAsync(new RefundPaymentRequest(
-                    refund.Id, payment.MerchantReference, payment.ProviderTransactionId, refund.Amount, refund.CurrencyCode, refund.Reason), cancellationToken)
+                    refund.Id, payment.MerchantReference, payment.ProviderTransactionId, refund.Amount, refund.CurrencyCode, refund.Reason,
+                    payment.Amount, payment.Attempts.Count), cancellationToken)
                 : await provider.QueryRefundAsync(new RefundLookup(refund.Id, refund.ProviderRefundReference), cancellationToken);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)

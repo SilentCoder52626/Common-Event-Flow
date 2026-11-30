@@ -1,8 +1,10 @@
 using EventFlow.Application.Payments;
 using EventFlow.Domain.Payments;
+using EventFlow.Infrastructure.Email;
 using EventFlow.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace EventFlow.Infrastructure.Payments;
 
@@ -14,16 +16,47 @@ public sealed class PaymentCallbackHandler : IPaymentCallbackHandler
     private readonly IPaymentProviderRegistry _providers;
     private readonly IPaymentProcessor _processor;
     private readonly TimeProvider _clock;
+    private readonly AppUrlOptions _urls;
     private readonly ILogger<PaymentCallbackHandler> _logger;
 
     public PaymentCallbackHandler(
-        AppDbContext db, IPaymentProviderRegistry providers, IPaymentProcessor processor, TimeProvider clock, ILogger<PaymentCallbackHandler> logger)
+        AppDbContext db, IPaymentProviderRegistry providers, IPaymentProcessor processor, TimeProvider clock,
+        IOptions<AppUrlOptions> urls, ILogger<PaymentCallbackHandler> logger)
     {
         _db = db;
         _providers = providers;
         _processor = processor;
         _clock = clock;
+        _urls = urls.Value;
         _logger = logger;
+    }
+
+    public async Task<Uri> HandleReturnAsync(
+        string provider, string merchantReference, bool cancelled, ProviderCallback callback, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(callback);
+        var code = provider?.Trim().ToLowerInvariant() ?? string.Empty;
+        var reference = merchantReference?.Trim() ?? string.Empty;
+        var payment = reference.Length is 0 or > Payment.ReferenceLength
+            ? null
+            : await _db.Payments.AsNoTracking()
+                .Where(p => p.Provider == code && p.MerchantReference == reference)
+                .Select(p => new { p.Id, p.BookingId })
+                .SingleOrDefaultAsync(cancellationToken);
+
+        if (callback.Query.Count > 0 || callback.Form.Count > 0 || !string.IsNullOrEmpty(callback.Body))
+        {
+            try
+            {
+                // Rejections are logged there; the payer still goes back to their booking, which shows the verified state.
+                await HandleAsync(code, callback, cancellationToken);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _logger.LogWarning(ex, "A {Provider} return for payment {Reference} could not be processed", code, reference);
+            }
+        }
+        return payment is null ? PaymentLinks.Bookings(_urls) : PaymentLinks.BookingPage(_urls, payment.BookingId, payment.Id, cancelled);
     }
 
     public async Task<CallbackHandling> HandleAsync(string provider, ProviderCallback callback, CancellationToken cancellationToken)
@@ -59,7 +92,7 @@ public sealed class PaymentCallbackHandler : IPaymentCallbackHandler
                 .Where(p => p.Provider == adapter.Code
                     && ((parsed.MerchantReference != null && p.MerchantReference == parsed.MerchantReference)
                         || (parsed.ProviderReference != null && p.ProviderTransactionId == parsed.ProviderReference)))
-                .Select(p => new { p.Id, p.MerchantReference, p.ProviderTransactionId, p.Amount, p.CurrencyCode })
+                .Select(p => new { p.Id, p.MerchantReference, p.ProviderTransactionId, p.Amount, p.CurrencyCode, Attempts = p.Attempts.Count })
                 .FirstOrDefaultAsync(cancellationToken);
             if (payment is null)
             {
@@ -75,7 +108,7 @@ public sealed class PaymentCallbackHandler : IPaymentCallbackHandler
 
             // Never trust the callback's own claims: ask the provider (FR-PAY-06).
             var outcome = await adapter.VerifyAsync(
-                new VerifyPaymentRequest(payment.MerchantReference, payment.ProviderTransactionId ?? parsed.ProviderReference, payment.Amount, payment.CurrencyCode),
+                new VerifyPaymentRequest(payment.MerchantReference, payment.ProviderTransactionId ?? parsed.ProviderReference, payment.Amount, payment.CurrencyCode, payment.Attempts),
                 cancellationToken);
             var update = await _processor.ApplyAsync(payment.Id, outcome, cancellationToken);
 
