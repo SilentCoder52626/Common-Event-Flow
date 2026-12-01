@@ -1490,6 +1490,61 @@ namespace EventFlow.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("EventFlow.Domain.Ticketing.CheckIn", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CheckedInAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("CheckedInByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ConcurrencyStamp")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("CorrectionReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<Guid>("EventId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("IssuedTicketId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Method")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<DateTimeOffset?>("ReversedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid?>("ReversedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CheckedInByUserId");
+
+                    b.HasIndex("IssuedTicketId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_CheckIns_OneActivePerTicket")
+                        .HasFilter("[Status] = 'Active'");
+
+                    b.HasIndex("EventId", "CheckedInAtUtc");
+
+                    b.ToTable("CheckIns", "ticketing");
+                });
+
             modelBuilder.Entity("EventFlow.Domain.Ticketing.IssuedTicket", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2329,6 +2384,27 @@ namespace EventFlow.Infrastructure.Persistence.Migrations
                     b.HasOne("EventFlow.Domain.Payments.Payment", null)
                         .WithMany()
                         .HasForeignKey("PaymentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("EventFlow.Domain.Ticketing.CheckIn", b =>
+                {
+                    b.HasOne("EventFlow.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("CheckedInByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("EventFlow.Domain.Catalog.Event", null)
+                        .WithMany()
+                        .HasForeignKey("EventId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("EventFlow.Domain.Ticketing.IssuedTicket", null)
+                        .WithMany()
+                        .HasForeignKey("IssuedTicketId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

@@ -153,6 +153,7 @@ public static class DependencyInjection
         services.AddSingleton<TicketTokens>();
         services.AddScoped<TicketIssuer>();
         services.AddScoped<ITicketService, TicketService>();
+        services.AddScoped<ICheckInService, CheckInService>();
         // Payment adapters register themselves as IPaymentProvider (simulated: Phase 6.2, eSewa: 6.5).
         services.AddSingleton<IPaymentProviderRegistry, PaymentProviderRegistry>();
         services.AddSingleton<SimulatedPaymentProvider>();

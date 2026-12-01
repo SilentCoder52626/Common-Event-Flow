@@ -38,7 +38,7 @@ public class AppDbContextModelTests
                 "audit.AuditLog", "inventory.TicketTypes", "inventory.EventSlots", "inventory.InventoryLedger",
                 "bookings.Bookings", "bookings.BookingItems", "bookings.Attendees", "bookings.BookingStatusHistory", "bookings.AttendeeAnswers",
                 "payments.Payments", "payments.PaymentAttempts", "payments.PaymentCallbackLog", "payments.Refunds",
-                "ticketing.IssuedTickets");
+                "ticketing.IssuedTickets", "ticketing.CheckIns");
     }
 
     [Fact]

@@ -68,6 +68,8 @@ public sealed class AppDbContext
 
     public DbSet<IssuedTicket> IssuedTickets => Set<IssuedTicket>();
 
+    public DbSet<CheckIn> CheckIns => Set<CheckIn>();
+
     public DbSet<TicketType> TicketTypes => Set<TicketType>();
 
     public DbSet<EventSlot> EventSlots => Set<EventSlot>();
