@@ -149,13 +149,18 @@ public sealed class EventAccessTests : IAsyncDisposable
                                             _host.Get<AppDbContext>(), null!, null!, new FakeInventoryCounterStore(_host.Get<AppDbContext>()), new NoRefunds(),
                                             new SpyGuard(), _host.Get<IAuditTrail>(), TimeProvider.System, TestTickets.Issuer(_host.Get<AppDbContext>()),
                                             TestNotifications.For(_host), NullLogger<EventFlow.Infrastructure.Bookings.BookingCancellationService>.Instance)
-                                        : throw new InvalidOperationException($"Add a factory for {service.Name}.");
+                                        : service == typeof(EventFlow.Application.Bookings.IEventCancellationProcessor)
+                                            ? new EventFlow.Infrastructure.Bookings.EventCancellationProcessor(
+                                                _host.Get<AppDbContext>(), null!, new SpyGuard(),
+                                                NullLogger<EventFlow.Infrastructure.Bookings.EventCancellationProcessor>.Instance)
+                                            : throw new InvalidOperationException($"Add a factory for {service.Name}.");
 
     private static readonly Type[] EventServices =
         [typeof(IOrganizerEventService), typeof(EventFlow.Application.Media.IEventMediaService), typeof(IEventPolicyService),
          typeof(EventFlow.Application.Inventory.ITicketTypeService), typeof(EventFlow.Application.Inventory.ISlotService),
          typeof(IAttendeeFormService), typeof(EventFlow.Application.Ticketing.ICheckInService),
-         typeof(EventFlow.Application.Payments.IRefundManagementService), typeof(EventFlow.Application.Bookings.IBookingCancellationService)];
+         typeof(EventFlow.Application.Payments.IRefundManagementService), typeof(EventFlow.Application.Bookings.IBookingCancellationService),
+         typeof(EventFlow.Application.Bookings.IEventCancellationProcessor)];
 
     /// <summary>Never reached: the guard throws first.</summary>
     private sealed class NoRefunds : EventFlow.Application.Payments.IRefundService

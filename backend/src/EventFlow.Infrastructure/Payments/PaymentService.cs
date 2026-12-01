@@ -1,6 +1,7 @@
 using System.Text.Json;
 using EventFlow.Application.Payments;
 using EventFlow.Domain.Bookings;
+using EventFlow.Domain.Catalog;
 using EventFlow.Domain.Common.Errors;
 using EventFlow.Domain.Payments;
 using EventFlow.Infrastructure.Email;
@@ -60,6 +61,11 @@ public sealed class PaymentService : IPaymentService
         }
 
         var now = _clock.GetUtcNow();
+        if (await _db.Events.AnyAsync(e => e.Id == booking.EventId && e.Status == EventStatus.Cancelled, cancellationToken))
+        {
+            // Its bookings are being cancelled and refunded; taking new money for it would only be refunded too.
+            throw new DomainException(ErrorCodes.PaymentNotAllowed, "This event was cancelled, so it can no longer be paid for.", ErrorType.BusinessRule);
+        }
         if (booking.Status != BookingStatus.PendingPayment || booking.ExpiresAtUtc <= now)
         {
             // Payment.Create gives the precise reason (free, expired, not waiting for payment).

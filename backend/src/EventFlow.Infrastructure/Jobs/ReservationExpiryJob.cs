@@ -54,3 +54,19 @@ public sealed class NotificationDeliveryJob : IScheduledJob
     public async Task<bool> RunOnceAsync(CancellationToken cancellationToken) =>
         await _dispatcher.DeliverDueAsync(_batchSize, cancellationToken) >= _batchSize;
 }
+
+/// <summary>Cancels and refunds the bookings of cancelled events (PRD §13.6).</summary>
+public sealed class EventCancellationJob : IScheduledJob
+{
+    private readonly EventFlow.Application.Bookings.IEventCancellationProcessor _processor;
+    private readonly int _batchSize;
+
+    public EventCancellationJob(EventFlow.Application.Bookings.IEventCancellationProcessor processor, IOptions<JobOptions> options)
+    {
+        _processor = processor;
+        _batchSize = options.Value.EventCancellation.BatchSize;
+    }
+
+    public async Task<bool> RunOnceAsync(CancellationToken cancellationToken) =>
+        await _processor.ProcessAsync(_batchSize, cancellationToken) >= _batchSize;
+}

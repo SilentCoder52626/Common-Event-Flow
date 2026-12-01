@@ -171,8 +171,13 @@ export const EventStatusActions: React.FC<{ event: OrganizerEvent }> = ({ event 
                 <DialogContent>
                     <Stack spacing={2} sx={{ pt: 1 }}>
                         <DialogContentText>
-                            This cannot be undone. The event stops taking bookings, and attendees
-                            will see your reason.
+                            This cannot be undone. The event stops taking bookings at once. Then
+                            every booking is cancelled and its tickets stop working, and anything
+                            paid is refunded in full, whatever the event's refund policy.
+                        </DialogContentText>
+                        <DialogContentText>
+                            Everyone with a booking is emailed with your reason, and gets a second
+                            email when their refund is done.
                         </DialogContentText>
                         <TextField
                             label='Reason for attendees'

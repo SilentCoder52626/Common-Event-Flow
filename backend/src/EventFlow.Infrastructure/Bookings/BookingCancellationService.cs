@@ -78,6 +78,30 @@ public sealed class BookingCancellationService : IBookingCancellationService
     }
 
     /// <summary>
+    /// The booking's event was cancelled: cancel it on the event's behalf. A paid booking is refunded
+    /// in full whatever the event's policy (the organizer cancelled, not the attendee); its tickets are
+    /// voided; an unpaid hold is released. No receipt is sent: everyone holding a booking already got
+    /// the event's cancellation email, and the refund sends its own. False if it was no longer active.
+    /// </summary>
+    public async Task<bool> CancelForCancelledEventAsync(Guid bookingId, string eventTitle, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var (booking, _) = await CancelAsync(
+                ct => _db.Bookings.Include(b => b.Items).Include(b => b.History).AsSplitQuery()
+                    .SingleOrDefaultAsync(b => b.Id == bookingId, ct),
+                BookingActor.System, null, $"The event \"{eventTitle}\" was cancelled by its organizer.",
+                (_, payment) => payment.Refundable, cancellationToken, notify: false);
+            _logger.LogInformation("Booking {BookingNumber} cancelled with its event", booking.PublicBookingNumber);
+            return true;
+        }
+        catch (DomainException ex) when (ex.Code is ErrorCodes.InvalidStatusTransition)
+        {
+            return false; // already cancelled or expired meanwhile
+        }
+    }
+
+    /// <summary>
     /// What an attendee's own cancellation gives back: only for a booking that was confirmed (paid), the
     /// policy's percentage of the amount paid, rounded down, less what was already refunded.
     /// </summary>
@@ -98,8 +122,8 @@ public sealed class BookingCancellationService : IBookingCancellationService
     /// transaction; then sends the refund (outside it, as the provider is slow and may be down).
     /// </summary>
     private async Task<(Booking Booking, Guid? RefundId)> CancelAsync(
-        Func<CancellationToken, Task<Booking?>> load, BookingActor actor, Guid actorUserId, string? reason,
-        Func<Booking, Payment, decimal> refundDue, CancellationToken cancellationToken)
+        Func<CancellationToken, Task<Booking?>> load, BookingActor actor, Guid? actorUserId, string? reason,
+        Func<Booking, Payment, decimal> refundDue, CancellationToken cancellationToken, bool notify = true)
     {
         Booking? cancelled = null;
         Guid? refundId = null;
@@ -130,7 +154,10 @@ public sealed class BookingCancellationService : IBookingCancellationService
                         new { Status = transition.From.ToString() },
                         new { Status = transition.To.ToString(), Reason = booking.CancellationReason, RefundAmount = refund?.Amount });
                 }
-                await _notifications.BookingCancelledAsync(booking, actor, refund, wasPaid: wasConfirmed && booking.PaymentRequired, ct);
+                if (notify)
+                {
+                    await _notifications.BookingCancelledAsync(booking, actor, refund, wasPaid: wasConfirmed && booking.PaymentRequired, ct);
+                }
                 await _db.SaveChangesAsync(ct); // version checks: fails if the booking or payment changed meanwhile
                 refundId = refund?.Id;
 
@@ -187,8 +214,13 @@ public sealed class BookingCancellationService : IBookingCancellationService
         {
             return null;
         }
-        var who = actor == BookingActor.Organizer ? "the organizer" : "the attendee";
-        var refund = payment.RequestRefund(amount, $"Booking {booking.PublicBookingNumber} cancelled by {who}.", actor, now);
+        var why = actor switch
+        {
+            BookingActor.Organizer => $"Booking {booking.PublicBookingNumber} cancelled by the organizer.",
+            BookingActor.System => $"Booking {booking.PublicBookingNumber} cancelled because its event was cancelled.",
+            _ => $"Booking {booking.PublicBookingNumber} cancelled by the attendee.",
+        };
+        var refund = payment.RequestRefund(amount, why, actor, now);
         _db.Refunds.Add(refund);
         return refund;
     }

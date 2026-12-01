@@ -23,6 +23,17 @@ public sealed class JobOptions
     public PaymentReconciliationJobOptions PaymentReconciliation { get; set; } = new();
 
     public NotificationDeliveryJobOptions NotificationDelivery { get; set; } = new();
+
+    public EventCancellationJobOptions EventCancellation { get; set; } = new();
+}
+
+public sealed class EventCancellationJobOptions
+{
+    /// <summary>How often to look for bookings of cancelled events still to cancel and refund.</summary>
+    public int IntervalSeconds { get; set; } = 15;
+
+    /// <summary>Bookings per batch (each in its own transaction); a full batch runs the next one at once.</summary>
+    public int BatchSize { get; set; } = 50;
 }
 
 public sealed class NotificationDeliveryJobOptions

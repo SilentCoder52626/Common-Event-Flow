@@ -39,6 +39,7 @@ import { OrganizerProfileDialog } from './OrganizerProfileDialog';
 import { AttendeeFormTab } from './AttendeeFormTab';
 import { MediaTab } from './MediaTab';
 import { PolicyTab } from './PolicyTab';
+import { CancellationProgress } from './CancellationProgress';
 import { PreviewTab } from './PreviewTab';
 import { SlotsTab } from './SlotsTab';
 import { TicketsTab } from './TicketsTab';
@@ -63,10 +64,13 @@ const StatusPanel: React.FC<{ event: OrganizerEvent }> = ({ event }) => {
     }
     if (event.status === 'Cancelled') {
         return (
-            <Alert severity='error' role='status'>
-                Cancelled{event.cancellationReason ? `: ${event.cancellationReason}` : '.'} It can
-                no longer be changed.
-            </Alert>
+            <Stack spacing={3}>
+                <Alert severity='error' role='status'>
+                    Cancelled{event.cancellationReason ? `: ${event.cancellationReason}` : '.'} It
+                    can no longer be changed.
+                </Alert>
+                <CancellationProgress eventId={event.id} />
+            </Stack>
         );
     }
     if (event.status === 'Completed') {

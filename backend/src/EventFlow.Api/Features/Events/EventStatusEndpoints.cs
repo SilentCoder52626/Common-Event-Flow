@@ -89,3 +89,51 @@ public sealed class CompleteEventEndpoint : EventStatusEndpoint<GetEventRequest>
     public override async Task HandleAsync(GetEventRequest req, CancellationToken ct) =>
         await Send.OkAsync(OrganizerEventResponse.From(await Events.CompleteAsync(CurrentUser.RequireUserId(), req.EventId, ct)), ct);
 }
+
+public sealed record MoneyTotalResponse(string CurrencyCode, decimal Amount);
+
+public sealed record EventCancellationProgressResponse(
+    bool EventCancelled,
+    int BookingsRemaining,
+    int BookingsCancelled,
+    int RefundsInProgress,
+    int RefundsSucceeded,
+    int RefundsFailed,
+    IReadOnlyList<MoneyTotalResponse> Refunded,
+    int NeedsAttention);
+
+/// <summary>How the cancellation of one of my events is going (PRD §13.6 step 8).</summary>
+public sealed class EventCancellationProgressEndpoint : Endpoint<GetEventRequest, EventCancellationProgressResponse>
+{
+    private readonly EventFlow.Application.Bookings.IEventCancellationProcessor _processor;
+    private readonly ICurrentUser _currentUser;
+
+    public EventCancellationProgressEndpoint(EventFlow.Application.Bookings.IEventCancellationProcessor processor, ICurrentUser currentUser)
+    {
+        _processor = processor;
+        _currentUser = currentUser;
+    }
+
+    public override void Configure()
+    {
+        Get("/organizer/events/{eventId:guid}/cancellation");
+        Version(1);
+        Description(b => b.WithTags("Organizer events").ProducesProblemDetails(StatusCodes.Status403Forbidden));
+        Summary(s =>
+        {
+            s.Summary = "How the cancellation of my event is going.";
+            s.Description =
+                "After cancelling, bookings are cancelled and refunded in full in the background. bookingsRemaining: still to do. " +
+                "refunds*: refunds started by the cancellation; refunded: the total returned so far. needsAttention: failed refunds and " +
+                "payments under dispute, which an administrator settles. eventCancelled false: nothing to report.";
+        });
+    }
+
+    public override async Task HandleAsync(GetEventRequest req, CancellationToken ct)
+    {
+        var p = await _processor.ProgressAsync(_currentUser.RequireUserId(), req.EventId, ct);
+        await Send.OkAsync(new EventCancellationProgressResponse(
+            p.EventCancelled, p.BookingsRemaining, p.BookingsCancelled, p.RefundsInProgress, p.RefundsSucceeded, p.RefundsFailed,
+            p.Refunded.Select(m => new MoneyTotalResponse(m.CurrencyCode, m.Amount)).ToList(), p.NeedsAttention), ct);
+    }
+}

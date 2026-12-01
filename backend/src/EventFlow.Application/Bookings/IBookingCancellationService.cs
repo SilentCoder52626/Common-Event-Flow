@@ -24,5 +24,34 @@ public interface IBookingCancellationService
         Guid ownerUserId, Guid eventId, Guid bookingId, string reason, CancellationToken cancellationToken);
 }
 
+/// <summary>
+/// Works through the bookings of cancelled events (PRD §13.6) in the background: each one cancelled
+/// (tickets voided, unpaid holds released) and whatever was paid refunded in full.
+/// </summary>
+public interface IEventCancellationProcessor
+{
+    /// <summary>Handles up to <paramref name="batchSize"/> bookings; returns how many it handled.</summary>
+    Task<int> ProcessAsync(int batchSize, CancellationToken cancellationToken);
+
+    /// <summary>How the cancellation of one of the organizer's events is going (PRD §13.6 step 8).</summary>
+    Task<EventCancellationProgress> ProgressAsync(Guid ownerUserId, Guid eventId, CancellationToken cancellationToken);
+}
+
+/// <summary>
+/// BookingsRemaining: still to be cancelled. Refunds: those started because of the cancellation.
+/// NeedsAttention: bookings under payment review, and failed refunds, which a person must settle.
+/// </summary>
+public sealed record EventCancellationProgress(
+    bool EventCancelled,
+    int BookingsRemaining,
+    int BookingsCancelled,
+    int RefundsInProgress,
+    int RefundsSucceeded,
+    int RefundsFailed,
+    IReadOnlyList<MoneyTotal> Refunded,
+    int NeedsAttention);
+
+public sealed record MoneyTotal(string CurrencyCode, decimal Amount);
+
 /// <summary>The cancelled booking and the refund it started, if any.</summary>
 public sealed record OrganizerCancellationView(BookingView Booking, RefundView? Refund);

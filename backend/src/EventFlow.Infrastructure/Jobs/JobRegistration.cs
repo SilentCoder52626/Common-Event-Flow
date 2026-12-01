@@ -41,6 +41,12 @@ public static class JobRegistration
             sp.GetRequiredService<TimeProvider>(),
             TimeSpan.FromSeconds(sp.GetRequiredService<IOptions<JobOptions>>().Value.NotificationDelivery.IntervalSeconds),
             sp.GetRequiredService<ILogger<ScheduledJobRunner<NotificationDeliveryJob>>>()));
+        services.AddScoped<EventCancellationJob>();
+        services.AddHostedService(sp => new ScheduledJobRunner<EventCancellationJob>(
+            sp.GetRequiredService<IServiceScopeFactory>(),
+            sp.GetRequiredService<TimeProvider>(),
+            TimeSpan.FromSeconds(sp.GetRequiredService<IOptions<JobOptions>>().Value.EventCancellation.IntervalSeconds),
+            sp.GetRequiredService<ILogger<ScheduledJobRunner<EventCancellationJob>>>()));
         return services;
     }
 }
@@ -77,6 +83,15 @@ public sealed class JobOptionsValidator : IValidateOptions<JobOptions>
         if (notifications.BatchSize is < 1 or > 200)
         {
             failures.Add("Jobs:NotificationDelivery:BatchSize must be between 1 and 200.");
+        }
+        var cancellations = options.EventCancellation;
+        if (cancellations.IntervalSeconds is < 1 or > 600)
+        {
+            failures.Add("Jobs:EventCancellation:IntervalSeconds must be between 1 and 600.");
+        }
+        if (cancellations.BatchSize is < 1 or > 500)
+        {
+            failures.Add("Jobs:EventCancellation:BatchSize must be between 1 and 500.");
         }
         return failures.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(failures);
     }

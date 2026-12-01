@@ -71,9 +71,32 @@ export const organizerEventsApi = {
     },
 };
 
+/** GET /organizer/events/{id}/cancellation: how cancelling the event's bookings and refunds is going. */
+export interface CancellationProgress {
+    eventCancelled: boolean;
+    bookingsRemaining: number;
+    bookingsCancelled: number;
+    refundsInProgress: number;
+    refundsSucceeded: number;
+    refundsFailed: number;
+    refunded: { currencyCode: string; amount: number }[];
+    needsAttention: number;
+}
+
+export const cancellationApi = {
+    async progress(eventId: string): Promise<CancellationProgress> {
+        const { data } = await apiClient.get<CancellationProgress>(
+            `/organizer/events/${encodeURIComponent(eventId)}/cancellation`,
+        );
+        return data;
+    },
+};
+
 export const organizerEventKeys = {
     all: ['organizer', 'events'] as const,
     lists: () => [...organizerEventKeys.all, 'list'] as const,
     list: (page: number) => [...organizerEventKeys.lists(), page] as const,
     detail: (eventId: string) => [...organizerEventKeys.all, 'detail', eventId] as const,
+    cancellation: (eventId: string) =>
+        [...organizerEventKeys.all, 'cancellation', eventId] as const,
 };
