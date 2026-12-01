@@ -24,14 +24,24 @@ const styles: Record<string, SxProps<Theme>> = {
         fontWeight: 700,
         letterSpacing: '-0.01em',
     },
-    main: { flex: 1, py: { xs: 3, md: 5 } },
-    footer: { py: 3, borderTop: 1, borderColor: 'divider', color: 'text.secondary' },
+    main: { flex: 1, py: { xs: 3, md: 5 }, '@media print': { py: 0 } },
+    // Printed pages (a ticket) carry only their content.
+    footer: {
+        py: 3,
+        borderTop: 1,
+        borderColor: 'divider',
+        color: 'text.secondary',
+        displayPrint: 'none',
+    },
 };
 
 /** Page frame shared by every route: skip link, app bar, main landmark and footer. */
 export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => (
     <Box sx={{ display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
-        <MuiLink href='#main-content' sx={styles.skipLink}>
+        <MuiLink
+            href='#main-content'
+            sx={[styles.skipLink, { displayPrint: 'none' }] as SxProps<Theme>}
+        >
             Skip to main content
         </MuiLink>
 
@@ -39,7 +49,7 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
             position='sticky'
             color='default'
             elevation={0}
-            sx={{ borderBottom: 1, borderColor: 'divider' }}
+            sx={{ borderBottom: 1, borderColor: 'divider', displayPrint: 'none' }}
         >
             <Container maxWidth='lg'>
                 <Toolbar disableGutters sx={{ gap: 2 }}>

@@ -16,6 +16,7 @@ import { TicketStub } from './TicketStub';
 import { BookingPaymentSummary } from '~features/payments/components/BookingPaymentSummary';
 import { PaymentReturnNotice } from '~features/payments/components/PaymentReturnNotice';
 import { PayPanel } from '~features/payments/components/PayPanel';
+import { BookingTickets } from '~features/tickets/components/BookingTickets';
 import { isOpen, type PaymentReturnSearch } from '~features/payments/helpers/payments';
 import { usePaymentReturn } from '~features/payments/hooks/usePaymentReturn';
 
@@ -225,6 +226,15 @@ const BookingDetails: React.FC<BookingDetailsProps> = ({
                 />
             ) : null}
             <StatusPanel detail={detail} />
+            {booking.status === 'Confirmed' ? (
+                <Section title='Tickets'>
+                    <QueryErrorBoundary fallbackTitle='Could not load the tickets.'>
+                        <SuspenseLoader minHeight={96} label='Loading tickets'>
+                            <BookingTickets bookingId={booking.id} bookingStatus={booking.status} />
+                        </SuspenseLoader>
+                    </QueryErrorBoundary>
+                </Section>
+            ) : null}
             {booking.status === 'PendingPayment' && !returned.waiting && !holdOver ? (
                 <QueryErrorBoundary fallbackTitle='Could not load the payment methods.'>
                     <SuspenseLoader minHeight={160} label='Loading payment methods'>

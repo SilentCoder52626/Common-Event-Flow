@@ -4,6 +4,7 @@ using EventFlow.Application.Common;
 using EventFlow.Application.Inventory;
 using EventFlow.Application.Organizers;
 using EventFlow.Application.Payments;
+using EventFlow.Application.Ticketing;
 using EventFlow.Domain.Bookings;
 using EventFlow.Domain.Catalog;
 using EventFlow.Domain.Common.Errors;
@@ -63,7 +64,7 @@ public sealed class TicketIssuanceTests : IAsyncDisposable
             new PaymentCallbackHandler(Db, registry, processor, _host.Clock, urls, NullLogger<PaymentCallbackHandler>.Instance),
             new BookingCancellationService(Db, bookings, inventory, store, refunds, _host.Get<IEventAccessGuard>(), _host.Get<IAuditTrail>(),
                 _host.Clock, TestTickets.Issuer(Db), NullLogger<BookingCancellationService>.Instance),
-            new TicketService(Db, TestTickets.Issuer(Db), store, _host.Clock, NullLogger<TicketService>.Instance));
+            new TicketService(Db, TestTickets.Issuer(Db), TestTickets.Tokens(), store, _host.Clock, NullLogger<TicketService>.Instance));
     }
 
     private async Task SetUpAsync()
@@ -188,6 +189,49 @@ public sealed class TicketIssuanceTests : IAsyncDisposable
         var booking = await BookAsync(s, new SelectedLine(general, null, 1));
 
         (await RefusedAsync(() => s.Tickets.ListForBookingAsync(_stranger, booking.Id, None))).Code.Should().Be(ErrorCodes.NotFound);
+    }
+
+    // ---- Showing a ticket (Phase 7.2) ---------------------------------------------------------------
+
+    [Fact]
+    public async Task The_booker_sees_a_ticket_with_its_event_and_a_QR_code_that_scans_to_its_token()
+    {
+        await SetUpAsync();
+        var general = await TicketAsync("General", 0m);
+        await PublishAsync();
+        var s = Build();
+        var booking = await BookAsync(s, new SelectedLine(general, null, 2));
+        var ticket = (await TicketsAsync(booking.Id)).OrderBy(t => t.PublicCode).First();
+
+        var detail = await s.Tickets.GetMineAsync(_attendee, ticket.PublicCode.ToLowerInvariant().Replace('-', ' '), None);
+
+        detail.Ticket.Code.Should().Be(ticket.PublicCode);
+        detail.BookingNumber.Should().Be(booking.BookingNumber);
+        detail.Event.Should().Match<TicketEventView>(e => e.Id == _eventId && e.VenueName != null && e.TimeZoneId == "Asia/Kathmandu");
+        var scanned = QrReader.Read(detail.QrCodePng!).Text;
+        scanned.Should().Be($"EFT1.{TestTickets.Tokens().TokenFor(ticket.Id, 1)}");
+        TicketTokens.Hash(scanned[5..]).Should().Equal(ticket.TokenHash, "a scan finds the ticket by its stored hash");
+        scanned.Should().NotContain("Asha").And.NotContain(ticket.Id.ToString("N")).And.NotContain(ticket.PublicCode);
+    }
+
+    [Fact]
+    public async Task A_void_ticket_has_no_QR_code_and_other_peoples_tickets_are_not_found()
+    {
+        await SetUpAsync();
+        var general = await TicketAsync("General", 0m);
+        await PublishAsync();
+        var s = Build();
+        var booking = await BookAsync(s, new SelectedLine(general, null, 1));
+        var code = (await TicketsAsync(booking.Id)).Single().PublicCode;
+
+        (await RefusedAsync(() => s.Tickets.GetMineAsync(_stranger, code, None))).Code.Should().Be(ErrorCodes.NotFound);
+        (await RefusedAsync(() => s.Tickets.GetMineAsync(_attendee, "TK-22222-22222", None))).Code.Should().Be(ErrorCodes.NotFound);
+        (await RefusedAsync(() => s.Tickets.GetMineAsync(_attendee, "'; drop table", None))).Code.Should().Be(ErrorCodes.NotFound);
+
+        await s.Cancellations.CancelMineAsync(_attendee, booking.Id, null, None);
+        var voided = await s.Tickets.GetMineAsync(_attendee, code, None);
+        voided.Ticket.Status.Should().Be(IssuedTicketStatus.Void);
+        voided.QrCodePng.Should().BeNull();
     }
 
     // ---- Tokens and codes ---------------------------------------------------------------------------
