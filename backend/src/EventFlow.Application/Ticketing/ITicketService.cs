@@ -1,4 +1,5 @@
 using EventFlow.Application.Catalog;
+using EventFlow.Application.Common;
 using EventFlow.Domain.Catalog;
 using EventFlow.Domain.Ticketing;
 
@@ -18,7 +19,26 @@ public interface ITicketService
     /// event and, while it is valid, its QR code. NOT_FOUND for anyone else's, so codes cannot be probed.
     /// </summary>
     Task<TicketDetailView> GetMineAsync(Guid userId, string code, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// All the user's tickets across bookings: valid tickets for events not yet over first, soonest
+    /// first; then the rest (past or cancelled), most recent first.
+    /// </summary>
+    Task<PagedResult<MyTicketView>> ListMineAsync(Guid userId, PageRequest page, CancellationToken cancellationToken);
 }
+
+/// <summary>A row of "My tickets".</summary>
+public sealed record MyTicketView(
+    TicketView Ticket,
+    Guid BookingId,
+    string EventTitle,
+    string EventSlug,
+    string TimeZoneId,
+    EventInstant StartsAt,
+    EventInstant EndsAt,
+    string? VenueName,
+    string? City,
+    bool Upcoming);
 
 /// <summary>A ticket to show at the door. QrCodePng is null once the ticket is void.</summary>
 public sealed record TicketDetailView(

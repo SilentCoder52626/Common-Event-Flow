@@ -224,3 +224,53 @@ public sealed class ReverseCheckInEndpoint : Endpoint<ReverseCheckInRequest, Che
         await Send.OkAsync(CheckInResponse.From(
             await _checkIns.ReverseAsync(_currentUser.RequireUserId(), req.EventId, req.CheckInId, req.Reason, ct)), ct);
 }
+
+public sealed class SearchCheckInRequest
+{
+    public Guid EventId { get; set; }
+
+    /// <summary>A name or email (part of it), a ticket code or a booking number.</summary>
+    public string Q { get; set; } = string.Empty;
+}
+
+public sealed record CheckInCandidateResponse(
+    Guid TicketId,
+    string Code,
+    string AttendeeName,
+    string AttendeeEmail,
+    string Admission,
+    string BookingNumber,
+    IssuedTicketStatus Status,
+    DateTimeOffset? CheckedInAtUtc);
+
+/// <summary>Finds tickets to check in by hand (FR-CHK-10).</summary>
+public sealed class SearchCheckInEndpoint : Endpoint<SearchCheckInRequest, IReadOnlyList<CheckInCandidateResponse>>
+{
+    private readonly ICheckInService _checkIns;
+    private readonly ICurrentUser _currentUser;
+
+    public SearchCheckInEndpoint(ICheckInService checkIns, ICurrentUser currentUser)
+    {
+        _checkIns = checkIns;
+        _currentUser = currentUser;
+    }
+
+    public override void Configure()
+    {
+        Get("/organizer/events/{eventId:guid}/check-ins/search");
+        Version(1);
+        Description(b => b.WithTags("Check-in").ProducesProblemDetails(StatusCodes.Status400BadRequest).ProducesProblemDetails(StatusCodes.Status403Forbidden));
+        Summary(s =>
+        {
+            s.Summary = "Find this event's tickets by attendee, ticket code or booking number.";
+            s.Description = "q: 2-100 characters; names and emails match in part, codes and booking numbers exactly. At most 20, valid ones first.";
+        });
+    }
+
+    public override async Task HandleAsync(SearchCheckInRequest req, CancellationToken ct)
+    {
+        var found = await _checkIns.SearchAsync(_currentUser.RequireUserId(), req.EventId, req.Q, ct);
+        await Send.OkAsync(found.Select(c => new CheckInCandidateResponse(
+            c.TicketId, c.Code, c.AttendeeName, c.AttendeeEmail, c.Admission, c.BookingNumber, c.Status, c.CheckedInAtUtc)).ToList(), ct);
+    }
+}

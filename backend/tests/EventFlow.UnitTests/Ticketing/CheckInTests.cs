@@ -263,6 +263,41 @@ public sealed class CheckInTests : IAsyncDisposable
         (await RefusedAsync(() => service.ListAsync(_stranger, eventId, new PageRequest(), None))).Code.Should().Be(ErrorCodes.ForbiddenEventAccess);
     }
 
+    [Fact]
+    public async Task Tickets_are_found_by_name_email_code_or_booking_number_for_checking_in_by_hand()
+    {
+        await PeopleAsync();
+        var (eventId, bookingId, tickets) = await BookedEventAsync(places: 2);
+        var bookingNumber = await Db.Bookings.Where(b => b.Id == bookingId).Select(b => b.PublicBookingNumber).SingleAsync();
+        AtTheDoor();
+        var service = CheckIns();
+        await service.CheckInAsync(_organizer, eventId, Qr(tickets[0]), None);
+
+        var byName = await service.SearchAsync(_organizer, eventId, "Asha", None);
+        byName.Should().HaveCount(2);
+        byName.Single(c => c.TicketId == tickets[0].Id).CheckedInAtUtc.Should().Be(Start.AddMinutes(-30));
+        byName.Single(c => c.TicketId == tickets[1].Id).CheckedInAtUtc.Should().BeNull();
+        (await service.SearchAsync(_organizer, eventId, "asha@example", None)).Should().HaveCount(2);
+        (await service.SearchAsync(_organizer, eventId, tickets[1].PublicCode.ToLowerInvariant(), None)).Should().ContainSingle()
+            .Which.Should().Match<CheckInCandidate>(c => c.Code == tickets[1].PublicCode && c.BookingNumber == bookingNumber && c.AttendeeEmail == "asha@example.com");
+        (await service.SearchAsync(_organizer, eventId, bookingNumber.Replace("-", " ", StringComparison.Ordinal), None)).Should().HaveCount(2);
+        (await service.SearchAsync(_organizer, eventId, "Nobody", None)).Should().BeEmpty();
+
+        (await RefusedAsync(() => service.SearchAsync(_organizer, eventId, "a", None))).Code.Should().Be(ErrorCodes.ValidationFailed);
+        (await RefusedAsync(() => service.SearchAsync(_stranger, eventId, "Asha", None))).Code.Should().Be(ErrorCodes.ForbiddenEventAccess);
+    }
+
+    [Fact]
+    public async Task Search_stays_within_the_event()
+    {
+        await PeopleAsync();
+        var (door, _, _) = await BookedEventAsync(places: 1, title: "Door Night");
+        var (_, _, elsewhere) = await BookedEventAsync(places: 1, title: "Another Night");
+
+        (await CheckIns().SearchAsync(_organizer, door, elsewhere[0].PublicCode, None)).Should().BeEmpty();
+        (await CheckIns().SearchAsync(_organizer, door, "Asha", None)).Should().ContainSingle();
+    }
+
     // ---- The rules on their own --------------------------------------------------------------------
 
     [Theory]

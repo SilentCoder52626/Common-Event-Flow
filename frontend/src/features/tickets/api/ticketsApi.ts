@@ -1,11 +1,19 @@
 import { apiClient } from '@/lib/apiClient';
-import type { Ticket, TicketDetail } from '../types';
+import type { Page } from '~features/organizer/types';
+import type { MyTicket, Ticket, TicketDetail } from '../types';
 
 export const ticketsApi = {
     async listForBooking(bookingId: string): Promise<Ticket[]> {
         const { data } = await apiClient.get<Ticket[]>(
             `/bookings/${encodeURIComponent(bookingId)}/tickets`,
         );
+        return data;
+    },
+
+    async listMine(page: number, pageSize = 20): Promise<Page<MyTicket>> {
+        const { data } = await apiClient.get<Page<MyTicket>>('/tickets', {
+            params: { page, pageSize },
+        });
         return data;
     },
 
@@ -17,6 +25,7 @@ export const ticketsApi = {
 
 export const ticketKeys = {
     all: ['tickets'] as const,
+    mine: (page: number) => ['tickets', 'mine', page] as const,
     forBooking: (bookingId: string) => ['tickets', 'booking', bookingId] as const,
     detail: (code: string) => ['tickets', 'detail', code] as const,
 };

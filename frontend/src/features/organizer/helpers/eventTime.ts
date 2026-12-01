@@ -134,3 +134,16 @@ export function viewerTimeRange(
     }
     return formatEventTimeRange(startUtc, endUtc, viewerZone);
 }
+
+/** "20" and "Mar 2027" in the event's own zone: the date block that leads each row. */
+export const eventDateParts = (utc: string, zone: string): { day: string; rest: string } => {
+    const at = new Date(utc);
+    const part = (options: Intl.DateTimeFormatOptions): string => {
+        try {
+            return new Intl.DateTimeFormat(undefined, { ...options, timeZone: zone }).format(at);
+        } catch {
+            return new Intl.DateTimeFormat(undefined, options).format(at);
+        }
+    };
+    return { day: part({ day: 'numeric' }), rest: part({ month: 'short', year: 'numeric' }) };
+};

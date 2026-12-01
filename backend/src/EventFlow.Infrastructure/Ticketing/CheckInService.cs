@@ -131,6 +131,56 @@ public sealed class CheckInService : ICheckInService
         return new PagedResult<CheckInView>(items, page.Page, page.PageSize, total);
     }
 
+    public const int SearchLimit = 20;
+
+    public async Task<IReadOnlyList<CheckInCandidate>> SearchAsync(Guid operatorUserId, Guid eventId, string query, CancellationToken cancellationToken)
+    {
+        var text = query?.Trim() ?? string.Empty;
+        if (text.Length is < 2 or > 100)
+        {
+            throw new DomainException(ErrorCodes.ValidationFailed, "Search with 2 to 100 characters.", ErrorType.Validation,
+                new Dictionary<string, string[]> { ["q"] = ["2 to 100 characters: a name, email, ticket code or booking number."] });
+        }
+        await _access.EnsureAsync(operatorUserId, eventId, EventOperation.CheckIn, cancellationToken);
+
+        var code = IssuedTicket.NormalizeCode(text);
+        var bookingNumber = BookingNumber(text);
+        var rows = await (from t in _db.IssuedTickets.AsNoTracking()
+                          join b in _db.Bookings on t.BookingId equals b.Id
+                          join a in _db.Attendees on t.AttendeeId equals a.Id
+                          join i in _db.BookingItems on t.BookingItemId equals i.Id
+                          where t.EventId == eventId
+                              && (a.FullName.Contains(text) || a.Email.Contains(text)
+                                  || (code != null && t.PublicCode == code)
+                                  || (bookingNumber != null && b.PublicBookingNumber == bookingNumber))
+                          orderby t.Status, a.FullName, t.PublicCode
+                          select new
+                          {
+                              t.Id,
+                              t.PublicCode,
+                              a.FullName,
+                              a.Email,
+                              i.DescriptionSnapshot,
+                              b.PublicBookingNumber,
+                              t.Status,
+                              CheckedInAt = _db.CheckIns.Where(c => c.IssuedTicketId == t.Id && c.Status == CheckInStatus.Active)
+                                  .Select(c => (DateTimeOffset?)c.CheckedInAtUtc).FirstOrDefault(),
+                          })
+            .Take(SearchLimit)
+            .ToListAsync(cancellationToken);
+        return rows.Select(r => new CheckInCandidate(
+            r.Id, r.PublicCode, r.FullName, r.Email, r.DescriptionSnapshot, r.PublicBookingNumber, r.Status, r.CheckedInAt)).ToList();
+    }
+
+    /// <summary>"ef 7k3m 9qx2" → "EF-7K3M-9QX2"; null if it cannot be a booking number.</summary>
+    private static string? BookingNumber(string text)
+    {
+        var chars = text.Where(char.IsLetterOrDigit).Select(char.ToUpperInvariant).ToArray();
+        return chars.Length == 10 && chars[0] == 'E' && chars[1] == 'F'
+            ? $"EF-{new string(chars[2..6])}-{new string(chars[6..])}"
+            : null;
+    }
+
     public async Task<CheckInSummary> SummaryAsync(Guid operatorUserId, Guid eventId, CancellationToken cancellationToken)
     {
         await _access.EnsureAsync(operatorUserId, eventId, EventOperation.CheckIn, cancellationToken);

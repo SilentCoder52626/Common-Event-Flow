@@ -23,11 +23,13 @@ import { Route as OrganizersOrganizerIdRouteImport } from './routes/organizers/$
 import { Route as AuthenticatedBookingsIndexRouteImport } from './routes/_authenticated/bookings/index'
 import { Route as AuthenticatedBookingsBookingIdRouteImport } from './routes/_authenticated/bookings/$bookingId'
 import { Route as AuthenticatedCheckoutSlugRouteImport } from './routes/_authenticated/checkout/$slug'
+import { Route as AuthenticatedTicketsIndexRouteImport } from './routes/_authenticated/tickets/index'
 import { Route as AuthenticatedTicketsCodeRouteImport } from './routes/_authenticated/tickets/$code'
 import { Route as AuthenticatedOrganizerEventsIndexRouteImport } from './routes/_authenticated/organizer/events/index'
 import { Route as AuthenticatedOrganizerEventsEventIdRouteImport } from './routes/_authenticated/organizer/events/$eventId'
 import { Route as AuthenticatedOrganizerEventsNewRouteImport } from './routes/_authenticated/organizer/events/new'
 import { Route as AuthenticatedPaySimulatedReferenceRouteImport } from './routes/_authenticated/pay/simulated/$reference'
+import { Route as AuthenticatedOrganizerEventsEventIdCheckInRouteImport } from './routes/_authenticated/organizer/events/$eventId_.check-in'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -101,6 +103,12 @@ const AuthenticatedCheckoutSlugRoute =
     path: '/checkout/$slug',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
+const AuthenticatedTicketsIndexRoute =
+  AuthenticatedTicketsIndexRouteImport.update({
+    id: '/tickets/',
+    path: '/tickets/',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
 const AuthenticatedTicketsCodeRoute =
   AuthenticatedTicketsCodeRouteImport.update({
     id: '/tickets/$code',
@@ -131,6 +139,12 @@ const AuthenticatedPaySimulatedReferenceRoute =
     path: '/pay/simulated/$reference',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
+const AuthenticatedOrganizerEventsEventIdCheckInRoute =
+  AuthenticatedOrganizerEventsEventIdCheckInRouteImport.update({
+    id: '/organizer/events/$eventId_/check-in',
+    path: '/organizer/events/$eventId/check-in',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -147,10 +161,12 @@ export interface FileRoutesByFullPath {
   '/checkout/$slug': typeof AuthenticatedCheckoutSlugRoute
   '/tickets/$code': typeof AuthenticatedTicketsCodeRoute
   '/bookings/': typeof AuthenticatedBookingsIndexRoute
+  '/tickets/': typeof AuthenticatedTicketsIndexRoute
   '/organizer/events/$eventId': typeof AuthenticatedOrganizerEventsEventIdRoute
   '/organizer/events/new': typeof AuthenticatedOrganizerEventsNewRoute
   '/pay/simulated/$reference': typeof AuthenticatedPaySimulatedReferenceRoute
   '/organizer/events/': typeof AuthenticatedOrganizerEventsIndexRoute
+  '/organizer/events/$eventId/check-in': typeof AuthenticatedOrganizerEventsEventIdCheckInRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -167,10 +183,12 @@ export interface FileRoutesByTo {
   '/checkout/$slug': typeof AuthenticatedCheckoutSlugRoute
   '/tickets/$code': typeof AuthenticatedTicketsCodeRoute
   '/bookings': typeof AuthenticatedBookingsIndexRoute
+  '/tickets': typeof AuthenticatedTicketsIndexRoute
   '/organizer/events/$eventId': typeof AuthenticatedOrganizerEventsEventIdRoute
   '/organizer/events/new': typeof AuthenticatedOrganizerEventsNewRoute
   '/pay/simulated/$reference': typeof AuthenticatedPaySimulatedReferenceRoute
   '/organizer/events': typeof AuthenticatedOrganizerEventsIndexRoute
+  '/organizer/events/$eventId/check-in': typeof AuthenticatedOrganizerEventsEventIdCheckInRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -189,10 +207,12 @@ export interface FileRoutesById {
   '/_authenticated/checkout/$slug': typeof AuthenticatedCheckoutSlugRoute
   '/_authenticated/tickets/$code': typeof AuthenticatedTicketsCodeRoute
   '/_authenticated/bookings/': typeof AuthenticatedBookingsIndexRoute
+  '/_authenticated/tickets/': typeof AuthenticatedTicketsIndexRoute
   '/_authenticated/organizer/events/$eventId': typeof AuthenticatedOrganizerEventsEventIdRoute
   '/_authenticated/organizer/events/new': typeof AuthenticatedOrganizerEventsNewRoute
   '/_authenticated/pay/simulated/$reference': typeof AuthenticatedPaySimulatedReferenceRoute
   '/_authenticated/organizer/events/': typeof AuthenticatedOrganizerEventsIndexRoute
+  '/_authenticated/organizer/events/$eventId_/check-in': typeof AuthenticatedOrganizerEventsEventIdCheckInRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -211,10 +231,12 @@ export interface FileRouteTypes {
     | '/checkout/$slug'
     | '/tickets/$code'
     | '/bookings/'
+    | '/tickets/'
     | '/organizer/events/$eventId'
     | '/organizer/events/new'
     | '/pay/simulated/$reference'
     | '/organizer/events/'
+    | '/organizer/events/$eventId/check-in'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -231,10 +253,12 @@ export interface FileRouteTypes {
     | '/checkout/$slug'
     | '/tickets/$code'
     | '/bookings'
+    | '/tickets'
     | '/organizer/events/$eventId'
     | '/organizer/events/new'
     | '/pay/simulated/$reference'
     | '/organizer/events'
+    | '/organizer/events/$eventId/check-in'
   id:
     | '__root__'
     | '/'
@@ -252,10 +276,12 @@ export interface FileRouteTypes {
     | '/_authenticated/checkout/$slug'
     | '/_authenticated/tickets/$code'
     | '/_authenticated/bookings/'
+    | '/_authenticated/tickets/'
     | '/_authenticated/organizer/events/$eventId'
     | '/_authenticated/organizer/events/new'
     | '/_authenticated/pay/simulated/$reference'
     | '/_authenticated/organizer/events/'
+    | '/_authenticated/organizer/events/$eventId_/check-in'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -371,6 +397,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedCheckoutSlugRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/tickets/': {
+      id: '/_authenticated/tickets/'
+      path: '/tickets'
+      fullPath: '/tickets/'
+      preLoaderRoute: typeof AuthenticatedTicketsIndexRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
     '/_authenticated/tickets/$code': {
       id: '/_authenticated/tickets/$code'
       path: '/tickets/$code'
@@ -406,6 +439,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedPaySimulatedReferenceRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/organizer/events/$eventId_/check-in': {
+      id: '/_authenticated/organizer/events/$eventId_/check-in'
+      path: '/organizer/events/$eventId/check-in'
+      fullPath: '/organizer/events/$eventId/check-in'
+      preLoaderRoute: typeof AuthenticatedOrganizerEventsEventIdCheckInRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
   }
 }
 
@@ -415,10 +455,12 @@ interface AuthenticatedRouteChildren {
   AuthenticatedCheckoutSlugRoute: typeof AuthenticatedCheckoutSlugRoute
   AuthenticatedTicketsCodeRoute: typeof AuthenticatedTicketsCodeRoute
   AuthenticatedBookingsIndexRoute: typeof AuthenticatedBookingsIndexRoute
+  AuthenticatedTicketsIndexRoute: typeof AuthenticatedTicketsIndexRoute
   AuthenticatedOrganizerEventsEventIdRoute: typeof AuthenticatedOrganizerEventsEventIdRoute
   AuthenticatedOrganizerEventsNewRoute: typeof AuthenticatedOrganizerEventsNewRoute
   AuthenticatedPaySimulatedReferenceRoute: typeof AuthenticatedPaySimulatedReferenceRoute
   AuthenticatedOrganizerEventsIndexRoute: typeof AuthenticatedOrganizerEventsIndexRoute
+  AuthenticatedOrganizerEventsEventIdCheckInRoute: typeof AuthenticatedOrganizerEventsEventIdCheckInRoute
 }
 
 const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
@@ -427,6 +469,7 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedCheckoutSlugRoute: AuthenticatedCheckoutSlugRoute,
   AuthenticatedTicketsCodeRoute: AuthenticatedTicketsCodeRoute,
   AuthenticatedBookingsIndexRoute: AuthenticatedBookingsIndexRoute,
+  AuthenticatedTicketsIndexRoute: AuthenticatedTicketsIndexRoute,
   AuthenticatedOrganizerEventsEventIdRoute:
     AuthenticatedOrganizerEventsEventIdRoute,
   AuthenticatedOrganizerEventsNewRoute: AuthenticatedOrganizerEventsNewRoute,
@@ -434,6 +477,8 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
     AuthenticatedPaySimulatedReferenceRoute,
   AuthenticatedOrganizerEventsIndexRoute:
     AuthenticatedOrganizerEventsIndexRoute,
+  AuthenticatedOrganizerEventsEventIdCheckInRoute:
+    AuthenticatedOrganizerEventsEventIdCheckInRoute,
 }
 
 const AuthenticatedRouteWithChildren = AuthenticatedRoute._addFileChildren(

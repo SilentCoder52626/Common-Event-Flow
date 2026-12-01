@@ -1,3 +1,4 @@
+import QrCodeScannerOutlined from '@mui/icons-material/QrCodeScannerOutlined';
 import ArrowBackOutlined from '@mui/icons-material/ArrowBackOutlined';
 import CheckCircleOutlined from '@mui/icons-material/CheckCircleOutlined';
 import ErrorOutlineOutlined from '@mui/icons-material/ErrorOutlineOutlined';
@@ -22,6 +23,7 @@ import React, { useMemo, useState } from 'react';
 import { QueryErrorBoundary } from '~components/QueryErrorBoundary/QueryErrorBoundary';
 import { SuspenseLoader } from '~components/SuspenseLoader/SuspenseLoader';
 import { useMuiSnackbar } from '@/hooks/useMuiSnackbar';
+import { ButtonLink } from '~components/ButtonLink/ButtonLink';
 import { organizerEventKeys, organizerEventsApi } from '../api/organizerEventsApi';
 import { organizerProfileApi, organizerProfileKeys } from '../api/organizerProfileApi';
 import { fromEvent, lockedAfterPublish, toUpdateRequest } from '../helpers/eventForm';
@@ -179,6 +181,17 @@ const Workspace: React.FC<{ eventId: string; tab: WorkspaceTab }> = ({ eventId, 
                 <Typography color='text.secondary'>
                     {formatEventDateTime(event.startsAt.utc, event.timeZoneId)}
                 </Typography>
+                {event.status === 'Published' || event.status === 'Unpublished' ? (
+                    <ButtonLink
+                        to='/organizer/events/$eventId/check-in'
+                        params={{ eventId: event.id }}
+                        variant='outlined'
+                        startIcon={<QrCodeScannerOutlined />}
+                        sx={{ alignSelf: 'flex-start', mt: 1 }}
+                    >
+                        Check in attendees
+                    </ButtonLink>
+                ) : null}
             </Stack>
 
             <StatusPanel event={event} />

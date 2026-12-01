@@ -14,6 +14,7 @@ import { createLink, Link, useNavigate } from '@tanstack/react-router';
 import React from 'react';
 import { QueryErrorBoundary } from '~components/QueryErrorBoundary/QueryErrorBoundary';
 import { SuspenseLoader } from '~components/SuspenseLoader/SuspenseLoader';
+import { eventDateParts } from '~features/organizer/helpers/eventTime';
 import { formatMoney } from '~features/organizer/helpers/money';
 import { bookingKeys, bookingsApi } from '../api/bookingsApi';
 import { bookingStatusColors, bookingStatusLabels, placesLabel } from '../helpers/bookingLabels';
@@ -25,21 +26,8 @@ const RowLink = createLink(
     )),
 );
 
-/** "20" and "Mar 2027" in the event's own zone: the date block that leads each row. */
-const dateParts = (utc: string, zone: string): { day: string; rest: string } => {
-    const at = new Date(utc);
-    const part = (options: Intl.DateTimeFormatOptions): string => {
-        try {
-            return new Intl.DateTimeFormat(undefined, { ...options, timeZone: zone }).format(at);
-        } catch {
-            return new Intl.DateTimeFormat(undefined, options).format(at);
-        }
-    };
-    return { day: part({ day: 'numeric' }), rest: part({ month: 'short', year: 'numeric' }) };
-};
-
 const Row: React.FC<{ booking: BookingSummary }> = ({ booking: b }) => {
-    const { day, rest } = dateParts(b.startsAt.utc, b.timeZoneId);
+    const { day, rest } = eventDateParts(b.startsAt.utc, b.timeZoneId);
     const amount = b.totalAmount === 0 ? 'Free' : formatMoney(b.totalAmount, b.currencyCode);
     return (
         <Box component='li' sx={{ listStyle: 'none', borderBottom: 1, borderColor: 'divider' }}>

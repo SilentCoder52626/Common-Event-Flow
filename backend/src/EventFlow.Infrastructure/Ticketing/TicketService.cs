@@ -1,6 +1,8 @@
 using EventFlow.Application.Catalog;
+using EventFlow.Application.Common;
 using EventFlow.Application.Ticketing;
 using EventFlow.Domain.Bookings;
+using EventFlow.Domain.Catalog;
 using EventFlow.Domain.Common.Errors;
 using EventFlow.Domain.Ticketing;
 using EventFlow.Infrastructure.Inventory;
@@ -79,6 +81,37 @@ public sealed class TicketService : ITicketService
                 EventMappings.Instant(evt.StartsAtUtc, zone), EventMappings.Instant(evt.EndsAtUtc, zone), evt.Mode,
                 evt.Venue?.VenueName, evt.Venue?.AddressLine, evt.Venue?.City),
             qr);
+    }
+
+    public async Task<PagedResult<MyTicketView>> ListMineAsync(Guid userId, PageRequest page, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+        var now = _clock.GetUtcNow();
+        var query = from t in _db.IssuedTickets.AsNoTracking()
+                    join b in _db.Bookings on t.BookingId equals b.Id
+                    join a in _db.Attendees on t.AttendeeId equals a.Id
+                    join i in _db.BookingItems on t.BookingItemId equals i.Id
+                    join e in _db.Events on t.EventId equals e.Id
+                    where b.UserId == userId
+                    let upcoming = t.Status == IssuedTicketStatus.Valid && e.EndsAtUtc > now && e.Status != EventStatus.Cancelled
+                    select new { t, a.FullName, a.Position, i.DescriptionSnapshot, e, Upcoming = upcoming };
+
+        var total = await query.CountAsync(cancellationToken);
+        // Upcoming soonest first; then everything else, most recent first.
+        var rows = await query
+            .OrderByDescending(r => r.Upcoming)
+            .ThenBy(r => r.Upcoming ? r.e.StartsAtUtc : DateTimeOffset.MaxValue)
+            .ThenByDescending(r => r.e.StartsAtUtc)
+            .ThenBy(r => r.t.BookingId).ThenBy(r => r.Position)
+            .Skip(page.Skip).Take(page.PageSize)
+            .ToListAsync(cancellationToken);
+
+        var items = rows.Select(r => new MyTicketView(
+            new TicketView(r.t.Id, r.t.PublicCode, r.t.AttendeeId, r.FullName, r.DescriptionSnapshot, r.t.Status, r.t.IssuedAtUtc, r.t.VoidedAtUtc),
+            r.t.BookingId, r.e.Title, r.e.Slug, r.e.TimeZoneId,
+            EventMappings.Instant(r.e.StartsAtUtc, r.e.TimeZoneId), EventMappings.Instant(r.e.EndsAtUtc, r.e.TimeZoneId),
+            r.e.Venue != null ? r.e.Venue.VenueName : null, r.e.Venue != null ? r.e.Venue.City : null, r.Upcoming)).ToList();
+        return new PagedResult<MyTicketView>(items, page.Page, page.PageSize, total);
     }
 
     private static DomainException NotFound() => new(ErrorCodes.NotFound, "Ticket not found.", ErrorType.NotFound);

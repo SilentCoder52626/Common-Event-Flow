@@ -234,6 +234,29 @@ public sealed class TicketIssuanceTests : IAsyncDisposable
         voided.QrCodePng.Should().BeNull();
     }
 
+    [Fact]
+    public async Task My_tickets_list_upcoming_valid_tickets_first_then_the_rest()
+    {
+        await SetUpAsync();
+        var general = await TicketAsync("General", 0m);
+        await PublishAsync();
+        var s = Build();
+        var kept = await BookAsync(s, new SelectedLine(general, null, 2));
+        var dropped = await BookAsync(s, new SelectedLine(general, null, 1));
+        await s.Cancellations.CancelMineAsync(_attendee, dropped.Id, null, None);
+
+        var page = await s.Tickets.ListMineAsync(_attendee, new PageRequest(1, 10), None);
+
+        page.TotalCount.Should().Be(3);
+        page.Items.Select(t => (t.BookingId, t.Upcoming, t.Ticket.Status)).Should().Equal(
+            (kept.Id, true, IssuedTicketStatus.Valid), (kept.Id, true, IssuedTicketStatus.Valid), (dropped.Id, false, IssuedTicketStatus.Void));
+        page.Items[0].Should().Match<MyTicketView>(t => t.EventTitle != "" && t.City != null && t.TimeZoneId == "Asia/Kathmandu");
+        (await s.Tickets.ListMineAsync(_stranger, new PageRequest(1, 10), None)).TotalCount.Should().Be(0);
+
+        _host.Clock.Now = new DateTimeOffset(2030, 1, 1, 0, 0, 0, TimeSpan.Zero); // long after the event
+        (await s.Tickets.ListMineAsync(_attendee, new PageRequest(1, 10), None)).Items.Should().OnlyContain(t => !t.Upcoming);
+    }
+
     // ---- Tokens and codes ---------------------------------------------------------------------------
 
     [Fact]

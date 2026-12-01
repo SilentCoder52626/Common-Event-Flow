@@ -119,3 +119,60 @@ public sealed class GetMyTicketEndpoint : Endpoint<TicketCodeRequest, TicketDeta
         await Send.OkAsync(TicketDetailResponse.From(ticket), ct);
     }
 }
+
+public sealed record MyTicketResponse(
+    TicketResponse Ticket,
+    Guid BookingId,
+    string EventTitle,
+    string EventSlug,
+    string TimeZoneId,
+    EventInstantResponse StartsAt,
+    EventInstantResponse EndsAt,
+    string? VenueName,
+    string? City,
+    bool Upcoming)
+{
+    public static MyTicketResponse From(MyTicketView v) => new(
+        TicketResponse.From(v.Ticket), v.BookingId, v.EventTitle, v.EventSlug, v.TimeZoneId,
+        EventInstantResponse.From(v.StartsAt), EventInstantResponse.From(v.EndsAt), v.VenueName, v.City, v.Upcoming);
+}
+
+public sealed class ListMyTicketsRequest
+{
+    public int Page { get; set; } = 1;
+
+    public int PageSize { get; set; } = 20;
+}
+
+/// <summary>All my tickets (FR-CHK-04).</summary>
+public sealed class ListMyTicketsEndpoint : Endpoint<ListMyTicketsRequest, PageResponse<MyTicketResponse>>
+{
+    private readonly ITicketService _tickets;
+    private readonly ICurrentUser _currentUser;
+
+    public ListMyTicketsEndpoint(ITicketService tickets, ICurrentUser currentUser)
+    {
+        _tickets = tickets;
+        _currentUser = currentUser;
+    }
+
+    public override void Configure()
+    {
+        Get("/tickets");
+        Version(1);
+        Description(b => b.WithTags("Tickets"));
+        Summary(s =>
+        {
+            s.Summary = "My tickets, across all my bookings.";
+            s.Description =
+                "upcoming tickets (valid, event not over or cancelled) first, soonest first; then the rest, most recent first. " +
+                $"Paged: page, pageSize (max {PageRequest.MaxPageSize}).";
+        });
+    }
+
+    public override async Task HandleAsync(ListMyTicketsRequest req, CancellationToken ct)
+    {
+        var page = await _tickets.ListMineAsync(_currentUser.RequireUserId(), new PageRequest(req.Page, req.PageSize), ct);
+        await Send.OkAsync(PageResponse.From(page, MyTicketResponse.From), ct);
+    }
+}

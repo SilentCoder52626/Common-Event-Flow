@@ -21,6 +21,12 @@ public interface ICheckInService
     /// <summary>The event's check-ins, newest first, including undone ones.</summary>
     Task<PagedResult<CheckInView>> ListAsync(Guid operatorUserId, Guid eventId, PageRequest page, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Finds this event's tickets by attendee name or email (contains), or exactly by ticket code or
+    /// booking number (FR-CHK-10), for checking in by hand. At most 20, valid ones first.
+    /// </summary>
+    Task<IReadOnlyList<CheckInCandidate>> SearchAsync(Guid operatorUserId, Guid eventId, string query, CancellationToken cancellationToken);
+
     /// <summary>How many valid tickets the event has and how many holders are in (FR-DASH-06).</summary>
     Task<CheckInSummary> SummaryAsync(Guid operatorUserId, Guid eventId, CancellationToken cancellationToken);
 }
@@ -50,3 +56,14 @@ public sealed record CheckInView(
     string? CorrectionReason);
 
 public sealed record CheckInSummary(int ValidTickets, int CheckedIn);
+
+/// <summary>A ticket found by searching, with whether its holder is already in.</summary>
+public sealed record CheckInCandidate(
+    Guid TicketId,
+    string Code,
+    string AttendeeName,
+    string AttendeeEmail,
+    string Admission,
+    string BookingNumber,
+    IssuedTicketStatus Status,
+    DateTimeOffset? CheckedInAtUtc);

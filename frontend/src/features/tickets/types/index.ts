@@ -37,3 +37,18 @@ export interface TicketDetail {
     /** PNG data URL; null once the ticket is void. */
     qrCode: string | null;
 }
+
+/** A row of GET /tickets (all my tickets). */
+export interface MyTicket {
+    ticket: Ticket;
+    bookingId: string;
+    eventTitle: string;
+    eventSlug: string;
+    timeZoneId: string;
+    startsAt: EventInstant;
+    endsAt: EventInstant;
+    venueName: string | null;
+    city: string | null;
+    /** Valid, and the event is neither over nor cancelled. */
+    upcoming: boolean;
+}
