@@ -1,6 +1,7 @@
 using EventFlow.Application.Common;
 using EventFlow.Application.Common.Email;
 using EventFlow.Application.Identity;
+using EventFlow.Application.Notifications;
 using EventFlow.Infrastructure;
 using EventFlow.Infrastructure.Identity;
 using EventFlow.Infrastructure.Persistence;
@@ -23,7 +24,9 @@ public sealed class IdentityTestHost : IAsyncDisposable
     private readonly ServiceProvider _root;
     private readonly AsyncServiceScope _scope;
 
-    public IdentityTestHost(IDictionary<string, string?>? settings = null)
+    /// <param name="settings">Configuration values added to (or overriding) the defaults.</param>
+    /// <param name="realOutbox">Queue emails in the database (the real outbox) instead of handing them to <see cref="Email"/> at once.</param>
+    public IdentityTestHost(IDictionary<string, string?>? settings = null, bool realOutbox = false)
     {
         var values = new Dictionary<string, string?>
         {
@@ -52,6 +55,14 @@ public sealed class IdentityTestHost : IAsyncDisposable
         services.AddIdentityServices(configuration);
         services.AddOrganizerServices();
         services.AddSingleton<IEmailSender>(Email);
+        if (realOutbox)
+        {
+            services.AddNotifications();
+        }
+        else
+        {
+            services.AddScoped<INotificationOutbox, InlineNotificationOutbox>();
+        }
         services.AddSingleton<EventFlow.Application.Media.IFileStorage>(new InMemoryFileStorage());
 
         _root = services.BuildServiceProvider(validateScopes: true);

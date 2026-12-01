@@ -5,6 +5,7 @@ using EventFlow.Application.Common.Email;
 using EventFlow.Application.Identity;
 using EventFlow.Application.Inventory;
 using EventFlow.Application.Media;
+using EventFlow.Application.Notifications;
 using EventFlow.Application.Organizers;
 using EventFlow.Application.Payments;
 using EventFlow.Application.Ticketing;
@@ -17,6 +18,7 @@ using EventFlow.Infrastructure.Identity.Sessions;
 using EventFlow.Infrastructure.Identity.Tokens;
 using EventFlow.Infrastructure.Inventory;
 using EventFlow.Infrastructure.Media;
+using EventFlow.Infrastructure.Notifications;
 using EventFlow.Infrastructure.Organizers;
 using EventFlow.Infrastructure.Payments;
 using EventFlow.Infrastructure.Persistence;
@@ -61,6 +63,7 @@ public static class DependencyInjection
         services.AddValidatedOptions<PaymentOptions, PaymentOptionsValidator>(configuration, PaymentOptions.SectionName);
         services.AddValidatedOptions<TicketOptions, TicketOptionsValidator>(configuration, TicketOptions.SectionName);
         services.AddSmtpEmail(configuration);
+        services.AddNotifications();
         services.Configure<StorageOptions>(configuration.GetSection(StorageOptions.SectionName));
         services.AddSingleton<IFileStorage, LocalFileStorage>();
         return services;
@@ -88,7 +91,7 @@ public static class DependencyInjection
 
     /// <summary>
     /// Identity, sign-in, sessions and account tokens. Requires <see cref="AppDbContext"/>, an
-    /// <see cref="IEmailSender"/> and an <c>IDistributedCache</c> to be registered (unit tests
+    /// <see cref="INotificationOutbox"/> and an <c>IDistributedCache</c> to be registered (unit tests
     /// register in-memory/fake ones).
     /// </summary>
     public static IServiceCollection AddIdentityServices(this IServiceCollection services, IConfiguration configuration)
@@ -169,6 +172,15 @@ public static class DependencyInjection
         services.AddScoped<IPaymentCallbackHandler, PaymentCallbackHandler>();
         services.AddScoped<IPaymentReconciliation, PaymentReconciliation>();
         services.AddScoped<IEventAvailabilityService, EventAvailabilityService>();
+        return services;
+    }
+
+    /// <summary>The notification outbox and its sender (FR-NTF-06/07); the sender needs an <see cref="IEmailSender"/>.</summary>
+    public static IServiceCollection AddNotifications(this IServiceCollection services)
+    {
+        services.AddSingleton<NotificationContent>();
+        services.AddScoped<INotificationOutbox, NotificationOutbox>();
+        services.AddScoped<INotificationDispatcher, NotificationDispatcher>();
         return services;
     }
 

@@ -38,3 +38,19 @@ public sealed class PaymentReconciliationJob : IScheduledJob
         return false;
     }
 }
+
+/// <summary>Sends queued notifications that are due, retrying failures on the bounded schedule (FR-NTF-06/07).</summary>
+public sealed class NotificationDeliveryJob : IScheduledJob
+{
+    private readonly EventFlow.Application.Notifications.INotificationDispatcher _dispatcher;
+    private readonly int _batchSize;
+
+    public NotificationDeliveryJob(EventFlow.Application.Notifications.INotificationDispatcher dispatcher, IOptions<JobOptions> options)
+    {
+        _dispatcher = dispatcher;
+        _batchSize = options.Value.NotificationDelivery.BatchSize;
+    }
+
+    public async Task<bool> RunOnceAsync(CancellationToken cancellationToken) =>
+        await _dispatcher.DeliverDueAsync(_batchSize, cancellationToken) >= _batchSize;
+}

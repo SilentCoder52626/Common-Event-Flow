@@ -1,0 +1,37 @@
+using EventFlow.Application.Common.Email;
+
+namespace EventFlow.Application.Notifications;
+
+/// <summary>
+/// The notification outbox: notifications saved for background delivery (FR-NTF-06/07). Delivery is retried on a bounded
+/// schedule; a mail server that is slow or down never blocks or fails the operation that queued it.
+/// </summary>
+public interface INotificationOutbox
+{
+    /// <summary>
+    /// Adds the email to the current unit of work: it is saved (and later sent) together with the
+    /// caller's own changes, or not at all.
+    /// </summary>
+    void Add(NotificationRequest request);
+
+    /// <summary>Adds the email and saves it at once, for callers with nothing else to save.</summary>
+    Task SendAsync(NotificationRequest request, CancellationToken cancellationToken);
+}
+
+/// <summary>An email to queue. Type names what it is about, e.g. "account.verify_email" (see <see cref="NotificationTypes"/>).</summary>
+public sealed record NotificationRequest(Guid? UserId, string Type, EmailMessage Message);
+
+/// <summary>Delivers queued notifications that are due.</summary>
+public interface INotificationDispatcher
+{
+    /// <summary>Tries up to <paramref name="batchSize"/> due notifications once each; returns how many it tried.</summary>
+    Task<int> DeliverDueAsync(int batchSize, CancellationToken cancellationToken);
+}
+
+/// <summary>Notification type names. Stable: reports and filters use them.</summary>
+public static class NotificationTypes
+{
+    public const string VerifyEmail = "account.verify_email";
+    public const string ResetPassword = "account.reset_password";
+    public const string PasswordChanged = "account.password_changed";
+}

@@ -1,5 +1,6 @@
 using EventFlow.Application.Common.Email;
 using EventFlow.Application.Identity;
+using EventFlow.Application.Notifications;
 using EventFlow.Domain.Common.Errors;
 using EventFlow.Domain.Identity;
 using EventFlow.Infrastructure.Email;
@@ -21,7 +22,7 @@ public sealed class IdentityService : IIdentityService
     private readonly SignInManager<ApplicationUser> _signIn;
     private readonly IPasswordHasher<ApplicationUser> _passwordHasher;
     private readonly SessionService _sessions;
-    private readonly IEmailSender _email;
+    private readonly INotificationOutbox _outbox;
     private readonly AccountLinks _links;
     private readonly AccountEmailCooldown _cooldown;
     private readonly ILogger<IdentityService> _logger;
@@ -31,7 +32,7 @@ public sealed class IdentityService : IIdentityService
         SignInManager<ApplicationUser> signIn,
         IPasswordHasher<ApplicationUser> passwordHasher,
         SessionService sessions,
-        IEmailSender email,
+        INotificationOutbox outbox,
         AccountLinks links,
         AccountEmailCooldown cooldown,
         ILogger<IdentityService> logger)
@@ -40,7 +41,7 @@ public sealed class IdentityService : IIdentityService
         _signIn = signIn;
         _passwordHasher = passwordHasher;
         _sessions = sessions;
-        _email = email;
+        _outbox = outbox;
         _links = links;
         _cooldown = cooldown;
         _logger = logger;
@@ -206,7 +207,7 @@ public sealed class IdentityService : IIdentityService
         var token = await _users.GeneratePasswordResetTokenAsync(user);
         var message = AccountEmails.ResetPassword(
             user.Email!, user.Name, _links.ResetPassword(user.Id, token), IdentityPolicy.PasswordResetTokenLifetime);
-        if (!await TrySendAsync(message, user.Id, cancellationToken))
+        if (!await TrySendAsync(message, user.Id, NotificationTypes.ResetPassword, cancellationToken))
         {
             await _cooldown.ReleaseAsync(AccountEmailPurposes.PasswordReset, user.Id, cancellationToken);
         }
@@ -253,7 +254,7 @@ public sealed class IdentityService : IIdentityService
         _logger.LogInformation("User {UserId} reset their password; {SessionCount} sessions ended", user.Id, revoked);
 
         await TrySendAsync(
-            AccountEmails.PasswordChanged(user.Email!, user.Name, _links.ForgotPassword()), user.Id, cancellationToken);
+            AccountEmails.PasswordChanged(user.Email!, user.Name, _links.ForgotPassword()), user.Id, NotificationTypes.PasswordChanged, cancellationToken);
     }
 
     // ---- Helpers -----------------------------------------------------------------------------
@@ -284,27 +285,27 @@ public sealed class IdentityService : IIdentityService
         var token = await _users.GenerateEmailConfirmationTokenAsync(user);
         var message = AccountEmails.VerifyEmail(
             user.Email!, user.Name, _links.VerifyEmail(user.Id, token), IdentityPolicy.EmailConfirmationTokenLifetime);
-        if (!await TrySendAsync(message, user.Id, cancellationToken))
+        if (!await TrySendAsync(message, user.Id, NotificationTypes.VerifyEmail, cancellationToken))
         {
             await _cooldown.ReleaseAsync(AccountEmailPurposes.Verification, user.Id, cancellationToken);
         }
     }
 
     /// <summary>
-    /// Account emails are best-effort for now: a delivery failure is logged but does not fail the
-    /// operation (the user can ask again). Phase 8.1 moves them to a durable, retried queue.
+    /// Queues an account email for background delivery with retries (FR-NTF-06/07). Only a failure to
+    /// queue it (the database) is reported here; the mail server's answer comes later, to the sender.
     /// </summary>
-    /// <returns>True if the email was handed to the mail server.</returns>
-    private async Task<bool> TrySendAsync(EmailMessage message, Guid userId, CancellationToken cancellationToken)
+    /// <returns>True if the email was queued.</returns>
+    private async Task<bool> TrySendAsync(EmailMessage message, Guid userId, string type, CancellationToken cancellationToken)
     {
         try
         {
-            await _email.SendAsync(message, cancellationToken);
+            await _outbox.SendAsync(new NotificationRequest(userId, type, message), cancellationToken);
             return true;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            _logger.LogError(ex, "Could not send \"{Subject}\" email to user {UserId}", message.Subject, userId);
+            _logger.LogError(ex, "Could not queue the \"{Subject}\" email to user {UserId}", message.Subject, userId);
             return false;
         }
     }

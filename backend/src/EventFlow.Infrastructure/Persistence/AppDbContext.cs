@@ -1,6 +1,7 @@
 using EventFlow.Domain.Bookings;
 using EventFlow.Domain.Catalog;
 using EventFlow.Domain.Inventory;
+using EventFlow.Domain.Notifications;
 using EventFlow.Domain.Organizers;
 using EventFlow.Domain.Payments;
 using EventFlow.Domain.Ticketing;
@@ -69,6 +70,10 @@ public sealed class AppDbContext
     public DbSet<IssuedTicket> IssuedTickets => Set<IssuedTicket>();
 
     public DbSet<CheckIn> CheckIns => Set<CheckIn>();
+
+    public DbSet<Notification> Notifications => Set<Notification>();
+
+    public DbSet<NotificationDeliveryAttempt> NotificationDeliveryAttempts => Set<NotificationDeliveryAttempt>();
 
     public DbSet<TicketType> TicketTypes => Set<TicketType>();
 

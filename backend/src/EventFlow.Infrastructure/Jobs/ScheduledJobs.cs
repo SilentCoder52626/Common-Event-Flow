@@ -21,6 +21,17 @@ public sealed class JobOptions
     public ReservationExpiryJobOptions ReservationExpiry { get; set; } = new();
 
     public PaymentReconciliationJobOptions PaymentReconciliation { get; set; } = new();
+
+    public NotificationDeliveryJobOptions NotificationDelivery { get; set; } = new();
+}
+
+public sealed class NotificationDeliveryJobOptions
+{
+    /// <summary>How often to look for notifications to send. An email goes out at most this long after it is queued.</summary>
+    public int IntervalSeconds { get; set; } = 5;
+
+    /// <summary>Notifications per batch; a full batch runs the next one at once.</summary>
+    public int BatchSize { get; set; } = 20;
 }
 
 public sealed class PaymentReconciliationJobOptions

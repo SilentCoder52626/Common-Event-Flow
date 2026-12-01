@@ -35,6 +35,12 @@ public static class JobRegistration
             sp.GetRequiredService<TimeProvider>(),
             TimeSpan.FromSeconds(sp.GetRequiredService<IOptions<JobOptions>>().Value.PaymentReconciliation.IntervalSeconds),
             sp.GetRequiredService<ILogger<ScheduledJobRunner<PaymentReconciliationJob>>>()));
+        services.AddScoped<NotificationDeliveryJob>();
+        services.AddHostedService(sp => new ScheduledJobRunner<NotificationDeliveryJob>(
+            sp.GetRequiredService<IServiceScopeFactory>(),
+            sp.GetRequiredService<TimeProvider>(),
+            TimeSpan.FromSeconds(sp.GetRequiredService<IOptions<JobOptions>>().Value.NotificationDelivery.IntervalSeconds),
+            sp.GetRequiredService<ILogger<ScheduledJobRunner<NotificationDeliveryJob>>>()));
         return services;
     }
 }
@@ -62,6 +68,15 @@ public sealed class JobOptionsValidator : IValidateOptions<JobOptions>
         if (payments.BatchSize is < 1 or > 500)
         {
             failures.Add("Jobs:PaymentReconciliation:BatchSize must be between 1 and 500.");
+        }
+        var notifications = options.NotificationDelivery;
+        if (notifications.IntervalSeconds is < 1 or > 300)
+        {
+            failures.Add("Jobs:NotificationDelivery:IntervalSeconds must be between 1 and 300.");
+        }
+        if (notifications.BatchSize is < 1 or > 200)
+        {
+            failures.Add("Jobs:NotificationDelivery:BatchSize must be between 1 and 200.");
         }
         return failures.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(failures);
     }
