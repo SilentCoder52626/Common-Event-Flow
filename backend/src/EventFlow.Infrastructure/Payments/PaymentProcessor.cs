@@ -7,6 +7,7 @@ using EventFlow.Domain.Inventory;
 using EventFlow.Domain.Payments;
 using EventFlow.Infrastructure.Inventory;
 using EventFlow.Infrastructure.Persistence;
+using EventFlow.Infrastructure.Ticketing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
@@ -27,13 +28,15 @@ public sealed class PaymentProcessor : IPaymentProcessor
     private readonly IInventoryReservationService _inventory;
     private readonly IInventoryCounterStore _transactions;
     private readonly IRefundService _refunds;
+    private readonly TicketIssuer _tickets;
     private readonly TimeProvider _clock;
     private readonly ILogger<PaymentProcessor> _logger;
 
     public PaymentProcessor(
         AppDbContext db, IInventoryReservationService inventory, IInventoryCounterStore transactions, IRefundService refunds,
-        TimeProvider clock, ILogger<PaymentProcessor> logger)
+        TimeProvider clock, TicketIssuer tickets, ILogger<PaymentProcessor> logger)
     {
+        _tickets = tickets;
         _db = db;
         _inventory = inventory;
         _transactions = transactions;
@@ -180,6 +183,11 @@ public sealed class PaymentProcessor : IPaymentProcessor
             case BookingAction.Review when booking.Status is BookingStatus.PendingPayment or BookingStatus.Expired:
                 booking.MarkForPaymentReview(now, payment.FailureMessage ?? "The payment needs checking.");
                 break;
+        }
+
+        if (release is InventoryEffect.ConfirmReserved or InventoryEffect.ReserveAndConfirm)
+        {
+            await _tickets.IssueAsync(booking, now, ct); // one per attendee, saved with the confirmation
         }
 
         await _db.SaveChangesAsync(ct); // version checks on payment and booking

@@ -73,7 +73,7 @@ public sealed class EsewaFlowTests : IAsyncDisposable
         var store = new FakeInventoryCounterStore(Db);
         var inventory = new InventoryReservationService(Db, store, _host.Clock, NullLogger<InventoryReservationService>.Instance);
         var refunds = new RefundService(Db, registry, _host.Clock, NullLogger<RefundService>.Instance);
-        var processor = new PaymentProcessor(Db, inventory, store, refunds, _host.Clock, NullLogger<PaymentProcessor>.Instance);
+        var processor = new PaymentProcessor(Db, inventory, store, refunds, _host.Clock, TestTickets.Issuer(Db), NullLogger<PaymentProcessor>.Instance);
         return new Services(
             new PaymentService(Db, registry, processor, _host.Clock, urls, NullLogger<PaymentService>.Instance),
             new PaymentCallbackHandler(Db, registry, processor, _host.Clock, urls, NullLogger<PaymentCallbackHandler>.Instance),
@@ -99,7 +99,7 @@ public sealed class EsewaFlowTests : IAsyncDisposable
         var store = new FakeInventoryCounterStore(Db);
         var bookings = new BookingService(Db, _host.Get<IBookingPricingService>(),
             new InventoryReservationService(Db, store, _host.Clock, NullLogger<InventoryReservationService>.Instance), store, _host.Clock,
-            Options.Create(new BookingOptions()), NullLogger<BookingService>.Instance);
+            Options.Create(new BookingOptions()), TestTickets.Issuer(Db), NullLogger<BookingService>.Instance);
         var booking = (await bookings.CreateAsync(_attendee, new CreateBookingCommand(
             _eventId, $"checkout-esewa-{++_keys:0000}", [new SelectedLine(_ticketId, null, 2)], null), None)).Booking;
         var payment = await services.Payments.StartAsync(_attendee, booking.Id, "esewa", $"pay-esewa-{_keys:0000}", None);

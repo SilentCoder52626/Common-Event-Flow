@@ -10,6 +10,7 @@ using EventFlow.Domain.Inventory;
 using EventFlow.Domain.Payments;
 using EventFlow.Infrastructure.Inventory;
 using EventFlow.Infrastructure.Persistence;
+using EventFlow.Infrastructure.Ticketing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
@@ -25,6 +26,7 @@ public sealed class BookingCancellationService : IBookingCancellationService
     private readonly IInventoryReservationService _inventory;
     private readonly IInventoryCounterStore _transactions;
     private readonly IRefundService _refunds;
+    private readonly TicketIssuer _tickets;
     private readonly IEventAccessGuard _access;
     private readonly IAuditTrail _audit;
     private readonly TimeProvider _clock;
@@ -32,8 +34,10 @@ public sealed class BookingCancellationService : IBookingCancellationService
 
     public BookingCancellationService(
         AppDbContext db, IBookingService bookings, IInventoryReservationService inventory, IInventoryCounterStore transactions,
-        IRefundService refunds, IEventAccessGuard access, IAuditTrail audit, TimeProvider clock, ILogger<BookingCancellationService> logger)
+        IRefundService refunds, IEventAccessGuard access, IAuditTrail audit, TimeProvider clock, TicketIssuer tickets,
+        ILogger<BookingCancellationService> logger)
     {
+        _tickets = tickets;
         _db = db;
         _bookings = bookings;
         _inventory = inventory;
@@ -113,6 +117,10 @@ public sealed class BookingCancellationService : IBookingCancellationService
                 var transition = booking.Cancel(now, actor, actorUserId, reason);
 
                 var refund = wasConfirmed ? await RefundFor(booking, actor, refundDue, now, ct) : null;
+                if (wasConfirmed)
+                {
+                    await _tickets.VoidAsync(booking.Id, $"Booking cancelled ({booking.CancellationReason ?? "no reason given"}).", now, ct);
+                }
                 if (actor == BookingActor.Organizer)
                 {
                     _audit.Record(AuditActions.BookingCancelledByOrganizer, nameof(Booking), booking.Id,

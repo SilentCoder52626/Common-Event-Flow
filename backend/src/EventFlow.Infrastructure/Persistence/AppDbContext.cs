@@ -3,6 +3,7 @@ using EventFlow.Domain.Catalog;
 using EventFlow.Domain.Inventory;
 using EventFlow.Domain.Organizers;
 using EventFlow.Domain.Payments;
+using EventFlow.Domain.Ticketing;
 using EventFlow.Infrastructure.Audit;
 using EventFlow.Infrastructure.Identity;
 using EventFlow.Infrastructure.Identity.Sessions;
@@ -64,6 +65,8 @@ public sealed class AppDbContext
     public DbSet<PaymentCallbackLog> PaymentCallbackLog => Set<PaymentCallbackLog>();
 
     public DbSet<Refund> Refunds => Set<Refund>();
+
+    public DbSet<IssuedTicket> IssuedTickets => Set<IssuedTicket>();
 
     public DbSet<TicketType> TicketTypes => Set<TicketType>();
 

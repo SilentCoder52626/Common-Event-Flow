@@ -10,4 +10,5 @@ public static class Schemas
     public const string Inventory = "inventory";
     public const string Bookings = "bookings";
     public const string Payments = "payments";
+    public const string Ticketing = "ticketing";
 }

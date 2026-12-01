@@ -68,6 +68,9 @@ generated = []
 if is_placeholder(settings["Jwt"].get("SigningKey")):
     settings["Jwt"]["SigningKey"] = base64.b64encode(secrets.token_bytes(48)).decode()
     generated.append("Jwt:SigningKey")
+if is_placeholder(settings["Tickets"].get("TokenKey")):
+    settings["Tickets"]["TokenKey"] = base64.b64encode(secrets.token_bytes(32)).decode()
+    generated.append("Tickets:TokenKey")
 
 with open(local_path, "w") as f:
     json.dump(settings, f, indent=2)

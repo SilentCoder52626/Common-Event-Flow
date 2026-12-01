@@ -94,7 +94,7 @@ public sealed class PaymentCallbackTests : IAsyncDisposable
         var registry = new PaymentProviderRegistry([_provider],
             Options.Create(new PaymentOptions { EnabledProviders = enabled.Length == 0 ? ["simulated"] : [.. enabled] }), new Env());
         var refunds = new RefundService(Db, registry, _host.Clock, NullLogger<RefundService>.Instance);
-        var processor = new PaymentProcessor(Db, inventory, store, refunds, _host.Clock, NullLogger<PaymentProcessor>.Instance);
+        var processor = new PaymentProcessor(Db, inventory, store, refunds, _host.Clock, TestTickets.Issuer(Db), NullLogger<PaymentProcessor>.Instance);
         return new Services(
             new PaymentService(Db, registry, processor, _host.Clock,
                 Options.Create(new AppUrlOptions { WebBaseUrl = "https://events.example.test" }), NullLogger<PaymentService>.Instance),
@@ -125,7 +125,7 @@ public sealed class PaymentCallbackTests : IAsyncDisposable
         var store = new FakeInventoryCounterStore(Db);
         var bookings = new BookingService(Db, _host.Get<IBookingPricingService>(),
             new InventoryReservationService(Db, store, _host.Clock, NullLogger<InventoryReservationService>.Instance), store, _host.Clock,
-            Options.Create(new BookingOptions()), NullLogger<BookingService>.Instance);
+            Options.Create(new BookingOptions()), TestTickets.Issuer(Db), NullLogger<BookingService>.Instance);
         var booking = (await bookings.CreateAsync(_attendee, new CreateBookingCommand(
             _eventId, $"checkout-cb-{++_keys:0000}", [new SelectedLine(_ticketId, null, 2)], null), None)).Booking;
         var payment = await services.Payments.StartAsync(_attendee, booking.Id, "simulated", $"pay-cb-{_keys:0000}", None);

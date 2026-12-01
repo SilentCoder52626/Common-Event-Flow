@@ -7,6 +7,7 @@ using EventFlow.Application.Inventory;
 using EventFlow.Application.Media;
 using EventFlow.Application.Organizers;
 using EventFlow.Application.Payments;
+using EventFlow.Application.Ticketing;
 using EventFlow.Infrastructure.Authorization;
 using EventFlow.Infrastructure.Bookings;
 using EventFlow.Infrastructure.Catalog;
@@ -20,6 +21,7 @@ using EventFlow.Infrastructure.Organizers;
 using EventFlow.Infrastructure.Payments;
 using EventFlow.Infrastructure.Persistence;
 using EventFlow.Infrastructure.Persistence.Interceptors;
+using EventFlow.Infrastructure.Ticketing;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
@@ -57,6 +59,7 @@ public static class DependencyInjection
         services.AddValidatedOptions<PricingOptions, PricingOptionsValidator>(configuration, PricingOptions.SectionName);
         services.AddValidatedOptions<BookingOptions, BookingOptionsValidator>(configuration, BookingOptions.SectionName);
         services.AddValidatedOptions<PaymentOptions, PaymentOptionsValidator>(configuration, PaymentOptions.SectionName);
+        services.AddValidatedOptions<TicketOptions, TicketOptionsValidator>(configuration, TicketOptions.SectionName);
         services.AddSmtpEmail(configuration);
         services.Configure<StorageOptions>(configuration.GetSection(StorageOptions.SectionName));
         services.AddSingleton<IFileStorage, LocalFileStorage>();
@@ -147,6 +150,9 @@ public static class DependencyInjection
         services.AddScoped<IBookingService, BookingService>();
         services.AddScoped<IReservationExpiryService, ReservationExpiryService>();
         services.AddScoped<IBookingCancellationService, BookingCancellationService>();
+        services.AddSingleton<TicketTokens>();
+        services.AddScoped<TicketIssuer>();
+        services.AddScoped<ITicketService, TicketService>();
         // Payment adapters register themselves as IPaymentProvider (simulated: Phase 6.2, eSewa: 6.5).
         services.AddSingleton<IPaymentProviderRegistry, PaymentProviderRegistry>();
         services.AddSingleton<SimulatedPaymentProvider>();

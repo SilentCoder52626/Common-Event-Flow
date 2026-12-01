@@ -47,7 +47,7 @@ public sealed class MyBookingsTests : IAsyncDisposable
         var inventory = new InventoryReservationService(Db, Store, _host.Clock, NullLogger<InventoryReservationService>.Instance);
         return new BookingService(
             Db, _host.Get<IBookingPricingService>(), inventory, Store, _host.Clock,
-            Options.Create(new BookingOptions()), NullLogger<BookingService>.Instance);
+            Options.Create(new BookingOptions()), TestTickets.Issuer(Db), NullLogger<BookingService>.Instance);
     }
 
     /// <summary>Cancelling, with no payment providers (these bookings are free or unpaid).</summary>
@@ -58,7 +58,7 @@ public sealed class MyBookingsTests : IAsyncDisposable
         return new BookingCancellationService(Db, bookings,
             new InventoryReservationService(Db, Store, _host.Clock, NullLogger<InventoryReservationService>.Instance), Store,
             new RefundService(Db, registry, _host.Clock, NullLogger<RefundService>.Instance),
-            _host.Get<IEventAccessGuard>(), _host.Get<IAuditTrail>(), _host.Clock, NullLogger<BookingCancellationService>.Instance);
+            _host.Get<IEventAccessGuard>(), _host.Get<IAuditTrail>(), _host.Clock, TestTickets.Issuer(Db), NullLogger<BookingCancellationService>.Instance);
     }
 
     /// <summary>A published hybrid event on 20 March 2027 (18:00 Kathmandu) with one ticket at the given price.</summary>
