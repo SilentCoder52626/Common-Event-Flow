@@ -17,6 +17,8 @@ internal sealed class NotificationConfiguration : IEntityTypeConfiguration<Notif
         builder.Property(n => n.RecipientName).HasMaxLength(Notification.NameMaxLength);
         builder.Property(n => n.Subject).HasMaxLength(Notification.SubjectMaxLength).IsRequired();
         builder.Property(n => n.LastError).HasMaxLength(Notification.ErrorMaxLength);
+        builder.Property(n => n.Body).HasMaxLength(Notification.BodyMaxLength);
+        builder.Property(n => n.Link).HasMaxLength(Notification.LinkMaxLength);
         builder.Property(n => n.ConcurrencyStamp).IsConcurrencyToken();
 
         builder.HasMany(n => n.Attempts).WithOne().HasForeignKey(a => a.NotificationId).OnDelete(DeleteBehavior.Cascade);
@@ -24,7 +26,9 @@ internal sealed class NotificationConfiguration : IEntityTypeConfiguration<Notif
 
         // The sender's queue: due email notifications, oldest first.
         builder.HasIndex(n => n.NextAttemptAtUtc).HasFilter("[Status] = 'Pending'").HasDatabaseName("IX_Notifications_Due");
-        builder.HasIndex(n => new { n.UserId, n.CreatedAtUtc });
+        // The inbox: a person's in-app entries newest first, and their unread count.
+        builder.HasIndex(n => new { n.UserId, n.CreatedAtUtc }).HasFilter("[Channel] = 'InApp'").HasDatabaseName("IX_Notifications_Inbox");
+        builder.HasIndex(n => n.UserId).HasFilter("[Channel] = 'InApp' AND [ReadAtUtc] IS NULL").HasDatabaseName("IX_Notifications_Unread");
         builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(n => n.UserId).OnDelete(DeleteBehavior.Restrict);
     }
 }

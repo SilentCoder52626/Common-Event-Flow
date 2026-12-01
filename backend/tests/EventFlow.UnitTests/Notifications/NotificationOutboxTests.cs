@@ -250,10 +250,20 @@ public sealed class NotificationOutboxTests : IAsyncDisposable
     }
 
     [Fact]
-    public void An_in_app_notification_is_delivered_when_it_is_saved()
+    public void An_inbox_entry_is_delivered_when_it_is_saved_and_links_only_within_the_app()
     {
-        var inbox = new Notification(Guid.NewGuid(), "booking.confirmed", NotificationChannel.InApp, "user", null, "Booked", "x", _host.Clock.Now);
+        var entry = Notification.InApp(Guid.NewGuid(), "booking.confirmed", "Booked", "You are booked.", "/bookings/1", _host.Clock.Now);
 
-        inbox.Should().Match<Notification>(n => n.Status == NotificationStatus.Sent && n.NextAttemptAtUtc == null && !n.IsDue(_host.Clock.Now));
+        entry.Should().Match<Notification>(n => n.Channel == NotificationChannel.InApp && n.Status == NotificationStatus.Sent
+            && n.NextAttemptAtUtc == null && !n.IsDue(_host.Clock.Now) && n.ProtectedContent == null && n.ReadAtUtc == null);
+        entry.MarkRead(_host.Clock.Now).Should().BeTrue();
+        entry.MarkRead(_host.Clock.Now.AddMinutes(1)).Should().BeFalse("read once, the first time is kept");
+        entry.ReadAtUtc.Should().Be(_host.Clock.Now);
+
+        foreach (var link in new[] { "https://evil.example/", "//evil.example/x", "bookings/1" })
+        {
+            var act = () => Notification.InApp(Guid.NewGuid(), "booking.confirmed", "Booked", "x", link, _host.Clock.Now);
+            act.Should().Throw<ArgumentException>();
+        }
     }
 }

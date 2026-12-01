@@ -260,9 +260,22 @@ public sealed class BookingNotifications
 
     private string OrganizerEventLink(Guid eventId) => $"{Web}/organizer/events/{eventId}";
 
-    /// <summary>Queues one email. People named on a booking without an account of their own have no user id.</summary>
-    private void Queue(Person to, string type, EmailContent content, bool hasAccount = true) =>
-        _outbox.Add(new NotificationRequest(hasAccount ? to.Id : null, type, EmailLayout.Render(to.Email, to.Name, content)));
+    /// <summary>
+    /// Queues one email, and for someone with an account a matching inbox entry (FR-NTF-08): the
+    /// subject, the email's first sentence, and the email's button as a link within the app. People
+    /// named on a booking without an account of their own get the email only.
+    /// </summary>
+    private void Queue(Person to, string type, EmailContent content, bool hasAccount = true)
+    {
+        var inbox = hasAccount
+            ? new InAppMessage(content.Subject, content.Paragraphs.Count > 0 ? content.Paragraphs[0] : content.Subject, AppPath(content.Action?.Url))
+            : null;
+        _outbox.Add(new NotificationRequest(hasAccount ? to.Id : null, type, EmailLayout.Render(to.Email, to.Name, content), inbox));
+    }
+
+    /// <summary>"https://events.example.com/bookings/…" → "/bookings/…"; null for anything outside the app.</summary>
+    private string? AppPath(string? url) =>
+        url is not null && url.StartsWith(Web + "/", StringComparison.OrdinalIgnoreCase) ? url[Web.Length..] : null;
 
     private EmailImage Qr(IssuedTicket ticket)
     {

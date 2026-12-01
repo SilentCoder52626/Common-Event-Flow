@@ -2,6 +2,7 @@ import { AppBar, Box, Container, Link as MuiLink, Toolbar, Typography } from '@m
 import type { SxProps, Theme } from '@mui/material';
 import { Link } from '@tanstack/react-router';
 import React from 'react';
+import { NotificationBell } from '~features/notifications/components/NotificationBell';
 import { ColorModeToggle } from './ColorModeToggle';
 import { MainNav } from './MainNav';
 import { UserMenu } from './UserMenu';
@@ -57,6 +58,7 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
                         CommonEventFlow
                     </Typography>
                     <MainNav />
+                    <NotificationBell />
                     <ColorModeToggle />
                     <UserMenu />
                 </Toolbar>

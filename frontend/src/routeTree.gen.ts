@@ -17,6 +17,7 @@ import { Route as RegisterRouteImport } from './routes/register'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as VerifyEmailRouteImport } from './routes/verify-email'
 import { Route as AuthenticatedAccountRouteImport } from './routes/_authenticated/account'
+import { Route as AuthenticatedNotificationsRouteImport } from './routes/_authenticated/notifications'
 import { Route as EventsIndexRouteImport } from './routes/events/index'
 import { Route as EventsSlugRouteImport } from './routes/events/$slug'
 import { Route as OrganizersOrganizerIdRouteImport } from './routes/organizers/$organizerId'
@@ -70,6 +71,12 @@ const AuthenticatedAccountRoute = AuthenticatedAccountRouteImport.update({
   path: '/account',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
+const AuthenticatedNotificationsRoute =
+  AuthenticatedNotificationsRouteImport.update({
+    id: '/notifications',
+    path: '/notifications',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
 const EventsIndexRoute = EventsIndexRouteImport.update({
   id: '/events/',
   path: '/events/',
@@ -154,6 +161,7 @@ export interface FileRoutesByFullPath {
   '/reset-password': typeof ResetPasswordRoute
   '/verify-email': typeof VerifyEmailRoute
   '/account': typeof AuthenticatedAccountRoute
+  '/notifications': typeof AuthenticatedNotificationsRoute
   '/events/$slug': typeof EventsSlugRoute
   '/organizers/$organizerId': typeof OrganizersOrganizerIdRoute
   '/events/': typeof EventsIndexRoute
@@ -176,6 +184,7 @@ export interface FileRoutesByTo {
   '/reset-password': typeof ResetPasswordRoute
   '/verify-email': typeof VerifyEmailRoute
   '/account': typeof AuthenticatedAccountRoute
+  '/notifications': typeof AuthenticatedNotificationsRoute
   '/events/$slug': typeof EventsSlugRoute
   '/organizers/$organizerId': typeof OrganizersOrganizerIdRoute
   '/events': typeof EventsIndexRoute
@@ -200,6 +209,7 @@ export interface FileRoutesById {
   '/reset-password': typeof ResetPasswordRoute
   '/verify-email': typeof VerifyEmailRoute
   '/_authenticated/account': typeof AuthenticatedAccountRoute
+  '/_authenticated/notifications': typeof AuthenticatedNotificationsRoute
   '/events/$slug': typeof EventsSlugRoute
   '/organizers/$organizerId': typeof OrganizersOrganizerIdRoute
   '/events/': typeof EventsIndexRoute
@@ -224,6 +234,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/verify-email'
     | '/account'
+    | '/notifications'
     | '/events/$slug'
     | '/organizers/$organizerId'
     | '/events/'
@@ -246,6 +257,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/verify-email'
     | '/account'
+    | '/notifications'
     | '/events/$slug'
     | '/organizers/$organizerId'
     | '/events'
@@ -269,6 +281,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/verify-email'
     | '/_authenticated/account'
+    | '/_authenticated/notifications'
     | '/events/$slug'
     | '/organizers/$organizerId'
     | '/events/'
@@ -353,6 +366,13 @@ declare module '@tanstack/react-router' {
       path: '/account'
       fullPath: '/account'
       preLoaderRoute: typeof AuthenticatedAccountRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/notifications': {
+      id: '/_authenticated/notifications'
+      path: '/notifications'
+      fullPath: '/notifications'
+      preLoaderRoute: typeof AuthenticatedNotificationsRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/events/': {
@@ -451,6 +471,7 @@ declare module '@tanstack/react-router' {
 
 interface AuthenticatedRouteChildren {
   AuthenticatedAccountRoute: typeof AuthenticatedAccountRoute
+  AuthenticatedNotificationsRoute: typeof AuthenticatedNotificationsRoute
   AuthenticatedBookingsBookingIdRoute: typeof AuthenticatedBookingsBookingIdRoute
   AuthenticatedCheckoutSlugRoute: typeof AuthenticatedCheckoutSlugRoute
   AuthenticatedTicketsCodeRoute: typeof AuthenticatedTicketsCodeRoute
@@ -465,6 +486,7 @@ interface AuthenticatedRouteChildren {
 
 const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedAccountRoute: AuthenticatedAccountRoute,
+  AuthenticatedNotificationsRoute: AuthenticatedNotificationsRoute,
   AuthenticatedBookingsBookingIdRoute: AuthenticatedBookingsBookingIdRoute,
   AuthenticatedCheckoutSlugRoute: AuthenticatedCheckoutSlugRoute,
   AuthenticatedTicketsCodeRoute: AuthenticatedTicketsCodeRoute,

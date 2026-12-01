@@ -72,6 +72,11 @@ public sealed class Notification : IConcurrencyStamped
     public const int NameMaxLength = 100;
     public const int SubjectMaxLength = 200;
     public const int ErrorMaxLength = 500;
+    public const int BodyMaxLength = 500;
+    public const int LinkMaxLength = 300;
+
+    /// <summary>The recipient "address" of inbox entries: the account itself.</summary>
+    public const string InboxAddress = "inbox";
 
     private readonly List<NotificationDeliveryAttempt> _attempts = [];
 
@@ -80,9 +85,9 @@ public sealed class Notification : IConcurrencyStamped
         // for EF Core
     }
 
+    /// <summary>An email, to be delivered in the background.</summary>
     public Notification(
-        Guid? userId, string type, NotificationChannel channel, string recipientAddress, string? recipientName, string subject,
-        string protectedContent, DateTimeOffset now)
+        Guid? userId, string type, string recipientAddress, string? recipientName, string subject, string protectedContent, DateTimeOffset now)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(type);
         ArgumentException.ThrowIfNullOrWhiteSpace(recipientAddress);
@@ -90,22 +95,42 @@ public sealed class Notification : IConcurrencyStamped
         ArgumentException.ThrowIfNullOrWhiteSpace(protectedContent);
         UserId = userId;
         Type = type.Length <= TypeMaxLength ? type : throw new ArgumentException("Type is too long.", nameof(type));
-        Channel = channel;
+        Channel = NotificationChannel.Email;
         RecipientAddress = recipientAddress.Trim();
         RecipientName = Clip(recipientName?.Trim(), NameMaxLength);
         Subject = Clip(subject.Trim(), SubjectMaxLength)!;
         ProtectedContent = protectedContent;
         CreatedAtUtc = now;
-        if (channel == NotificationChannel.InApp)
+        Status = NotificationStatus.Pending;
+        NextAttemptAtUtc = now;
+    }
+
+    /// <summary>
+    /// An entry in the person's in-app inbox (FR-NTF-08): delivered as soon as it is saved, unread until
+    /// they open it. Plain text by design: inbox entries never carry secrets (account emails have none).
+    /// </summary>
+    public static Notification InApp(Guid userId, string type, string title, string body, string? link, DateTimeOffset now)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(type);
+        ArgumentException.ThrowIfNullOrWhiteSpace(title);
+        ArgumentException.ThrowIfNullOrWhiteSpace(body);
+        if (link is not null && (!link.StartsWith('/') || link.StartsWith("//", StringComparison.Ordinal)))
         {
-            Status = NotificationStatus.Sent;
-            SentAtUtc = now;
+            throw new ArgumentException("An inbox link is a path within the app, e.g. /bookings/….", nameof(link));
         }
-        else
+        return new Notification
         {
-            Status = NotificationStatus.Pending;
-            NextAttemptAtUtc = now;
-        }
+            UserId = userId,
+            Type = type.Length <= TypeMaxLength ? type : throw new ArgumentException("Type is too long.", nameof(type)),
+            Channel = NotificationChannel.InApp,
+            RecipientAddress = InboxAddress,
+            Subject = Clip(title.Trim(), SubjectMaxLength)!,
+            Body = Clip(body.Trim(), BodyMaxLength),
+            Link = link is null ? null : Clip(link, LinkMaxLength),
+            CreatedAtUtc = now,
+            Status = NotificationStatus.Sent,
+            SentAtUtc = now,
+        };
     }
 
     public Guid Id { get; private set; } = Guid.NewGuid();
@@ -145,7 +170,13 @@ public sealed class Notification : IConcurrencyStamped
 
     public string? LastError { get; private set; }
 
-    /// <summary>In-app notifications: when the person read it (Phase 8.3).</summary>
+    /// <summary>In-app: the short text under the title.</summary>
+    public string? Body { get; private set; }
+
+    /// <summary>In-app: where opening it goes, a path within the app.</summary>
+    public string? Link { get; private set; }
+
+    /// <summary>In-app: when the person read it; null while unread.</summary>
     public DateTimeOffset? ReadAtUtc { get; private set; }
 
     public Guid ConcurrencyStamp { get; private set; } = Guid.NewGuid();
@@ -153,6 +184,17 @@ public sealed class Notification : IConcurrencyStamped
     public IReadOnlyList<NotificationDeliveryAttempt> Attempts => _attempts;
 
     public void RenewConcurrencyStamp() => ConcurrencyStamp = Guid.NewGuid();
+
+    /// <summary>Marks an inbox entry read. Already read: keeps the first time.</summary>
+    public bool MarkRead(DateTimeOffset now)
+    {
+        if (Channel != NotificationChannel.InApp || ReadAtUtc is not null)
+        {
+            return false;
+        }
+        ReadAtUtc = now;
+        return true;
+    }
 
     public bool IsDue(DateTimeOffset now) =>
         Status == NotificationStatus.Pending && NextAttemptAtUtc <= now && (ClaimedUntilUtc is null || ClaimedUntilUtc <= now);

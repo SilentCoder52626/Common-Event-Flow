@@ -1142,6 +1142,10 @@ namespace EventFlow.Infrastructure.Persistence.Migrations
                     b.Property<int>("AttemptCount")
                         .HasColumnType("int");
 
+                    b.Property<string>("Body")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
                     b.Property<string>("Channel")
                         .IsRequired()
                         .HasMaxLength(50)
@@ -1163,6 +1167,10 @@ namespace EventFlow.Infrastructure.Persistence.Migrations
                     b.Property<string>("LastError")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("Link")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
 
                     b.Property<DateTimeOffset?>("NextAttemptAtUtc")
                         .HasColumnType("datetimeoffset");
@@ -1210,7 +1218,13 @@ namespace EventFlow.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("IX_Notifications_Due")
                         .HasFilter("[Status] = 'Pending'");
 
-                    b.HasIndex("UserId", "CreatedAtUtc");
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("IX_Notifications_Unread")
+                        .HasFilter("[Channel] = 'InApp' AND [ReadAtUtc] IS NULL");
+
+                    b.HasIndex("UserId", "CreatedAtUtc")
+                        .HasDatabaseName("IX_Notifications_Inbox")
+                        .HasFilter("[Channel] = 'InApp'");
 
                     b.ToTable("Notifications", "notifications");
                 });

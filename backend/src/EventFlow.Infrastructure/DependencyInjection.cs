@@ -182,6 +182,7 @@ public static class DependencyInjection
         services.AddSingleton<NotificationContent>();
         services.AddScoped<INotificationOutbox, NotificationOutbox>();
         services.AddScoped<INotificationDispatcher, NotificationDispatcher>();
+        services.AddScoped<IInboxService, InboxService>();
         return services;
     }
 

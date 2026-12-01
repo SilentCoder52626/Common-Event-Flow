@@ -21,8 +21,12 @@ public sealed class NotificationOutbox : INotificationOutbox
     {
         ArgumentNullException.ThrowIfNull(request);
         var m = request.Message;
-        _db.Notifications.Add(new Notification(
-            request.UserId, request.Type, NotificationChannel.Email, m.ToAddress, m.ToName, m.Subject, _content.Protect(m), _clock.GetUtcNow()));
+        var now = _clock.GetUtcNow();
+        _db.Notifications.Add(new Notification(request.UserId, request.Type, m.ToAddress, m.ToName, m.Subject, _content.Protect(m), now));
+        if (request.InApp is { } inbox && request.UserId is { } userId)
+        {
+            _db.Notifications.Add(Notification.InApp(userId, request.Type, inbox.Title, inbox.Body, inbox.Link, now));
+        }
     }
 
     public async Task SendAsync(NotificationRequest request, CancellationToken cancellationToken)

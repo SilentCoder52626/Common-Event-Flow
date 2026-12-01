@@ -18,8 +18,14 @@ public interface INotificationOutbox
     Task SendAsync(NotificationRequest request, CancellationToken cancellationToken);
 }
 
-/// <summary>An email to queue. Type names what it is about, e.g. "account.verify_email" (see <see cref="NotificationTypes"/>).</summary>
-public sealed record NotificationRequest(Guid? UserId, string Type, EmailMessage Message);
+/// <summary>
+/// An email to queue. Type names what it is about, e.g. "account.verify_email" (see <see cref="NotificationTypes"/>).
+/// InApp also puts a short entry in the person's inbox (only for someone with an account).
+/// </summary>
+public sealed record NotificationRequest(Guid? UserId, string Type, EmailMessage Message, InAppMessage? InApp = null);
+
+/// <summary>An inbox entry: a title, one or two sentences, and where in the app opening it goes (a path).</summary>
+public sealed record InAppMessage(string Title, string Body, string? Link);
 
 /// <summary>Delivers queued notifications that are due.</summary>
 public interface INotificationDispatcher
