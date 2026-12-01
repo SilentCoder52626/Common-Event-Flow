@@ -27,7 +27,14 @@ public sealed class SmtpEmailSender : IEmailSender
         mime.From.Add(new MailboxAddress(_options.FromName, _options.FromAddress));
         mime.To.Add(new MailboxAddress(message.ToName ?? string.Empty, message.ToAddress));
         mime.Subject = message.Subject;
-        mime.Body = new BodyBuilder { TextBody = message.TextBody, HtmlBody = message.HtmlBody }.ToMessageBody();
+        var body = new BodyBuilder { TextBody = message.TextBody, HtmlBody = message.HtmlBody };
+        foreach (var image in message.InlineImages ?? [])
+        {
+            // multipart/related: shown where the HTML refers to "cid:…", not offered as an attachment.
+            var part = body.LinkedResources.Add(image.FileName, image.Png, new ContentType("image", "png"));
+            part.ContentId = image.ContentId;
+        }
+        mime.Body = body.ToMessageBody();
 
         using var client = new SmtpClient
         {

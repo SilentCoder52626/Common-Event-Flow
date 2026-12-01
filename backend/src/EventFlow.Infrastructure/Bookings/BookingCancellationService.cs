@@ -9,6 +9,7 @@ using EventFlow.Domain.Common.Errors;
 using EventFlow.Domain.Inventory;
 using EventFlow.Domain.Payments;
 using EventFlow.Infrastructure.Inventory;
+using EventFlow.Infrastructure.Notifications;
 using EventFlow.Infrastructure.Persistence;
 using EventFlow.Infrastructure.Ticketing;
 using Microsoft.EntityFrameworkCore;
@@ -27,6 +28,7 @@ public sealed class BookingCancellationService : IBookingCancellationService
     private readonly IInventoryCounterStore _transactions;
     private readonly IRefundService _refunds;
     private readonly TicketIssuer _tickets;
+    private readonly BookingNotifications _notifications;
     private readonly IEventAccessGuard _access;
     private readonly IAuditTrail _audit;
     private readonly TimeProvider _clock;
@@ -35,8 +37,9 @@ public sealed class BookingCancellationService : IBookingCancellationService
     public BookingCancellationService(
         AppDbContext db, IBookingService bookings, IInventoryReservationService inventory, IInventoryCounterStore transactions,
         IRefundService refunds, IEventAccessGuard access, IAuditTrail audit, TimeProvider clock, TicketIssuer tickets,
-        ILogger<BookingCancellationService> logger)
+        BookingNotifications notifications, ILogger<BookingCancellationService> logger)
     {
+        _notifications = notifications;
         _tickets = tickets;
         _db = db;
         _bookings = bookings;
@@ -127,6 +130,7 @@ public sealed class BookingCancellationService : IBookingCancellationService
                         new { Status = transition.From.ToString() },
                         new { Status = transition.To.ToString(), Reason = booking.CancellationReason, RefundAmount = refund?.Amount });
                 }
+                await _notifications.BookingCancelledAsync(booking, actor, refund, wasPaid: wasConfirmed && booking.PaymentRequired, ct);
                 await _db.SaveChangesAsync(ct); // version checks: fails if the booking or payment changed meanwhile
                 refundId = refund?.Id;
 

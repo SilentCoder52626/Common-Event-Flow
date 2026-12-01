@@ -102,8 +102,8 @@ public sealed class RefundManagementService : IRefundManagementService
     public async Task<PagedResult<EventPaymentView>> ListEventPaymentsAsync(
         Guid ownerUserId, Guid eventId, PageRequest page, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(page);
         await _access.EnsureAsync(ownerUserId, eventId, EventOperation.ViewFinancials, cancellationToken);
+        ArgumentNullException.ThrowIfNull(page);
 
         var query = from p in _db.Payments.AsNoTracking()
                     join b in _db.Bookings on p.BookingId equals b.Id

@@ -20,19 +20,19 @@ public sealed class NotificationContent
         _protector = provider.CreateProtector(Purpose);
     }
 
-    private sealed record Body(string Text, string Html);
+    private sealed record Body(string Text, string Html, IReadOnlyList<EmailInlineImage>? Images);
 
     public string Protect(EmailMessage message)
     {
         ArgumentNullException.ThrowIfNull(message);
-        return _protector.Protect(JsonSerializer.Serialize(new Body(message.TextBody, message.HtmlBody)));
+        return _protector.Protect(JsonSerializer.Serialize(new Body(message.TextBody, message.HtmlBody, message.InlineImages)));
     }
 
     /// <summary>The bodies again; throws CryptographicException if the keys can no longer read them.</summary>
-    public (string Text, string Html) Unprotect(string protectedContent)
+    public (string Text, string Html, IReadOnlyList<EmailInlineImage>? Images) Unprotect(string protectedContent)
     {
         var body = JsonSerializer.Deserialize<Body>(_protector.Unprotect(protectedContent))
             ?? throw new InvalidOperationException("Empty notification content.");
-        return (body.Text, body.Html);
+        return (body.Text, body.Html, body.Images);
     }
 }

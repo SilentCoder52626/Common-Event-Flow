@@ -1,6 +1,7 @@
 using EventFlow.Application.Payments;
 using EventFlow.Domain.Bookings;
 using EventFlow.Domain.Payments;
+using EventFlow.Infrastructure.Notifications;
 using EventFlow.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -21,10 +22,13 @@ public sealed class RefundService : IRefundService
     private readonly AppDbContext _db;
     private readonly IPaymentProviderRegistry _providers;
     private readonly TimeProvider _clock;
+    private readonly BookingNotifications _notifications;
     private readonly ILogger<RefundService> _logger;
 
-    public RefundService(AppDbContext db, IPaymentProviderRegistry providers, TimeProvider clock, ILogger<RefundService> logger)
+    public RefundService(
+        AppDbContext db, IPaymentProviderRegistry providers, TimeProvider clock, BookingNotifications notifications, ILogger<RefundService> logger)
     {
+        _notifications = notifications;
         _db = db;
         _providers = providers;
         _clock = clock;
@@ -103,6 +107,7 @@ public sealed class RefundService : IRefundService
             case ProviderRefundStatus.Succeeded:
                 payment.CompleteRefund(refund, succeeded: true, outcome.ProviderRefundReference, null, now);
                 await CloseLateBookingAsync(payment, refund, now, cancellationToken);
+                await _notifications.RefundCompletedAsync(refund, cancellationToken);
                 _logger.LogInformation("Refund {RefundId}: {Amount} {Currency} returned for payment {Reference}",
                     refund.Id, refund.Amount, refund.CurrencyCode, payment.MerchantReference);
                 break;

@@ -6,6 +6,7 @@ using EventFlow.Domain.Common.Errors;
 using EventFlow.Domain.Inventory;
 using EventFlow.Domain.Payments;
 using EventFlow.Infrastructure.Inventory;
+using EventFlow.Infrastructure.Notifications;
 using EventFlow.Infrastructure.Persistence;
 using EventFlow.Infrastructure.Ticketing;
 using Microsoft.EntityFrameworkCore;
@@ -29,13 +30,15 @@ public sealed class PaymentProcessor : IPaymentProcessor
     private readonly IInventoryCounterStore _transactions;
     private readonly IRefundService _refunds;
     private readonly TicketIssuer _tickets;
+    private readonly BookingNotifications _notifications;
     private readonly TimeProvider _clock;
     private readonly ILogger<PaymentProcessor> _logger;
 
     public PaymentProcessor(
         AppDbContext db, IInventoryReservationService inventory, IInventoryCounterStore transactions, IRefundService refunds,
-        TimeProvider clock, TicketIssuer tickets, ILogger<PaymentProcessor> logger)
+        TimeProvider clock, TicketIssuer tickets, BookingNotifications notifications, ILogger<PaymentProcessor> logger)
     {
+        _notifications = notifications;
         _tickets = tickets;
         _db = db;
         _inventory = inventory;
@@ -103,6 +106,7 @@ public sealed class PaymentProcessor : IPaymentProcessor
                     }
                     var refund = payment.RequestRefund(payment.Amount, $"Late payment that could not be honoured: {reason}", BookingActor.System, now);
                     _db.Refunds.Add(refund);
+                    await _notifications.LatePaymentRefundingAsync(booking, refund, reason, ct);
                     await _db.SaveChangesAsync(ct);
                     refundId = refund.Id;
                     return true;
@@ -187,7 +191,17 @@ public sealed class PaymentProcessor : IPaymentProcessor
 
         if (release is InventoryEffect.ConfirmReserved or InventoryEffect.ReserveAndConfirm)
         {
-            await _tickets.IssueAsync(booking, now, ct); // one per attendee, saved with the confirmation
+            // One ticket per attendee, and the emails about them, saved with the confirmation.
+            var tickets = await _tickets.IssueAsync(booking, now, ct);
+            await _notifications.BookingConfirmedAsync(booking, tickets, payment, ct);
+        }
+        else if (update.BookingAction == BookingAction.Review && booking.Status == BookingStatus.PaymentReview)
+        {
+            await _notifications.PaymentUnderReviewAsync(booking, payment, ct);
+        }
+        else if (update.Changed && update.To == PaymentStatus.Failed)
+        {
+            await _notifications.PaymentFailedAsync(booking, payment, ct);
         }
 
         await _db.SaveChangesAsync(ct); // version checks on payment and booking

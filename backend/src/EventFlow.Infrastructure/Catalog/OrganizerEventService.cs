@@ -1,8 +1,10 @@
+using System.Text.Json;
 using EventFlow.Application.Catalog;
 using EventFlow.Application.Common;
 using EventFlow.Domain.Catalog;
 using EventFlow.Domain.Common.Errors;
 using EventFlow.Infrastructure.Inventory;
+using EventFlow.Infrastructure.Notifications;
 using EventFlow.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -17,11 +19,14 @@ public sealed class OrganizerEventService : IOrganizerEventService
     private readonly IEventAccessGuard _access;
     private readonly IAuditTrail _audit;
     private readonly TimeProvider _clock;
+    private readonly BookingNotifications _notifications;
     private readonly ILogger<OrganizerEventService> _logger;
 
     public OrganizerEventService(
-        AppDbContext db, IEventAccessGuard access, IAuditTrail audit, TimeProvider clock, ILogger<OrganizerEventService> logger)
+        AppDbContext db, IEventAccessGuard access, IAuditTrail audit, TimeProvider clock, BookingNotifications notifications,
+        ILogger<OrganizerEventService> logger)
     {
+        _notifications = notifications;
         _db = db;
         _access = access;
         _audit = audit;
@@ -135,6 +140,10 @@ public sealed class OrganizerEventService : IOrganizerEventService
         var before = DetailsSnapshot(evt);
         var scheduleChanged = evt.UpdateDetails(details, _clock.GetUtcNow());
         RecordChanges(AuditActions.EventDetailsUpdated, evt.Id, before, DetailsSnapshot(evt));
+        if (scheduleChanged && evt.PublishedAtUtc is not null)
+        {
+            await _notifications.EventChangedAsync(evt, "time", cancellationToken); // FR-NTF-04: material schedule change
+        }
 
         var category = await _db.EventCategories.AsNoTracking()
             .SingleOrDefaultAsync(c => c.Id == evt.CategoryId, cancellationToken);
@@ -192,7 +201,11 @@ public sealed class OrganizerEventService : IOrganizerEventService
     {
         await _access.EnsureAsync(organizerUserId, eventId, EventOperation.Cancel, cancellationToken);
         // Attendee notifications and refunds attach to this in Phase 8.4 (FR-EVT-14, §13.6).
-        return await ChangeStatusAsync(eventId, evt => { evt.Cancel(reason, _clock.GetUtcNow()); return Task.CompletedTask; }, cancellationToken);
+        return await ChangeStatusAsync(eventId, async evt =>
+        {
+            evt.Cancel(reason, _clock.GetUtcNow());
+            await _notifications.EventCancelledAsync(evt, cancellationToken); // FR-NTF-04, saved with the cancellation
+        }, cancellationToken);
     }
 
     public async Task<OrganizerEventView> CompleteAsync(Guid organizerUserId, Guid eventId, CancellationToken cancellationToken)
@@ -246,7 +259,12 @@ public sealed class OrganizerEventService : IOrganizerEventService
 
         var before = LocationSnapshot(evt);
         evt.SetLocation(mode, venue, online);
-        RecordChanges(AuditActions.EventLocationUpdated, evt.Id, before, LocationSnapshot(evt));
+        var after = LocationSnapshot(evt);
+        RecordChanges(AuditActions.EventLocationUpdated, evt.Id, before, after);
+        if (evt.PublishedAtUtc is not null && JsonSerializer.Serialize(before) != JsonSerializer.Serialize(after))
+        {
+            await _notifications.EventChangedAsync(evt, "place", cancellationToken);
+        }
 
         // Venue and online access live in their own tables. When only they change, mark the event
         // modified too, so its update time and concurrency version still move forward.

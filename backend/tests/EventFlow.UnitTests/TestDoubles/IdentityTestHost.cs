@@ -55,6 +55,8 @@ public sealed class IdentityTestHost : IAsyncDisposable
         services.AddIdentityServices(configuration);
         services.AddOrganizerServices();
         services.AddSingleton<IEmailSender>(Email);
+        services.AddSingleton(TestTickets.Tokens());
+        services.AddEventNotifications();
         if (realOutbox)
         {
             services.AddNotifications();
@@ -101,10 +103,11 @@ public sealed class IdentityTestHost : IAsyncDisposable
     /// <param name="email">Account email.</param>
     /// <param name="password">Account password.</param>
     /// <param name="confirmEmail">Mark the email confirmed, as if the verification link was clicked.</param>
+    /// <param name="name">Display name (every test user is "Asha Rai" unless told otherwise).</param>
     public async Task<UserSummary> RegisterAsync(
-        string email = "asha@example.com", string password = ValidPassword, bool confirmEmail = true)
+        string email = "asha@example.com", string password = ValidPassword, bool confirmEmail = true, string name = "  Asha Rai ")
     {
-        var summary = await Identity.RegisterAsync(new RegisterUserCommand("  Asha Rai ", email, password), CancellationToken.None);
+        var summary = await Identity.RegisterAsync(new RegisterUserCommand(name, email, password), CancellationToken.None);
         if (confirmEmail)
         {
             var user = (await Users.FindByIdAsync(summary.Id.ToString()))!;

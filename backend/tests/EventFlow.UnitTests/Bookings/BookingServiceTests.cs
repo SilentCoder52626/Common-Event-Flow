@@ -46,7 +46,7 @@ public sealed class BookingServiceTests : IAsyncDisposable
         var inventory = new InventoryReservationService(Db, Store, _host.Clock, NullLogger<InventoryReservationService>.Instance);
         return new BookingService(
             Db, _host.Get<IBookingPricingService>(), inventory, Store, _host.Clock,
-            Options.Create(options ?? new BookingOptions()), TestTickets.Issuer(Db), NullLogger<BookingService>.Instance);
+            Options.Create(options ?? new BookingOptions()), TestTickets.Issuer(Db), TestNotifications.For(_host), NullLogger<BookingService>.Instance);
     }
 
     private async Task UsersAsync()
@@ -186,7 +186,7 @@ public sealed class BookingServiceTests : IAsyncDisposable
             var otherService = new BookingService(
                 otherDb, other.ServiceProvider.GetRequiredService<IBookingPricingService>(),
                 new InventoryReservationService(otherDb, otherStore, _host.Clock, NullLogger<InventoryReservationService>.Instance),
-                otherStore, _host.Clock, Options.Create(new BookingOptions()), TestTickets.Issuer(otherDb), NullLogger<BookingService>.Instance);
+                otherStore, _host.Clock, Options.Create(new BookingOptions()), TestTickets.Issuer(otherDb), TestNotifications.For(_host), NullLogger<BookingService>.Instance);
             twin = (await otherService.CreateAsync(_attendee, command, None)).Booking;
         };
         // ...so this attempt finds only 2 left.

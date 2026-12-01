@@ -91,17 +91,17 @@ public sealed class RefundWorkflowTests : IAsyncDisposable
         var store = new FakeInventoryCounterStore(Db);
         var inventory = new InventoryReservationService(Db, store, _host.Clock, NullLogger<InventoryReservationService>.Instance);
         var registry = new PaymentProviderRegistry([_provider], Options.Create(new PaymentOptions { EnabledProviders = ["simulated"] }), new TestHostEnvironment());
-        var refunds = new RefundService(Db, registry, _host.Clock, NullLogger<RefundService>.Instance);
-        var processor = new PaymentProcessor(Db, inventory, store, refunds, _host.Clock, TestTickets.Issuer(Db), NullLogger<PaymentProcessor>.Instance);
+        var refunds = new RefundService(Db, registry, _host.Clock, TestNotifications.For(_host), NullLogger<RefundService>.Instance);
+        var processor = new PaymentProcessor(Db, inventory, store, refunds, _host.Clock, TestTickets.Issuer(Db), TestNotifications.For(_host), NullLogger<PaymentProcessor>.Instance);
         var bookings = new BookingService(Db, _host.Get<IBookingPricingService>(), inventory, store, _host.Clock,
-            Options.Create(new BookingOptions()), TestTickets.Issuer(Db), NullLogger<BookingService>.Instance);
+            Options.Create(new BookingOptions()), TestTickets.Issuer(Db), TestNotifications.For(_host), NullLogger<BookingService>.Instance);
         var guard = _host.Get<IEventAccessGuard>();
         var audit = _host.Get<IAuditTrail>();
         return new Services(
             bookings,
             new PaymentService(Db, registry, processor, _host.Clock,
                 Options.Create(new AppUrlOptions { WebBaseUrl = "https://events.example.test" }), NullLogger<PaymentService>.Instance),
-            new BookingCancellationService(Db, bookings, inventory, store, refunds, guard, audit, _host.Clock, TestTickets.Issuer(Db), NullLogger<BookingCancellationService>.Instance),
+            new BookingCancellationService(Db, bookings, inventory, store, refunds, guard, audit, _host.Clock, TestTickets.Issuer(Db), TestNotifications.For(_host), NullLogger<BookingCancellationService>.Instance),
             new RefundManagementService(Db, refunds, guard, audit, _host.Clock, NullLogger<RefundManagementService>.Instance),
             refunds);
     }

@@ -117,7 +117,7 @@ public sealed class EventAccessTests : IAsyncDisposable
     /// here; their event-id methods are then checked automatically.
     /// </summary>
     private object CreateWithSpyGuard(Type service) => service == typeof(IOrganizerEventService)
-        ? new OrganizerEventService(_host.Get<AppDbContext>(), new SpyGuard(), _host.Get<IAuditTrail>(), TimeProvider.System, NullLogger<OrganizerEventService>.Instance)
+        ? new OrganizerEventService(_host.Get<AppDbContext>(), new SpyGuard(), _host.Get<IAuditTrail>(), TimeProvider.System, _host.Get<EventFlow.Infrastructure.Notifications.BookingNotifications>(), NullLogger<OrganizerEventService>.Instance)
         : service == typeof(EventFlow.Application.Media.IEventMediaService)
             ? new EventFlow.Infrastructure.Media.EventMediaService(
                 _host.Get<AppDbContext>(), new SpyGuard(), new InMemoryFileStorage(),
@@ -136,12 +136,34 @@ public sealed class EventAccessTests : IAsyncDisposable
                             TimeProvider.System, NullLogger<EventFlow.Infrastructure.Inventory.SlotService>.Instance)
                         : service == typeof(IAttendeeFormService)
                             ? new AttendeeFormService(_host.Get<AppDbContext>(), new SpyGuard(), _host.Get<IAuditTrail>(), NullLogger<AttendeeFormService>.Instance)
-                            : throw new InvalidOperationException($"Add a factory for {service.Name}.");
+                            : service == typeof(EventFlow.Application.Ticketing.ICheckInService)
+                                ? new EventFlow.Infrastructure.Ticketing.CheckInService(
+                                    _host.Get<AppDbContext>(), new SpyGuard(), new FakeInventoryCounterStore(_host.Get<AppDbContext>()),
+                                    _host.Get<IAuditTrail>(), TimeProvider.System, NullLogger<EventFlow.Infrastructure.Ticketing.CheckInService>.Instance)
+                                : service == typeof(EventFlow.Application.Payments.IRefundManagementService)
+                                    ? new EventFlow.Infrastructure.Payments.RefundManagementService(
+                                        _host.Get<AppDbContext>(), new NoRefunds(), new SpyGuard(), _host.Get<IAuditTrail>(), TimeProvider.System,
+                                        NullLogger<EventFlow.Infrastructure.Payments.RefundManagementService>.Instance)
+                                    : service == typeof(EventFlow.Application.Bookings.IBookingCancellationService)
+                                        ? new EventFlow.Infrastructure.Bookings.BookingCancellationService(
+                                            _host.Get<AppDbContext>(), null!, null!, new FakeInventoryCounterStore(_host.Get<AppDbContext>()), new NoRefunds(),
+                                            new SpyGuard(), _host.Get<IAuditTrail>(), TimeProvider.System, TestTickets.Issuer(_host.Get<AppDbContext>()),
+                                            TestNotifications.For(_host), NullLogger<EventFlow.Infrastructure.Bookings.BookingCancellationService>.Instance)
+                                        : throw new InvalidOperationException($"Add a factory for {service.Name}.");
 
     private static readonly Type[] EventServices =
         [typeof(IOrganizerEventService), typeof(EventFlow.Application.Media.IEventMediaService), typeof(IEventPolicyService),
          typeof(EventFlow.Application.Inventory.ITicketTypeService), typeof(EventFlow.Application.Inventory.ISlotService),
-         typeof(IAttendeeFormService)];
+         typeof(IAttendeeFormService), typeof(EventFlow.Application.Ticketing.ICheckInService),
+         typeof(EventFlow.Application.Payments.IRefundManagementService), typeof(EventFlow.Application.Bookings.IBookingCancellationService)];
+
+    /// <summary>Never reached: the guard throws first.</summary>
+    private sealed class NoRefunds : EventFlow.Application.Payments.IRefundService
+    {
+        public Task<EventFlow.Domain.Payments.RefundStatus> SendAsync(Guid refundId, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public Task<int> ProgressInFlightAsync(int batchSize, CancellationToken cancellationToken) => throw new NotSupportedException();
+    }
 
     public static TheoryData<string, string> EventSpecificMethods()
     {
@@ -172,7 +194,7 @@ public sealed class EventAccessTests : IAsyncDisposable
 
     [Fact]
     public void The_convention_test_actually_covers_methods()
-        => EventSpecificMethods().Count.Should().BeGreaterThanOrEqualTo(24);
+        => EventSpecificMethods().Count.Should().BeGreaterThanOrEqualTo(32);
 
     private static object? DefaultFor(ParameterInfo p) =>
         p.ParameterType == typeof(Guid) ? Guid.NewGuid()

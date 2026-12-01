@@ -64,6 +64,7 @@ public static class DependencyInjection
         services.AddValidatedOptions<TicketOptions, TicketOptionsValidator>(configuration, TicketOptions.SectionName);
         services.AddSmtpEmail(configuration);
         services.AddNotifications();
+        services.AddEventNotifications();
         services.Configure<StorageOptions>(configuration.GetSection(StorageOptions.SectionName));
         services.AddSingleton<IFileStorage, LocalFileStorage>();
         return services;
@@ -181,6 +182,13 @@ public static class DependencyInjection
         services.AddSingleton<NotificationContent>();
         services.AddScoped<INotificationOutbox, NotificationOutbox>();
         services.AddScoped<INotificationDispatcher, NotificationDispatcher>();
+        return services;
+    }
+
+    /// <summary>The booking, payment and event emails (FR-NTF-02..05); needs an INotificationOutbox and TicketTokens.</summary>
+    public static IServiceCollection AddEventNotifications(this IServiceCollection services)
+    {
+        services.AddScoped<BookingNotifications>();
         return services;
     }
 

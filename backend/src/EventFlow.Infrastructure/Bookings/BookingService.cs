@@ -9,6 +9,7 @@ using EventFlow.Domain.Identity;
 using EventFlow.Domain.Inventory;
 using EventFlow.Infrastructure.Catalog;
 using EventFlow.Infrastructure.Inventory;
+using EventFlow.Infrastructure.Notifications;
 using EventFlow.Infrastructure.Persistence;
 using EventFlow.Infrastructure.Ticketing;
 using Microsoft.EntityFrameworkCore;
@@ -26,14 +27,17 @@ public sealed class BookingService : IBookingService
     private readonly IInventoryReservationService _inventory;
     private readonly IInventoryCounterStore _transactions;
     private readonly TicketIssuer _tickets;
+    private readonly BookingNotifications _notifications;
     private readonly TimeProvider _clock;
     private readonly BookingOptions _options;
     private readonly ILogger<BookingService> _logger;
 
     public BookingService(
         AppDbContext db, IBookingPricingService pricing, IInventoryReservationService inventory, IInventoryCounterStore transactions,
-        TimeProvider clock, IOptions<BookingOptions> options, TicketIssuer tickets, ILogger<BookingService> logger)
+        TimeProvider clock, IOptions<BookingOptions> options, TicketIssuer tickets, BookingNotifications notifications,
+        ILogger<BookingService> logger)
     {
+        _notifications = notifications;
         _tickets = tickets;
         _db = db;
         _pricing = pricing;
@@ -257,7 +261,9 @@ public sealed class BookingService : IBookingService
             _db.Bookings.Add(booking);
             if (booking.Status == BookingStatus.Confirmed)
             {
-                _tickets.IssueNew(booking, now); // free: confirmed, and ticketed, at once
+                // Free: confirmed, ticketed and announced at once, all in this save.
+                var tickets = _tickets.IssueNew(booking, now);
+                await _notifications.BookingConfirmedAsync(booking, tickets, null, ct);
             }
             await _db.SaveChangesAsync(ct);
             return true;

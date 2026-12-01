@@ -97,8 +97,8 @@ public sealed class LatePaymentTests : IAsyncDisposable
         var store = new FakeInventoryCounterStore(Db);
         var inventory = new InventoryReservationService(Db, store, _host.Clock, NullLogger<InventoryReservationService>.Instance);
         var registry = new PaymentProviderRegistry([_provider], Options.Create(new PaymentOptions { EnabledProviders = ["simulated"] }), new Env());
-        var refunds = new RefundService(Db, registry, _host.Clock, NullLogger<RefundService>.Instance);
-        var processor = new PaymentProcessor(Db, inventory, store, refunds, _host.Clock, TestTickets.Issuer(Db), NullLogger<PaymentProcessor>.Instance);
+        var refunds = new RefundService(Db, registry, _host.Clock, TestNotifications.For(_host), NullLogger<RefundService>.Instance);
+        var processor = new PaymentProcessor(Db, inventory, store, refunds, _host.Clock, TestTickets.Issuer(Db), TestNotifications.For(_host), NullLogger<PaymentProcessor>.Instance);
         return new Services(
             new PaymentService(Db, registry, processor, _host.Clock,
                 Options.Create(new AppUrlOptions { WebBaseUrl = "https://events.example.test" }), NullLogger<PaymentService>.Instance),
@@ -128,7 +128,7 @@ public sealed class LatePaymentTests : IAsyncDisposable
         var store = new FakeInventoryCounterStore(Db);
         var bookings = new BookingService(Db, _host.Get<IBookingPricingService>(),
             new InventoryReservationService(Db, store, _host.Clock, NullLogger<InventoryReservationService>.Instance), store, _host.Clock,
-            Options.Create(new BookingOptions()), TestTickets.Issuer(Db), NullLogger<BookingService>.Instance);
+            Options.Create(new BookingOptions()), TestTickets.Issuer(Db), TestNotifications.For(_host), NullLogger<BookingService>.Instance);
         return (await bookings.CreateAsync(user, new CreateBookingCommand(
             _eventId, $"checkout-late-{++_keys:0000}", [new SelectedLine(_ticketId, null, quantity)], null), None)).Booking;
     }
@@ -284,7 +284,7 @@ public sealed class LatePaymentTests : IAsyncDisposable
         var callbacks = new PaymentCallbackHandler(Db,
             new PaymentProviderRegistry([_provider], Options.Create(new PaymentOptions { EnabledProviders = ["simulated"] }), new Env()),
             new PaymentProcessor(Db, new InventoryReservationService(Db, s.Store, _host.Clock, NullLogger<InventoryReservationService>.Instance),
-                s.Store, s.Refunds, _host.Clock, TestTickets.Issuer(Db), NullLogger<PaymentProcessor>.Instance),
+                s.Store, s.Refunds, _host.Clock, TestTickets.Issuer(Db), TestNotifications.For(_host), NullLogger<PaymentProcessor>.Instance),
             _host.Clock, Options.Create(new AppUrlOptions { WebBaseUrl = "https://events.example.test" }), NullLogger<PaymentCallbackHandler>.Instance);
         (await callbacks.HandleAsync("simulated", callback, None)).Status.Should().Be(CallbackProcessingStatus.Duplicate);
 

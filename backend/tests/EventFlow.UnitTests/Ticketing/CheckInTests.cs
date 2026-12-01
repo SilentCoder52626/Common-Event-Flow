@@ -56,7 +56,7 @@ public sealed class CheckInTests : IAsyncDisposable
         var store = Store;
         return new BookingService(Db, _host.Get<IBookingPricingService>(),
             new InventoryReservationService(Db, store, _host.Clock, NullLogger<InventoryReservationService>.Instance), store, _host.Clock,
-            Options.Create(new BookingOptions()), TestTickets.Issuer(Db), NullLogger<BookingService>.Instance);
+            Options.Create(new BookingOptions()), TestTickets.Issuer(Db), TestNotifications.For(_host), NullLogger<BookingService>.Instance);
     }
 
     private BookingCancellationService Cancellations()
@@ -65,8 +65,8 @@ public sealed class CheckInTests : IAsyncDisposable
         var registry = new PaymentProviderRegistry([], Options.Create(new PaymentOptions()), new TestHostEnvironment());
         return new BookingCancellationService(Db, Bookings(),
             new InventoryReservationService(Db, store, _host.Clock, NullLogger<InventoryReservationService>.Instance), store,
-            new RefundService(Db, registry, _host.Clock, NullLogger<RefundService>.Instance), _host.Get<IEventAccessGuard>(),
-            _host.Get<IAuditTrail>(), _host.Clock, TestTickets.Issuer(Db), NullLogger<BookingCancellationService>.Instance);
+            new RefundService(Db, registry, _host.Clock, TestNotifications.For(_host), NullLogger<RefundService>.Instance), _host.Get<IEventAccessGuard>(),
+            _host.Get<IAuditTrail>(), _host.Clock, TestTickets.Issuer(Db), TestNotifications.For(_host), NullLogger<BookingCancellationService>.Instance);
     }
 
     private async Task PeopleAsync()

@@ -10,13 +10,17 @@ public sealed record EmailAction(string Label, string Url);
 /// <summary>A labelled fact, shown as a row: "Booking number: EF-7K3M-9QX2".</summary>
 public sealed record EmailDetail(string Label, string Value);
 
+/// <summary>An image shown in the email (a ticket's QR code), with its alt text and a caption under it.</summary>
+public sealed record EmailImage(EmailInlineImage Image, string AltText, string Caption);
+
 /// <summary>What an email says, independent of how it is laid out.</summary>
 public sealed record EmailContent(
     string Subject,
     IReadOnlyList<string> Paragraphs,
     EmailAction? Action = null,
     IReadOnlyList<EmailDetail>? Details = null,
-    string? Footnote = null);
+    string? Footnote = null,
+    IReadOnlyList<EmailImage>? Images = null);
 
 /// <summary>
 /// The one layout every platform email uses: plain text (for simple clients and spam filters) and
@@ -41,6 +45,14 @@ public static class EmailLayout
             text.Append(d.Label).Append(": ").Append(d.Value).Append('\n');
         }
         if (details.Count > 0)
+        {
+            text.Append('\n');
+        }
+        foreach (var image in content.Images ?? [])
+        {
+            text.Append(image.Caption).Append('\n');
+        }
+        if (content.Images is { Count: > 0 })
         {
             text.Append('\n');
         }
@@ -74,6 +86,13 @@ public static class EmailLayout
             }
             html.Append("      </table>\n");
         }
+        foreach (var image in content.Images ?? [])
+        {
+            html.Append("      <p style=\"text-align:center;margin:8px 0 24px\"><img src=\"cid:").Append(Encode(image.Image.ContentId))
+                .Append("\" alt=\"").Append(Encode(image.AltText))
+                .Append("\" width=\"220\" height=\"220\" style=\"display:block;margin:0 auto 8px;background:#ffffff\"><span style=\"font-size:18px;font-weight:bold;letter-spacing:1px\">")
+                .Append(Encode(image.Caption)).Append("</span></p>\n");
+        }
         if (content.Action is { } button)
         {
             html.Append("      <p style=\"margin:8px 0 24px\">\n")
@@ -90,7 +109,8 @@ public static class EmailLayout
         }
         html.Append("    </td></tr>\n  </table>\n</body>\n</html>\n");
 
-        return new EmailMessage(toAddress, toName, content.Subject, text.ToString(), html.ToString());
+        var inline = content.Images is { Count: > 0 } images ? images.Select(i => i.Image).ToList() : null;
+        return new EmailMessage(toAddress, toName, content.Subject, text.ToString(), html.ToString(), inline);
     }
 
     private static string Encode(string value) => WebUtility.HtmlEncode(value);

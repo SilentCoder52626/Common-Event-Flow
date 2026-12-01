@@ -34,4 +34,15 @@ public static class NotificationTypes
     public const string VerifyEmail = "account.verify_email";
     public const string ResetPassword = "account.reset_password";
     public const string PasswordChanged = "account.password_changed";
+    public const string BookingConfirmed = "booking.confirmed";
+    public const string AttendeeTicket = "booking.attendee_ticket";
+    public const string OrganizerNewBooking = "organizer.new_booking";
+    public const string BookingCancelled = "booking.cancelled";
+    public const string OrganizerBookingCancelled = "organizer.booking_cancelled";
+    public const string PaymentFailed = "payment.failed";
+    public const string PaymentUnderReview = "payment.under_review";
+    public const string LatePaymentRefunded = "payment.late_refund";
+    public const string RefundCompleted = "payment.refund_completed";
+    public const string EventCancelled = "event.cancelled";
+    public const string EventChanged = "event.changed";
 }

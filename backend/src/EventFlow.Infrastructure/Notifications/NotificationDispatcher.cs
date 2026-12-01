@@ -87,9 +87,10 @@ public sealed class NotificationDispatcher : INotificationDispatcher
         var permanent = false;
         try
         {
-            var (text, html) = _content.Unprotect(notification.ProtectedContent!);
+            var (text, html, images) = _content.Unprotect(notification.ProtectedContent!);
             await _email.SendAsync(
-                new EmailMessage(notification.RecipientAddress, notification.RecipientName, notification.Subject, text, html), cancellationToken);
+                new EmailMessage(notification.RecipientAddress, notification.RecipientName, notification.Subject, text, html, images),
+                cancellationToken);
         }
         catch (CryptographicException)
         {

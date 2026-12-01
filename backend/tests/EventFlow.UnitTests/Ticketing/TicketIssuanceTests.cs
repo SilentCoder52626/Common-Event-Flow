@@ -53,17 +53,17 @@ public sealed class TicketIssuanceTests : IAsyncDisposable
         var store = new FakeInventoryCounterStore(Db);
         var inventory = new InventoryReservationService(Db, store, _host.Clock, NullLogger<InventoryReservationService>.Instance);
         var registry = new PaymentProviderRegistry([_gateway], Options.Create(new PaymentOptions { EnabledProviders = ["simulated"] }), new TestHostEnvironment());
-        var refunds = new RefundService(Db, registry, _host.Clock, NullLogger<RefundService>.Instance);
-        var processor = new PaymentProcessor(Db, inventory, store, refunds, _host.Clock, TestTickets.Issuer(Db), NullLogger<PaymentProcessor>.Instance);
+        var refunds = new RefundService(Db, registry, _host.Clock, TestNotifications.For(_host), NullLogger<RefundService>.Instance);
+        var processor = new PaymentProcessor(Db, inventory, store, refunds, _host.Clock, TestTickets.Issuer(Db), TestNotifications.For(_host), NullLogger<PaymentProcessor>.Instance);
         var bookings = new BookingService(Db, _host.Get<IBookingPricingService>(), inventory, store, _host.Clock,
-            Options.Create(new BookingOptions()), TestTickets.Issuer(Db), NullLogger<BookingService>.Instance);
+            Options.Create(new BookingOptions()), TestTickets.Issuer(Db), TestNotifications.For(_host), NullLogger<BookingService>.Instance);
         var urls = Options.Create(new AppUrlOptions { WebBaseUrl = "https://events.example.test" });
         return new Services(
             bookings,
             new PaymentService(Db, registry, processor, _host.Clock, urls, NullLogger<PaymentService>.Instance),
             new PaymentCallbackHandler(Db, registry, processor, _host.Clock, urls, NullLogger<PaymentCallbackHandler>.Instance),
             new BookingCancellationService(Db, bookings, inventory, store, refunds, _host.Get<IEventAccessGuard>(), _host.Get<IAuditTrail>(),
-                _host.Clock, TestTickets.Issuer(Db), NullLogger<BookingCancellationService>.Instance),
+                _host.Clock, TestTickets.Issuer(Db), TestNotifications.For(_host), NullLogger<BookingCancellationService>.Instance),
             new TicketService(Db, TestTickets.Issuer(Db), TestTickets.Tokens(), store, _host.Clock, NullLogger<TicketService>.Instance));
     }
 

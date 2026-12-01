@@ -47,8 +47,8 @@ public sealed class CheckInService : ICheckInService
 
     public async Task<CheckInResult> ValidateAsync(Guid operatorUserId, Guid eventId, CheckInInput input, CancellationToken cancellationToken)
     {
-        var (lookup, _) = Parse(input);
         await _access.EnsureAsync(operatorUserId, eventId, EventOperation.CheckIn, cancellationToken);
+        var (lookup, _) = Parse(input);
         var scan = await ResolveAsync(eventId, lookup, cancellationToken);
         var outcome = CheckInRules.Evaluate(scan.Subject, _clock.GetUtcNow());
         var message = outcome == CheckInOutcome.Admit ? "Valid ticket: ready to check in." : Messages[outcome];
@@ -57,8 +57,8 @@ public sealed class CheckInService : ICheckInService
 
     public async Task<CheckInResult> CheckInAsync(Guid operatorUserId, Guid eventId, CheckInInput input, CancellationToken cancellationToken)
     {
-        var (lookup, method) = Parse(input);
         await _access.EnsureAsync(operatorUserId, eventId, EventOperation.CheckIn, cancellationToken);
+        var (lookup, method) = Parse(input);
 
         var first = await ResolveAsync(eventId, lookup, cancellationToken);
         if (first.Subject.Ticket is not { } found || found.EventId != eventId)
@@ -122,8 +122,8 @@ public sealed class CheckInService : ICheckInService
 
     public async Task<PagedResult<CheckInView>> ListAsync(Guid operatorUserId, Guid eventId, PageRequest page, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(page);
         await _access.EnsureAsync(operatorUserId, eventId, EventOperation.CheckIn, cancellationToken);
+        ArgumentNullException.ThrowIfNull(page);
         var query = _db.CheckIns.Where(c => c.EventId == eventId);
         var total = await query.CountAsync(cancellationToken);
         var items = await Views(query.OrderByDescending(c => c.CheckedInAtUtc).ThenBy(c => c.Id).Skip(page.Skip).Take(page.PageSize))
@@ -135,13 +135,13 @@ public sealed class CheckInService : ICheckInService
 
     public async Task<IReadOnlyList<CheckInCandidate>> SearchAsync(Guid operatorUserId, Guid eventId, string query, CancellationToken cancellationToken)
     {
+        await _access.EnsureAsync(operatorUserId, eventId, EventOperation.CheckIn, cancellationToken);
         var text = query?.Trim() ?? string.Empty;
         if (text.Length is < 2 or > 100)
         {
             throw new DomainException(ErrorCodes.ValidationFailed, "Search with 2 to 100 characters.", ErrorType.Validation,
                 new Dictionary<string, string[]> { ["q"] = ["2 to 100 characters: a name, email, ticket code or booking number."] });
         }
-        await _access.EnsureAsync(operatorUserId, eventId, EventOperation.CheckIn, cancellationToken);
 
         var code = IssuedTicket.NormalizeCode(text);
         var bookingNumber = BookingNumber(text);
