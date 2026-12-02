@@ -112,9 +112,9 @@ public sealed class EventReportTests : IAsyncDisposable
         var refunds = new RefundService(Db, registry, _host.Clock, TestNotifications.For(_host), NullLogger<RefundService>.Instance);
         var processor = new PaymentProcessor(Db, inventory, store, refunds, _host.Clock, TestTickets.Issuer(Db), TestNotifications.For(_host), NullLogger<PaymentProcessor>.Instance);
         var pricing = new BookingPricingService(Db, new NoDiscounts(), Options.Create(new PricingOptions { PlatformFeePercent = 10m }));
-        var bookings = new BookingService(Db, pricing, inventory, store, _host.Clock, Options.Create(new BookingOptions()),
+        var bookings = new BookingService(Db, pricing, inventory, store, _host.Clock, TestPlatformSettings.Defaults,
             TestTickets.Issuer(Db), TestNotifications.For(_host), NullLogger<BookingService>.Instance);
-        var payments = new PaymentService(Db, registry, processor, _host.Clock, Options.Create(new AppUrlOptions { WebBaseUrl = TestNotifications.Web }), NullLogger<PaymentService>.Instance);
+        var payments = new PaymentService(Db, registry, processor, TestPlatformSettings.Defaults, _host.Clock, Options.Create(new AppUrlOptions { WebBaseUrl = TestNotifications.Web }), NullLogger<PaymentService>.Instance);
         var cancellations = new BookingCancellationService(Db, bookings, inventory, store, refunds, _host.Get<IEventAccessGuard>(), _host.Get<IAuditTrail>(),
             _host.Clock, TestTickets.Issuer(Db), TestNotifications.For(_host), NullLogger<BookingCancellationService>.Instance);
         var management = new RefundManagementService(Db, refunds, _host.Get<IEventAccessGuard>(), _host.Get<IAuditTrail>(), _host.Clock, NullLogger<RefundManagementService>.Instance);

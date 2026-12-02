@@ -1,3 +1,4 @@
+using EventFlow.Infrastructure.Admin;
 using EventFlow.Infrastructure.Identity;
 using EventFlow.Infrastructure.Persistence;
 using FluentAssertions;
@@ -39,7 +40,18 @@ public class AppDbContextModelTests
                 "bookings.Bookings", "bookings.BookingItems", "bookings.Attendees", "bookings.BookingStatusHistory", "bookings.AttendeeAnswers",
                 "payments.Payments", "payments.PaymentAttempts", "payments.PaymentCallbackLog", "payments.Refunds",
                 "ticketing.IssuedTickets", "ticketing.CheckIns",
-                "notifications.Notifications", "notifications.NotificationDeliveryAttempts");
+                "notifications.Notifications", "notifications.NotificationDeliveryAttempts",
+                "platform.Settings");
+    }
+
+    [Fact]
+    public void Platform_settings_are_one_row_guarded_against_simultaneous_saves()
+    {
+        var settings = BuildModel().FindEntityType(typeof(PlatformSettingsRecord))!;
+
+        settings.GetCheckConstraints().Should().ContainSingle().Which.Sql.Should().Be("[Id] = 1");
+        settings.FindProperty(nameof(PlatformSettingsRecord.ConcurrencyStamp))!.IsConcurrencyToken.Should().BeTrue();
+        settings.FindProperty(nameof(PlatformSettingsRecord.Id))!.ValueGenerated.Should().Be(ValueGenerated.Never);
     }
 
     [Fact]

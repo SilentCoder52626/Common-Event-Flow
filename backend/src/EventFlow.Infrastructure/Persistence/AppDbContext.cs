@@ -5,6 +5,7 @@ using EventFlow.Domain.Notifications;
 using EventFlow.Domain.Organizers;
 using EventFlow.Domain.Payments;
 using EventFlow.Domain.Ticketing;
+using EventFlow.Infrastructure.Admin;
 using EventFlow.Infrastructure.Audit;
 using EventFlow.Infrastructure.Identity;
 using EventFlow.Infrastructure.Identity.Sessions;
@@ -48,6 +49,8 @@ public sealed class AppDbContext
     public DbSet<AttendeeQuestion> AttendeeQuestions => Set<AttendeeQuestion>();
 
     public DbSet<AuditEntry> AuditLog => Set<AuditEntry>();
+
+    public DbSet<PlatformSettingsRecord> PlatformSettings => Set<PlatformSettingsRecord>();
 
     public DbSet<Booking> Bookings => Set<Booking>();
 

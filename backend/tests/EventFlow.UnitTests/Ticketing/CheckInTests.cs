@@ -56,7 +56,7 @@ public sealed class CheckInTests : IAsyncDisposable
         var store = Store;
         return new BookingService(Db, _host.Get<IBookingPricingService>(),
             new InventoryReservationService(Db, store, _host.Clock, NullLogger<InventoryReservationService>.Instance), store, _host.Clock,
-            Options.Create(new BookingOptions()), TestTickets.Issuer(Db), TestNotifications.For(_host), NullLogger<BookingService>.Instance);
+            TestPlatformSettings.Defaults, TestTickets.Issuer(Db), TestNotifications.For(_host), NullLogger<BookingService>.Instance);
     }
 
     private BookingCancellationService Cancellations()

@@ -18,7 +18,6 @@ using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
-using Microsoft.Extensions.Options;
 
 namespace EventFlow.UnitTests.Bookings;
 
@@ -40,13 +39,13 @@ public sealed class BookingServiceTests : IAsyncDisposable
 
     private FakeInventoryCounterStore Store { get; set; } = null!;
 
-    private BookingService Bookings(BookingOptions? options = null)
+    private BookingService Bookings(TestPlatformSettings? settings = null)
     {
         Store = new FakeInventoryCounterStore(Db);
         var inventory = new InventoryReservationService(Db, Store, _host.Clock, NullLogger<InventoryReservationService>.Instance);
         return new BookingService(
             Db, _host.Get<IBookingPricingService>(), inventory, Store, _host.Clock,
-            Options.Create(options ?? new BookingOptions()), TestTickets.Issuer(Db), TestNotifications.For(_host), NullLogger<BookingService>.Instance);
+            settings ?? TestPlatformSettings.Defaults, TestTickets.Issuer(Db), TestNotifications.For(_host), NullLogger<BookingService>.Instance);
     }
 
     private async Task UsersAsync()
@@ -186,7 +185,7 @@ public sealed class BookingServiceTests : IAsyncDisposable
             var otherService = new BookingService(
                 otherDb, other.ServiceProvider.GetRequiredService<IBookingPricingService>(),
                 new InventoryReservationService(otherDb, otherStore, _host.Clock, NullLogger<InventoryReservationService>.Instance),
-                otherStore, _host.Clock, Options.Create(new BookingOptions()), TestTickets.Issuer(otherDb), TestNotifications.For(_host), NullLogger<BookingService>.Instance);
+                otherStore, _host.Clock, TestPlatformSettings.Defaults, TestTickets.Issuer(otherDb), TestNotifications.For(_host), NullLogger<BookingService>.Instance);
             twin = (await otherService.CreateAsync(_attendee, command, None)).Booking;
         };
         // ...so this attempt finds only 2 left.
@@ -331,9 +330,9 @@ public sealed class BookingServiceTests : IAsyncDisposable
         var e = await DraftAsync();
         var ticket = await TicketAsync(e.Id, quantity: 20, max: 10);
         await PublishAsync(e.Id);
-        var options = new BookingOptions { MaxPlacesPerUserPerEvent = 5 };
+        var settings = new TestPlatformSettings { MaxPlacesPerUserPerEvent = 5 };
 
-        (await RefusedAsync(() => Bookings(options).CreateAsync(_attendee, Command(e.Id, "checkout-cap-0001", new SelectedLine(ticket.Id, null, 6)), None)))
+        (await RefusedAsync(() => Bookings(settings).CreateAsync(_attendee, Command(e.Id, "checkout-cap-0001", new SelectedLine(ticket.Id, null, 6)), None)))
             .Errors["lines"].Should().Equal("One person can hold at most 5 places at this event; you already have 0.");
         (await Db.Bookings.CountAsync()).Should().Be(0);
     }

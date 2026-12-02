@@ -56,11 +56,11 @@ public sealed class TicketIssuanceTests : IAsyncDisposable
         var refunds = new RefundService(Db, registry, _host.Clock, TestNotifications.For(_host), NullLogger<RefundService>.Instance);
         var processor = new PaymentProcessor(Db, inventory, store, refunds, _host.Clock, TestTickets.Issuer(Db), TestNotifications.For(_host), NullLogger<PaymentProcessor>.Instance);
         var bookings = new BookingService(Db, _host.Get<IBookingPricingService>(), inventory, store, _host.Clock,
-            Options.Create(new BookingOptions()), TestTickets.Issuer(Db), TestNotifications.For(_host), NullLogger<BookingService>.Instance);
+            TestPlatformSettings.Defaults, TestTickets.Issuer(Db), TestNotifications.For(_host), NullLogger<BookingService>.Instance);
         var urls = Options.Create(new AppUrlOptions { WebBaseUrl = "https://events.example.test" });
         return new Services(
             bookings,
-            new PaymentService(Db, registry, processor, _host.Clock, urls, NullLogger<PaymentService>.Instance),
+            new PaymentService(Db, registry, processor, TestPlatformSettings.Defaults, _host.Clock, urls, NullLogger<PaymentService>.Instance),
             new PaymentCallbackHandler(Db, registry, processor, _host.Clock, urls, NullLogger<PaymentCallbackHandler>.Instance),
             new BookingCancellationService(Db, bookings, inventory, store, refunds, _host.Get<IEventAccessGuard>(), _host.Get<IAuditTrail>(),
                 _host.Clock, TestTickets.Issuer(Db), TestNotifications.For(_host), NullLogger<BookingCancellationService>.Instance),

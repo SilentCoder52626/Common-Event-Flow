@@ -15,7 +15,6 @@ using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
-using Microsoft.Extensions.Options;
 
 namespace EventFlow.UnitTests.Bookings;
 
@@ -68,7 +67,7 @@ public sealed class ReservationExpiryTests : IAsyncDisposable
         var inventory = Inventory();
         var service = new BookingService(
             Db, _host.Get<IBookingPricingService>(), inventory, Store, _host.Clock,
-            Options.Create(new BookingOptions { ReservationMinutes = (int)Hold.TotalMinutes }), TestTickets.Issuer(Db), TestNotifications.For(_host), NullLogger<BookingService>.Instance);
+            new TestPlatformSettings { ReservationMinutes = (int)Hold.TotalMinutes }, TestTickets.Issuer(Db), TestNotifications.For(_host), NullLogger<BookingService>.Instance);
         return (await service.CreateAsync(_organizer, new CreateBookingCommand(
             _eventId, $"checkout-expiry-{++_keys:0000}", [new SelectedLine(_ticketId, null, quantity)], null), None)).Booking;
     }

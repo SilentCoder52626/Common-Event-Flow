@@ -53,12 +53,12 @@ public sealed class ListPaymentMethodsEndpoint : EndpointWithoutRequest<IReadOnl
         Summary(s =>
         {
             s.Summary = "Payment methods on offer.";
-            s.Description = "isSimulated methods take test money only and are never offered in production.";
+            s.Description = "isSimulated methods take test money only and are never offered in production. Methods an administrator paused are left out.";
         });
     }
 
     public override async Task HandleAsync(CancellationToken ct) =>
-        await Send.OkAsync(_payments.Methods().Select(m => new PaymentMethodResponse(m.Code, m.Name, m.IsSimulated)).ToList(), ct);
+        await Send.OkAsync((await _payments.MethodsAsync(ct)).Select(m => new PaymentMethodResponse(m.Code, m.Name, m.IsSimulated)).ToList(), ct);
 }
 
 public sealed class StartPaymentRequest

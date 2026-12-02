@@ -114,7 +114,7 @@ public sealed class AttendeeReportTests : IAsyncDisposable
 
         var store = new FakeInventoryCounterStore(Db);
         var inventory = new InventoryReservationService(Db, store, _host.Clock, NullLogger<InventoryReservationService>.Instance);
-        var bookings = new BookingService(Db, _host.Get<IBookingPricingService>(), inventory, store, _host.Clock, Options.Create(new BookingOptions()),
+        var bookings = new BookingService(Db, _host.Get<IBookingPricingService>(), inventory, store, _host.Clock, TestPlatformSettings.Defaults,
             TestTickets.Issuer(Db), TestNotifications.For(_host), NullLogger<BookingService>.Instance);
         var registry = new PaymentProviderRegistry([], Options.Create(new PaymentOptions()), new TestHostEnvironment());
         var cancellations = new BookingCancellationService(Db, bookings, inventory, store,

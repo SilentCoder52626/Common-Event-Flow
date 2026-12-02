@@ -1768,6 +1768,41 @@ namespace EventFlow.Infrastructure.Persistence.Migrations
                     b.ToTable("IssuedTickets", "ticketing");
                 });
 
+            modelBuilder.Entity("EventFlow.Infrastructure.Admin.PlatformSettingsRecord", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("ConcurrencyStamp")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int?>("MaxPlacesPerUserPerEvent")
+                        .HasColumnType("int");
+
+                    b.Property<string>("PausedProviders")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(200)");
+
+                    b.Property<int?>("ReservationMinutes")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset?>("UpdatedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid?>("UpdatedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Settings", "platform", t =>
+                        {
+                            t.HasCheckConstraint("CK_Settings_Singleton", "[Id] = 1");
+                        });
+                });
+
             modelBuilder.Entity("EventFlow.Infrastructure.Audit.AuditEntry", b =>
                 {
                     b.Property<Guid>("Id")

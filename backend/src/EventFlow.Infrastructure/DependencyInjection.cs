@@ -144,6 +144,12 @@ public static class DependencyInjection
         services.AddScoped<IFeaturedEventService, FeaturedEventService>();
         services.AddScoped<IAdminUserService, AdminUserService>();
         services.AddScoped<IAdminEventService, AdminEventService>();
+        services.AddScoped<IAdminBookingService, AdminBookingService>();
+        services.AddScoped<IAdminPaymentService, AdminPaymentService>();
+        services.AddScoped<IAuditLogService, AuditLogService>();
+        services.AddScoped<PlatformSettingsService>();
+        services.AddScoped<IPlatformSettings>(sp => sp.GetRequiredService<PlatformSettingsService>());
+        services.AddScoped<IPlatformSettingsService>(sp => sp.GetRequiredService<PlatformSettingsService>());
 
         // Resource-based event authorization (PRD §4.6).
         services.AddAuthorizationCore();

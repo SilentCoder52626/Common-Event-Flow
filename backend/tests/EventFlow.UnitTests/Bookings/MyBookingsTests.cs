@@ -47,7 +47,7 @@ public sealed class MyBookingsTests : IAsyncDisposable
         var inventory = new InventoryReservationService(Db, Store, _host.Clock, NullLogger<InventoryReservationService>.Instance);
         return new BookingService(
             Db, _host.Get<IBookingPricingService>(), inventory, Store, _host.Clock,
-            Options.Create(new BookingOptions()), TestTickets.Issuer(Db), TestNotifications.For(_host), NullLogger<BookingService>.Instance);
+            TestPlatformSettings.Defaults, TestTickets.Issuer(Db), TestNotifications.For(_host), NullLogger<BookingService>.Instance);
     }
 
     /// <summary>Cancelling, with no payment providers (these bookings are free or unpaid).</summary>

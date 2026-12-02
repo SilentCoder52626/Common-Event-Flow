@@ -20,7 +20,6 @@ using EventFlow.UnitTests.TestDoubles;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
-using Microsoft.Extensions.Options;
 
 namespace EventFlow.UnitTests.Notifications;
 
@@ -48,7 +47,7 @@ public sealed class InboxTests : IAsyncDisposable
         var store = new FakeInventoryCounterStore(Db);
         return new BookingService(Db, _host.Get<IBookingPricingService>(),
             new InventoryReservationService(Db, store, _host.Clock, NullLogger<InventoryReservationService>.Instance), store, _host.Clock,
-            Options.Create(new BookingOptions()), TestTickets.Issuer(Db), _host.Get<BookingNotifications>(), NullLogger<BookingService>.Instance);
+            TestPlatformSettings.Defaults, TestTickets.Issuer(Db), _host.Get<BookingNotifications>(), NullLogger<BookingService>.Instance);
     }
 
     private async Task SetUpAsync(AttendeeDetailsMode? form = null)

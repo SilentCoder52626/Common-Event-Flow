@@ -1,4 +1,5 @@
 using System.Text.Json;
+using EventFlow.Application.Admin;
 using EventFlow.Application.Payments;
 using EventFlow.Domain.Bookings;
 using EventFlow.Domain.Catalog;
@@ -19,24 +20,31 @@ public sealed class PaymentService : IPaymentService
     private readonly AppDbContext _db;
     private readonly IPaymentProviderRegistry _providers;
     private readonly IPaymentProcessor _processor;
+    private readonly IPlatformSettings _settings;
     private readonly TimeProvider _clock;
     private readonly AppUrlOptions _urls;
     private readonly ILogger<PaymentService> _logger;
 
     public PaymentService(
-        AppDbContext db, IPaymentProviderRegistry providers, IPaymentProcessor processor, TimeProvider clock,
+        AppDbContext db, IPaymentProviderRegistry providers, IPaymentProcessor processor, IPlatformSettings settings, TimeProvider clock,
         IOptions<AppUrlOptions> urls, ILogger<PaymentService> logger)
     {
         _db = db;
         _providers = providers;
         _processor = processor;
+        _settings = settings;
         _clock = clock;
         _urls = urls.Value;
         _logger = logger;
     }
 
-    public IReadOnlyList<PaymentMethodView> Methods() =>
-        _providers.Enabled.Select(p => new PaymentMethodView(p.Code, p.Capabilities.DisplayName, p.Capabilities.IsSimulated)).ToList();
+    public async Task<IReadOnlyList<PaymentMethodView>> MethodsAsync(CancellationToken cancellationToken)
+    {
+        // A provider an administrator paused (an outage, say) is not offered for new payments.
+        var paused = (await _settings.CurrentAsync(cancellationToken)).PausedProviders;
+        return _providers.Enabled.Where(p => !paused.Contains(p.Code))
+            .Select(p => new PaymentMethodView(p.Code, p.Capabilities.DisplayName, p.Capabilities.IsSimulated)).ToList();
+    }
 
     public async Task<PaymentView> StartAsync(
         Guid userId, Guid bookingId, string provider, string? idempotencyKey, CancellationToken cancellationToken)
@@ -76,6 +84,12 @@ public sealed class PaymentService : IPaymentService
             Payment.Create(booking, provider, now);
         }
         var adapter = _providers.Get(provider);
+        if ((await _settings.CurrentAsync(cancellationToken)).PausedProviders.Contains(adapter.Code))
+        {
+            // Only new payments: ones already started are still verified, called back and refunded.
+            throw new DomainException(ErrorCodes.PaymentProviderUnavailable,
+                $"{adapter.Capabilities.DisplayName} is not available right now. Choose another way to pay, or try again later.", ErrorType.BusinessRule);
+        }
         if (!adapter.Capabilities.Currencies.Contains(booking.CurrencyCode))
         {
             throw new DomainException(ErrorCodes.PaymentProviderUnavailable, $"{adapter.Capabilities.DisplayName} does not take {booking.CurrencyCode}.", ErrorType.BusinessRule);

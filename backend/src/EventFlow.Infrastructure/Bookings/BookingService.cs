@@ -1,3 +1,4 @@
+using EventFlow.Application.Admin;
 using EventFlow.Application.Bookings;
 using EventFlow.Application.Catalog;
 using EventFlow.Application.Common;
@@ -14,7 +15,6 @@ using EventFlow.Infrastructure.Persistence;
 using EventFlow.Infrastructure.Ticketing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 
 namespace EventFlow.Infrastructure.Bookings;
 
@@ -29,12 +29,12 @@ public sealed class BookingService : IBookingService
     private readonly TicketIssuer _tickets;
     private readonly BookingNotifications _notifications;
     private readonly TimeProvider _clock;
-    private readonly BookingOptions _options;
+    private readonly IPlatformSettings _settings;
     private readonly ILogger<BookingService> _logger;
 
     public BookingService(
         AppDbContext db, IBookingPricingService pricing, IInventoryReservationService inventory, IInventoryCounterStore transactions,
-        TimeProvider clock, IOptions<BookingOptions> options, TicketIssuer tickets, BookingNotifications notifications,
+        TimeProvider clock, IPlatformSettings settings, TicketIssuer tickets, BookingNotifications notifications,
         ILogger<BookingService> logger)
     {
         _notifications = notifications;
@@ -44,7 +44,7 @@ public sealed class BookingService : IBookingService
         _inventory = inventory;
         _transactions = transactions;
         _clock = clock;
-        _options = options.Value;
+        _settings = settings;
         _logger = logger;
     }
 
@@ -76,9 +76,12 @@ public sealed class BookingService : IBookingService
         var tickets = await _db.TicketTypes.AsNoTracking().Where(t => t.EventId == evt.Id).ToListAsync(cancellationToken);
         var slots = await _db.EventSlots.AsNoTracking().Where(s => s.EventId == evt.Id).ToListAsync(cancellationToken);
         EnsureOnSale(evt, quote.Lines, tickets, slots, now);
+        // An administrator may have changed the hold or the per-person cap (FR-ADM-09).
+        var settings = await _settings.CurrentAsync(cancellationToken);
         var limits = new Limits(
             tickets.ToDictionary(t => t.Id, t => new OrderLimit(t.Name, t.MinPerOrder, t.MaxPerOrder)),
-            slots.ToDictionary(s => s.Id, s => new OrderLimit(s.Name, s.MinPerOrder, s.MaxPerOrder)));
+            slots.ToDictionary(s => s.Id, s => new OrderLimit(s.Name, s.MinPerOrder, s.MaxPerOrder)),
+            settings.MaxPlacesPerUserPerEvent);
         BookingLimits.EnsurePerOrder(quote.Lines, limits.Tickets, limits.Slots);
 
         var form = await AttendeeFormService.LoadAsync(_db, evt.Id, tracked: false, cancellationToken) ?? AttendeeForm.Default(evt.Id);
@@ -97,7 +100,7 @@ public sealed class BookingService : IBookingService
         var draft = new BookingDraft(
             userId, evt.Id, quote.CurrencyCode, key, startsAt, BookingPolicy.From(policy), quote.ToBookingLines(), attendees,
             quote.DiscountAmount, quote.FeeAmount, quote.TaxAmount);
-        var (booking, effect) = Booking.Create(draft, now, _options.ReservationHold);
+        var (booking, effect) = Booking.Create(draft, now, settings.ReservationHold);
         var capacity = quote.Lines.Select(l => new CapacityLine(l.TicketTypeId, l.EventSlotId, l.Quantity)).ToList();
 
         for (var attempt = 1; ; attempt++)
@@ -252,7 +255,7 @@ public sealed class BookingService : IBookingService
             _db.ChangeTracker.Clear(); // a retried attempt starts clean
             await _transactions.LockAsync($"booking-limits:{booking.UserId:N}:{booking.EventId:N}", ct);
             var held = await HeldPlacesAsync(booking.UserId, booking.EventId, now, ct);
-            BookingLimits.EnsurePerUser(lines, limits.Tickets, limits.Slots, held, _options.MaxPlacesPerUserPerEvent);
+            BookingLimits.EnsurePerUser(lines, limits.Tickets, limits.Slots, held, limits.PerUserPerEvent);
             await _inventory.ReserveAsync(booking.EventId, capacity, booking.Id, booking.PublicBookingNumber, ct);
             if (effect == InventoryEffect.ReserveAndConfirm)
             {
@@ -290,7 +293,7 @@ public sealed class BookingService : IBookingService
             items.Where(i => i.EventSlotId is not null).GroupBy(i => i.EventSlotId!.Value).ToDictionary(g => g.Key, g => g.Sum(i => i.Quantity)));
     }
 
-    private sealed record Limits(IReadOnlyDictionary<Guid, OrderLimit> Tickets, IReadOnlyDictionary<Guid, OrderLimit> Slots);
+    private sealed record Limits(IReadOnlyDictionary<Guid, OrderLimit> Tickets, IReadOnlyDictionary<Guid, OrderLimit> Slots, int PerUserPerEvent);
 
     private Task<Booking?> FindByKeyAsync(Guid userId, string key, CancellationToken cancellationToken) =>
         _db.Bookings.AsNoTracking()

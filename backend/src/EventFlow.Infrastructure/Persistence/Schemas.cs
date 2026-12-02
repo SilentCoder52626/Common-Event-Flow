@@ -12,4 +12,5 @@ public static class Schemas
     public const string Payments = "payments";
     public const string Ticketing = "ticketing";
     public const string Notifications = "notifications";
+    public const string Platform = "platform";
 }

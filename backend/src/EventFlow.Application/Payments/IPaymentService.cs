@@ -6,8 +6,8 @@ namespace EventFlow.Application.Payments;
 /// <summary>Paying for bookings (FR-PAY-01..10). Failures throw DomainException.</summary>
 public interface IPaymentService
 {
-    /// <summary>The payment methods this deployment offers.</summary>
-    IReadOnlyList<PaymentMethodView> Methods();
+    /// <summary>The payment methods this deployment offers now: enabled in configuration and not paused by an administrator.</summary>
+    Task<IReadOnlyList<PaymentMethodView>> MethodsAsync(CancellationToken cancellationToken);
 
     /// <summary>
     /// Starts (or resumes) paying for one of the user's unpaid bookings with a provider (FR-PAY-05).

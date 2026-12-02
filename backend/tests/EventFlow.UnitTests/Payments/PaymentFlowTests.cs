@@ -95,7 +95,7 @@ public sealed class PaymentFlowTests : IAsyncDisposable
             new Env("Development"));
         var refunds = new RefundService(Db, registry, _host.Clock, TestNotifications.For(_host), NullLogger<RefundService>.Instance);
         var processor = new PaymentProcessor(Db, inventory, Store, refunds, _host.Clock, TestTickets.Issuer(Db), TestNotifications.For(_host), NullLogger<PaymentProcessor>.Instance);
-        var service = new PaymentService(Db, registry, processor, _host.Clock,
+        var service = new PaymentService(Db, registry, processor, TestPlatformSettings.Defaults, _host.Clock,
             Options.Create(new AppUrlOptions { WebBaseUrl = "https://events.example.test" }), NullLogger<PaymentService>.Instance);
         return (service, gateway);
     }
@@ -119,7 +119,7 @@ public sealed class PaymentFlowTests : IAsyncDisposable
         Store = new FakeInventoryCounterStore(Db);
         var inventory = new InventoryReservationService(Db, Store, _host.Clock, NullLogger<InventoryReservationService>.Instance);
         var bookings = new BookingService(Db, _host.Get<IBookingPricingService>(), inventory, Store, _host.Clock,
-            Options.Create(new BookingOptions()), TestTickets.Issuer(Db), TestNotifications.For(_host), NullLogger<BookingService>.Instance);
+            TestPlatformSettings.Defaults, TestTickets.Issuer(Db), TestNotifications.For(_host), NullLogger<BookingService>.Instance);
         return (await bookings.CreateAsync(user ?? _attendee, new CreateBookingCommand(
             _eventId, $"checkout-pay-{++_keys:0000}", [new SelectedLine(_ticketId, null, quantity)], null), None)).Booking;
     }
@@ -341,6 +341,6 @@ public sealed class PaymentFlowTests : IAsyncDisposable
     public async Task Only_methods_that_are_on_are_listed()
     {
         await SetUpAsync();
-        Payments("simulated").Service.Methods().Should().Equal(new PaymentMethodView("simulated", "Simulated payment (test money)", true));
+        (await Payments("simulated").Service.MethodsAsync(None)).Should().Equal(new PaymentMethodView("simulated", "Simulated payment (test money)", true));
     }
 }

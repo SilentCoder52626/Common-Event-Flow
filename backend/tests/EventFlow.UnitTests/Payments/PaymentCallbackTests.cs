@@ -96,7 +96,7 @@ public sealed class PaymentCallbackTests : IAsyncDisposable
         var refunds = new RefundService(Db, registry, _host.Clock, TestNotifications.For(_host), NullLogger<RefundService>.Instance);
         var processor = new PaymentProcessor(Db, inventory, store, refunds, _host.Clock, TestTickets.Issuer(Db), TestNotifications.For(_host), NullLogger<PaymentProcessor>.Instance);
         return new Services(
-            new PaymentService(Db, registry, processor, _host.Clock,
+            new PaymentService(Db, registry, processor, TestPlatformSettings.Defaults, _host.Clock,
                 Options.Create(new AppUrlOptions { WebBaseUrl = "https://events.example.test" }), NullLogger<PaymentService>.Instance),
             new PaymentCallbackHandler(Db, registry, processor, _host.Clock, Options.Create(new AppUrlOptions { WebBaseUrl = "https://events.example.test" }), NullLogger<PaymentCallbackHandler>.Instance),
             new PaymentReconciliation(Db, registry, processor, refunds, _host.Clock, NullLogger<PaymentReconciliation>.Instance));
@@ -125,7 +125,7 @@ public sealed class PaymentCallbackTests : IAsyncDisposable
         var store = new FakeInventoryCounterStore(Db);
         var bookings = new BookingService(Db, _host.Get<IBookingPricingService>(),
             new InventoryReservationService(Db, store, _host.Clock, NullLogger<InventoryReservationService>.Instance), store, _host.Clock,
-            Options.Create(new BookingOptions()), TestTickets.Issuer(Db), TestNotifications.For(_host), NullLogger<BookingService>.Instance);
+            TestPlatformSettings.Defaults, TestTickets.Issuer(Db), TestNotifications.For(_host), NullLogger<BookingService>.Instance);
         var booking = (await bookings.CreateAsync(_attendee, new CreateBookingCommand(
             _eventId, $"checkout-cb-{++_keys:0000}", [new SelectedLine(_ticketId, null, 2)], null), None)).Booking;
         var payment = await services.Payments.StartAsync(_attendee, booking.Id, "simulated", $"pay-cb-{_keys:0000}", None);

@@ -94,12 +94,12 @@ public sealed class RefundWorkflowTests : IAsyncDisposable
         var refunds = new RefundService(Db, registry, _host.Clock, TestNotifications.For(_host), NullLogger<RefundService>.Instance);
         var processor = new PaymentProcessor(Db, inventory, store, refunds, _host.Clock, TestTickets.Issuer(Db), TestNotifications.For(_host), NullLogger<PaymentProcessor>.Instance);
         var bookings = new BookingService(Db, _host.Get<IBookingPricingService>(), inventory, store, _host.Clock,
-            Options.Create(new BookingOptions()), TestTickets.Issuer(Db), TestNotifications.For(_host), NullLogger<BookingService>.Instance);
+            TestPlatformSettings.Defaults, TestTickets.Issuer(Db), TestNotifications.For(_host), NullLogger<BookingService>.Instance);
         var guard = _host.Get<IEventAccessGuard>();
         var audit = _host.Get<IAuditTrail>();
         return new Services(
             bookings,
-            new PaymentService(Db, registry, processor, _host.Clock,
+            new PaymentService(Db, registry, processor, TestPlatformSettings.Defaults, _host.Clock,
                 Options.Create(new AppUrlOptions { WebBaseUrl = "https://events.example.test" }), NullLogger<PaymentService>.Instance),
             new BookingCancellationService(Db, bookings, inventory, store, refunds, guard, audit, _host.Clock, TestTickets.Issuer(Db), TestNotifications.For(_host), NullLogger<BookingCancellationService>.Instance),
             new RefundManagementService(Db, refunds, guard, audit, _host.Clock, NullLogger<RefundManagementService>.Instance),
