@@ -1,3 +1,4 @@
+import InsightsOutlined from '@mui/icons-material/InsightsOutlined';
 import QrCodeScannerOutlined from '@mui/icons-material/QrCodeScannerOutlined';
 import ArrowBackOutlined from '@mui/icons-material/ArrowBackOutlined';
 import CheckCircleOutlined from '@mui/icons-material/CheckCircleOutlined';
@@ -185,17 +186,29 @@ const Workspace: React.FC<{ eventId: string; tab: WorkspaceTab }> = ({ eventId, 
                 <Typography color='text.secondary'>
                     {formatEventDateTime(event.startsAt.utc, event.timeZoneId)}
                 </Typography>
-                {event.status === 'Published' || event.status === 'Unpublished' ? (
-                    <ButtonLink
-                        to='/organizer/events/$eventId/check-in'
-                        params={{ eventId: event.id }}
-                        variant='outlined'
-                        startIcon={<QrCodeScannerOutlined />}
-                        sx={{ alignSelf: 'flex-start', mt: 1 }}
-                    >
-                        Check in attendees
-                    </ButtonLink>
-                ) : null}
+                {event.status === 'Draft' ? null : (
+                    <Stack direction='row' spacing={1.5} sx={{ mt: 1 }} flexWrap='wrap' useFlexGap>
+                        {event.status === 'Published' || event.status === 'Unpublished' ? (
+                            <ButtonLink
+                                to='/organizer/events/$eventId/check-in'
+                                params={{ eventId: event.id }}
+                                variant='outlined'
+                                startIcon={<QrCodeScannerOutlined />}
+                            >
+                                Check in attendees
+                            </ButtonLink>
+                        ) : null}
+                        <ButtonLink
+                            to='/organizer/events/$eventId/report'
+                            params={{ eventId: event.id }}
+                            search={{}}
+                            variant='outlined'
+                            startIcon={<InsightsOutlined />}
+                        >
+                            Reports
+                        </ButtonLink>
+                    </Stack>
+                )}
             </Stack>
 
             <StatusPanel event={event} />

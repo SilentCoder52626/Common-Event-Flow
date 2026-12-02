@@ -1,8 +1,10 @@
 using EventFlow.Api.Features.Events;
 using EventFlow.Application.Common;
 using EventFlow.Application.Reporting;
+using EventFlow.Domain.Bookings;
 using EventFlow.Domain.Catalog;
 using EventFlow.Domain.Inventory;
+using EventFlow.Domain.Payments;
 using FastEndpoints;
 
 namespace EventFlow.Api.Features.Reports;
@@ -26,7 +28,8 @@ public sealed record EventSummaryResponse(
     PlaceCountsResponse Places,
     IReadOnlyList<MoneySummaryResponse> Money,
     CheckInCountsResponse CheckIns,
-    DateTimeOffset GeneratedAtUtc)
+    DateTimeOffset GeneratedAtUtc,
+    bool Filtered)
 {
     public static EventSummaryResponse From(EventSummaryReport r) => new(
         r.EventId, r.Title, r.Status, r.TimeZoneId,
@@ -34,7 +37,8 @@ public sealed record EventSummaryResponse(
         new PlaceCountsResponse(r.Places.Capacity, r.Places.Confirmed, r.Places.Held, r.Places.Remaining),
         r.Money.Select(m => new MoneySummaryResponse(m.CurrencyCode, m.BookingValue, m.PaymentsReceived, m.PaymentCount, m.Refunded, m.RefundsInProgress, m.Fees, m.Net)).ToList(),
         new CheckInCountsResponse(r.CheckIns.ValidTickets, r.CheckIns.CheckedIn, r.CheckIns.NotYetIn, r.CheckIns.AttendanceRate),
-        r.GeneratedAtUtc);
+        r.GeneratedAtUtc,
+        r.Filtered);
 }
 
 public sealed record TicketSalesResponse(
@@ -57,8 +61,38 @@ public sealed record EventSalesResponse(
         r.Daily.Select(d => new DailySalesResponse(d.Date, d.CurrencyCode, d.Bookings, d.Places, d.Value)).ToList());
 }
 
+/// <summary>The report filter (FR-DASH-07), from the query string; all optional.</summary>
+public sealed class ReportRequest
+{
+    public Guid EventId { get; set; }
+
+    /// <summary>Booked on or after this day (yyyy-MM-dd, the event's time zone).</summary>
+    public DateOnly? From { get; set; }
+
+    /// <summary>Booked on or before this day.</summary>
+    public DateOnly? To { get; set; }
+
+    public Guid? TicketTypeId { get; set; }
+
+    public Guid? SlotId { get; set; }
+
+    public BookingStatus? BookingStatus { get; set; }
+
+    public PaymentStatus? PaymentStatus { get; set; }
+
+    public ReportFilter ToFilter() => new(From, To, TicketTypeId, SlotId, BookingStatus, PaymentStatus);
+}
+
+internal static class ReportDocs
+{
+    public const string Filter =
+        " Filters (FR-DASH-07), all optional, choose the bookings described: from/to (booked on these days, inclusive, in the event's " +
+        "time zone), ticketTypeId / slotId (bookings that include it), bookingStatus, paymentStatus (the booking's latest payment). " +
+        "Capacity and remaining places are always the whole event's.";
+}
+
 /// <summary>An event at a glance for its organizer (PRD §15.9, FR-DASH-02/04/06/09).</summary>
-public sealed class EventSummaryReportEndpoint : Endpoint<GetEventRequest, EventSummaryResponse>
+public sealed class EventSummaryReportEndpoint : Endpoint<ReportRequest, EventSummaryResponse>
 {
     private readonly IEventReportService _reports;
     private readonly ICurrentUser _currentUser;
@@ -81,16 +115,16 @@ public sealed class EventSummaryReportEndpoint : Endpoint<GetEventRequest, Event
                 "bookings counts orders by status; places counts attendee places (confirmed sold, held while unpaid, remaining). " +
                 "money, per currency: bookingValue (confirmed bookings now), paymentsReceived (money that came in, even for bookings " +
                 "cancelled since), refunded and refundsInProgress, fees (the platform's share of what was kept) and net = received − " +
-                "refunded − fees. checkIns: valid tickets, checked in, attendanceRate 0-1.";
+                "refunded − fees. checkIns: valid tickets, checked in, attendanceRate 0-1. filtered: a filter was applied." + ReportDocs.Filter;
         });
     }
 
-    public override async Task HandleAsync(GetEventRequest req, CancellationToken ct) =>
-        await Send.OkAsync(EventSummaryResponse.From(await _reports.SummaryAsync(_currentUser.RequireUserId(), req.EventId, ct)), ct);
+    public override async Task HandleAsync(ReportRequest req, CancellationToken ct) =>
+        await Send.OkAsync(EventSummaryResponse.From(await _reports.SummaryAsync(_currentUser.RequireUserId(), req.EventId, req.ToFilter(), ct)), ct);
 }
 
 /// <summary>Sales by ticket type, session and day (PRD §15.9, FR-DASH-03).</summary>
-public sealed class EventSalesReportEndpoint : Endpoint<GetEventRequest, EventSalesResponse>
+public sealed class EventSalesReportEndpoint : Endpoint<ReportRequest, EventSalesResponse>
 {
     private readonly IEventReportService _reports;
     private readonly ICurrentUser _currentUser;
@@ -111,11 +145,11 @@ public sealed class EventSalesReportEndpoint : Endpoint<GetEventRequest, EventSa
             s.Summary = "Sales of one of my events by ticket type, session and day.";
             s.Description =
                 "Per ticket type and session: places confirmed, held and remaining, and the value of confirmed bookings' lines (a " +
-                "line for a ticket in a session counts for both). daily: bookings confirmed per day in the event's time zone that are " +
-                "still confirmed.";
+                "line for a ticket in a session counts for both); allocated/capacity and remaining are the whole item's. daily: confirmed " +
+                "bookings per day booked, in the event's time zone." + ReportDocs.Filter;
         });
     }
 
-    public override async Task HandleAsync(GetEventRequest req, CancellationToken ct) =>
-        await Send.OkAsync(EventSalesResponse.From(await _reports.SalesAsync(_currentUser.RequireUserId(), req.EventId, ct)), ct);
+    public override async Task HandleAsync(ReportRequest req, CancellationToken ct) =>
+        await Send.OkAsync(EventSalesResponse.From(await _reports.SalesAsync(_currentUser.RequireUserId(), req.EventId, req.ToFilter(), ct)), ct);
 }

@@ -31,6 +31,7 @@ import { Route as AuthenticatedOrganizerEventsEventIdRouteImport } from './route
 import { Route as AuthenticatedOrganizerEventsNewRouteImport } from './routes/_authenticated/organizer/events/new'
 import { Route as AuthenticatedPaySimulatedReferenceRouteImport } from './routes/_authenticated/pay/simulated/$reference'
 import { Route as AuthenticatedOrganizerEventsEventIdCheckInRouteImport } from './routes/_authenticated/organizer/events/$eventId_.check-in'
+import { Route as AuthenticatedOrganizerEventsEventIdReportRouteImport } from './routes/_authenticated/organizer/events/$eventId_.report'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -152,6 +153,12 @@ const AuthenticatedOrganizerEventsEventIdCheckInRoute =
     path: '/organizer/events/$eventId/check-in',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
+const AuthenticatedOrganizerEventsEventIdReportRoute =
+  AuthenticatedOrganizerEventsEventIdReportRouteImport.update({
+    id: '/organizer/events/$eventId_/report',
+    path: '/organizer/events/$eventId/report',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -175,6 +182,7 @@ export interface FileRoutesByFullPath {
   '/pay/simulated/$reference': typeof AuthenticatedPaySimulatedReferenceRoute
   '/organizer/events/': typeof AuthenticatedOrganizerEventsIndexRoute
   '/organizer/events/$eventId/check-in': typeof AuthenticatedOrganizerEventsEventIdCheckInRoute
+  '/organizer/events/$eventId/report': typeof AuthenticatedOrganizerEventsEventIdReportRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -198,6 +206,7 @@ export interface FileRoutesByTo {
   '/pay/simulated/$reference': typeof AuthenticatedPaySimulatedReferenceRoute
   '/organizer/events': typeof AuthenticatedOrganizerEventsIndexRoute
   '/organizer/events/$eventId/check-in': typeof AuthenticatedOrganizerEventsEventIdCheckInRoute
+  '/organizer/events/$eventId/report': typeof AuthenticatedOrganizerEventsEventIdReportRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -223,6 +232,7 @@ export interface FileRoutesById {
   '/_authenticated/pay/simulated/$reference': typeof AuthenticatedPaySimulatedReferenceRoute
   '/_authenticated/organizer/events/': typeof AuthenticatedOrganizerEventsIndexRoute
   '/_authenticated/organizer/events/$eventId_/check-in': typeof AuthenticatedOrganizerEventsEventIdCheckInRoute
+  '/_authenticated/organizer/events/$eventId_/report': typeof AuthenticatedOrganizerEventsEventIdReportRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -248,6 +258,7 @@ export interface FileRouteTypes {
     | '/pay/simulated/$reference'
     | '/organizer/events/'
     | '/organizer/events/$eventId/check-in'
+    | '/organizer/events/$eventId/report'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -271,6 +282,7 @@ export interface FileRouteTypes {
     | '/pay/simulated/$reference'
     | '/organizer/events'
     | '/organizer/events/$eventId/check-in'
+    | '/organizer/events/$eventId/report'
   id:
     | '__root__'
     | '/'
@@ -295,6 +307,7 @@ export interface FileRouteTypes {
     | '/_authenticated/pay/simulated/$reference'
     | '/_authenticated/organizer/events/'
     | '/_authenticated/organizer/events/$eventId_/check-in'
+    | '/_authenticated/organizer/events/$eventId_/report'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -466,6 +479,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedOrganizerEventsEventIdCheckInRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/organizer/events/$eventId_/report': {
+      id: '/_authenticated/organizer/events/$eventId_/report'
+      path: '/organizer/events/$eventId/report'
+      fullPath: '/organizer/events/$eventId/report'
+      preLoaderRoute: typeof AuthenticatedOrganizerEventsEventIdReportRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
   }
 }
 
@@ -482,6 +502,7 @@ interface AuthenticatedRouteChildren {
   AuthenticatedPaySimulatedReferenceRoute: typeof AuthenticatedPaySimulatedReferenceRoute
   AuthenticatedOrganizerEventsIndexRoute: typeof AuthenticatedOrganizerEventsIndexRoute
   AuthenticatedOrganizerEventsEventIdCheckInRoute: typeof AuthenticatedOrganizerEventsEventIdCheckInRoute
+  AuthenticatedOrganizerEventsEventIdReportRoute: typeof AuthenticatedOrganizerEventsEventIdReportRoute
 }
 
 const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
@@ -501,6 +522,8 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
     AuthenticatedOrganizerEventsIndexRoute,
   AuthenticatedOrganizerEventsEventIdCheckInRoute:
     AuthenticatedOrganizerEventsEventIdCheckInRoute,
+  AuthenticatedOrganizerEventsEventIdReportRoute:
+    AuthenticatedOrganizerEventsEventIdReportRoute,
 }
 
 const AuthenticatedRouteWithChildren = AuthenticatedRoute._addFileChildren(

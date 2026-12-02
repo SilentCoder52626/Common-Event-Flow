@@ -6,9 +6,11 @@ using EventFlow.Application.Organizers;
 using EventFlow.Application.Payments;
 using EventFlow.Application.Reporting;
 using EventFlow.Application.Ticketing;
+using EventFlow.Domain.Bookings;
 using EventFlow.Domain.Catalog;
 using EventFlow.Domain.Common.Errors;
 using EventFlow.Domain.Organizers;
+using EventFlow.Domain.Payments;
 using EventFlow.Infrastructure.Bookings;
 using EventFlow.Infrastructure.Email;
 using EventFlow.Infrastructure.Inventory;
@@ -154,13 +156,14 @@ public sealed class EventReportTests : IAsyncDisposable
     {
         var w = await EventAsync();
 
-        var report = await Reports.SummaryAsync(w.Owner, w.EventId, None);
+        var report = await Reports.SummaryAsync(w.Owner, w.EventId, ReportFilter.None, None);
 
         report.Bookings.Should().Be(new BookingCounts(Total: 5, Confirmed: 3, PendingPayment: 1, PaymentReview: 0, Cancelled: 1, Expired: 0));
         report.Places.Should().Be(new PlaceCounts(Capacity: 120, Confirmed: 6, Held: 1, Remaining: 113), "places are attendees, not orders");
         report.Money.Should().ContainSingle().Which.Should().Be(new MoneySummary(
             "NPR", BookingValue: 1650m, PaymentsReceived: 1650m, PaymentCount: 2, Refunded: 275m, RefundsInProgress: 0m, Fees: 125m, Net: 1250m));
         report.CheckIns.Should().Be(new CheckInCounts(ValidTickets: 6, CheckedIn: 1, NotYetIn: 5, AttendanceRate: 0.1667m));
+        report.Filtered.Should().BeFalse();
         report.Should().Match<EventSummaryReport>(r => r.Title == "Kathmandu Design Sprint" && r.Status == EventStatus.Published && r.TimeZoneId == "Asia/Kathmandu");
     }
 
@@ -169,7 +172,7 @@ public sealed class EventReportTests : IAsyncDisposable
     {
         var w = await EventAsync();
 
-        var sales = await Reports.SalesAsync(w.Owner, w.EventId, None);
+        var sales = await Reports.SalesAsync(w.Owner, w.EventId, ReportFilter.None, None);
 
         sales.Tickets.Select(t => (t.Name, t.Confirmed, t.Held, t.Remaining, t.SalesValue, t.Bookings)).Should().Equal(
             ("VIP", 3, 1, 16, 1500m, 2),
@@ -187,10 +190,10 @@ public sealed class EventReportTests : IAsyncDisposable
 
         foreach (var who in new[] { w.Stranger, Guid.NewGuid() })
         {
-            var summary = async () => await Reports.SummaryAsync(who, w.EventId, None);
+            var summary = async () => await Reports.SummaryAsync(who, w.EventId, ReportFilter.None, None);
             (await summary.Should().ThrowAsync<DomainException>()).Which.Code.Should().Be(ErrorCodes.ForbiddenEventAccess);
         }
-        var sales = async () => await Reports.SalesAsync(w.Stranger, w.EventId, None);
+        var sales = async () => await Reports.SalesAsync(w.Stranger, w.EventId, ReportFilter.None, None);
         (await sales.Should().ThrowAsync<DomainException>()).Which.Code.Should().Be(ErrorCodes.ForbiddenEventAccess);
     }
 
@@ -201,11 +204,82 @@ public sealed class EventReportTests : IAsyncDisposable
         var owner = (await _host.RegisterAsync("organizer@example.com")).Id;
         var e = await _host.Get<IOrganizerEventService>().CreateDraftAsync(owner, EventDraftTests.Valid(categoryId: Technology), None);
 
-        var report = await Reports.SummaryAsync(owner, e.Id, None);
+        var report = await Reports.SummaryAsync(owner, e.Id, ReportFilter.None, None);
 
         report.Bookings.Should().Be(new BookingCounts(0, 0, 0, 0, 0, 0));
         report.Money.Should().BeEmpty();
         report.CheckIns.Should().Be(new CheckInCounts(0, 0, 0, 0));
-        (await Reports.SalesAsync(owner, e.Id, None)).Daily.Should().BeEmpty();
+        (await Reports.SalesAsync(owner, e.Id, ReportFilter.None, None)).Daily.Should().BeEmpty();
+    }
+
+    // ---- Filters (FR-DASH-07) ---------------------------------------------------------------------
+
+    [Fact]
+    public async Task A_ticket_filter_describes_only_the_bookings_with_that_ticket_but_keeps_capacity_event_wide()
+    {
+        var w = await EventAsync();
+        var vipOnly = new ReportFilter(TicketTypeId: w.Vip);
+
+        var report = await Reports.SummaryAsync(w.Owner, w.EventId, vipOnly, None);
+
+        report.Filtered.Should().BeTrue();
+        report.Bookings.Should().Be(new BookingCounts(Total: 3, Confirmed: 2, PendingPayment: 1, PaymentReview: 0, Cancelled: 0, Expired: 0));
+        report.Places.Should().Be(new PlaceCounts(Capacity: 120, Confirmed: 3, Held: 1, Remaining: 113), "capacity is the whole event's");
+        report.Money.Should().ContainSingle().Which.Should().Be(new MoneySummary(
+            "NPR", BookingValue: 1650m, PaymentsReceived: 1650m, PaymentCount: 2, Refunded: 275m, RefundsInProgress: 0m, Fees: 125m, Net: 1250m));
+        report.CheckIns.Should().Be(new CheckInCounts(ValidTickets: 3, CheckedIn: 0, NotYetIn: 3, AttendanceRate: 0m));
+
+        var sales = await Reports.SalesAsync(w.Owner, w.EventId, vipOnly, None);
+        sales.Tickets.Select(t => (t.Name, t.Confirmed, t.Held, t.Remaining, t.SalesValue, t.Bookings)).Should().Equal(
+            ("VIP", 3, 1, 16, 1500m, 2),
+            ("General", 0, 0, 17, 0m, 0));
+    }
+
+    [Fact]
+    public async Task Dates_are_whole_days_booked_in_the_events_time_zone()
+    {
+        var w = await EventAsync();
+
+        // A was booked at 04:00 UTC on 1 March; the rest at 20:00 UTC, already 2 March in Kathmandu.
+        var first = await Reports.SummaryAsync(w.Owner, w.EventId, new ReportFilter(To: new DateOnly(2027, 3, 1)), None);
+        first.Bookings.Total.Should().Be(1);
+        first.Places.Confirmed.Should().Be(2);
+        first.CheckIns.Should().Be(new CheckInCounts(2, 0, 2, 0m));
+
+        var second = new ReportFilter(From: new DateOnly(2027, 3, 2), To: new DateOnly(2027, 3, 2));
+        (await Reports.SummaryAsync(w.Owner, w.EventId, second, None)).Bookings.Should().Be(new BookingCounts(4, 2, 1, 0, 1, 0));
+        (await Reports.SalesAsync(w.Owner, w.EventId, second, None)).Daily.Should().Equal(
+            new DailySales(new DateOnly(2027, 3, 2), "NPR", Bookings: 2, Places: 4, Value: 550m));
+
+        (await Reports.SummaryAsync(w.Owner, w.EventId, new ReportFilter(From: new DateOnly(2027, 3, 3)), None)).Bookings.Total.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task Booking_and_payment_status_filters_pick_those_bookings()
+    {
+        var w = await EventAsync();
+
+        var cancelled = await Reports.SummaryAsync(w.Owner, w.EventId, new ReportFilter(BookingStatus: BookingStatus.Cancelled), None);
+        cancelled.Bookings.Should().Be(new BookingCounts(1, 0, 0, 0, 1, 0));
+        cancelled.Places.Confirmed.Should().Be(0);
+        cancelled.Money.Should().BeEmpty("a free booking moved no money");
+
+        var refunded = await Reports.SummaryAsync(w.Owner, w.EventId, new ReportFilter(PaymentStatus: PaymentStatus.PartiallyRefunded), None);
+        refunded.Bookings.Total.Should().Be(1);
+        refunded.Money.Should().ContainSingle().Which.Should().Be(new MoneySummary(
+            "NPR", BookingValue: 550m, PaymentsReceived: 550m, PaymentCount: 1, Refunded: 275m, RefundsInProgress: 0m, Fees: 25m, Net: 250m));
+
+        var combined = new ReportFilter(TicketTypeId: w.General, PaymentStatus: PaymentStatus.Succeeded);
+        (await Reports.SummaryAsync(w.Owner, w.EventId, combined, None)).Bookings.Total.Should().Be(0, "free bookings have no payment");
+    }
+
+    [Fact]
+    public async Task A_start_after_the_end_is_refused()
+    {
+        var w = await EventAsync();
+
+        var report = async () => await Reports.SummaryAsync(w.Owner, w.EventId, new ReportFilter(new DateOnly(2027, 3, 5), new DateOnly(2027, 3, 1)), None);
+
+        (await report.Should().ThrowAsync<DomainException>()).Which.Code.Should().Be(ErrorCodes.ValidationFailed);
     }
 }
