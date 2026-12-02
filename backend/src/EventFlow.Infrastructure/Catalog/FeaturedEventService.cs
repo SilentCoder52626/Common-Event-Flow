@@ -93,5 +93,5 @@ public sealed class FeaturedEventService : IFeaturedEventService
         evt.Status,
         EventMappings.Instant(evt.StartsAtUtc, evt.TimeZoneId),
         pick.FeaturedAtUtc,
-        IsListed: evt.Status == EventStatus.Published && evt.PublishedAtUtc is not null && evt.EndsAtUtc > now);
+        IsListed: evt.Status == EventStatus.Published && evt.PublishedAtUtc is not null && evt.Moderation == EventModeration.None && evt.EndsAtUtc > now);
 }

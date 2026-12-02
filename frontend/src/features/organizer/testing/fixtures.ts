@@ -43,6 +43,8 @@ export const draftEvent = (overrides: Partial<OrganizerEvent> = {}): OrganizerEv
     publishedAtUtc: null,
     cancelledAtUtc: null,
     cancellationReason: null,
+    moderation: 'None',
+    moderationReason: null,
     createdAtUtc: '2026-11-26T10:00:00Z',
     updatedAtUtc: null,
     version: 'v1',

@@ -34,14 +34,15 @@ export const noSession = (): ApiError =>
 
 /**
  * Renders the whole app (providers, router, guards) at a URL, as a browser would. The silent
- * sign-in on load is controlled with `signedIn`; other API calls are mocked by each test.
+ * sign-in on load is controlled with `signedIn` (as `user`, default {@link testUser}); other API
+ * calls are mocked by each test.
  */
 export async function renderApp(
     url: string,
-    { signedIn = false }: { signedIn?: boolean } = {},
+    { signedIn = false, user = testUser }: { signedIn?: boolean; user?: AuthUser } = {},
 ): Promise<RenderResult & { router: AppRouterInstance }> {
     if (signedIn) {
-        vi.spyOn(authApi, 'refresh').mockResolvedValue(session());
+        vi.spyOn(authApi, 'refresh').mockResolvedValue(session(user));
     } else {
         vi.spyOn(authApi, 'refresh').mockRejectedValue(noSession());
     }

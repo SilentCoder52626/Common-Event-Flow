@@ -70,7 +70,7 @@ public static class Bookability
         {
             return EventBookingState.Ended;
         }
-        if (evt.Status != EventStatus.Published)
+        if (evt.Status != EventStatus.Published || evt.IsSuspended)
         {
             return EventBookingState.NotPublished;
         }

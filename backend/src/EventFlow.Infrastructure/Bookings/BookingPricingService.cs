@@ -29,9 +29,11 @@ public sealed class BookingPricingService : IBookingPricingService
     {
         ArgumentNullException.ThrowIfNull(lines);
 
-        // Only published events can be booked; others answer like unknown ids.
+        // Only published events can be booked, and not while suspended; others answer like unknown ids.
         var evt = await _db.Events.AsNoTracking()
-            .SingleOrDefaultAsync(e => e.Id == eventId && e.Status == EventStatus.Published && e.PublishedAtUtc != null, cancellationToken)
+            .SingleOrDefaultAsync(
+                e => e.Id == eventId && e.Status == EventStatus.Published && e.PublishedAtUtc != null && e.Moderation != EventModeration.Suspended,
+                cancellationToken)
             ?? throw new DomainException(ErrorCodes.NotFound, "Event not found.", ErrorType.NotFound);
 
         var ticketIds = lines.Where(l => l.TicketTypeId is not null).Select(l => l.TicketTypeId!.Value).Distinct().ToList();

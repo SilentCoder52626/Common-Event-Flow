@@ -77,6 +77,19 @@ public sealed class Event : AuditableEntity, IConcurrencyStamped
     public const int CancellationReasonMinLength = 10;
     public const int CancellationReasonMaxLength = 500;
 
+    /// <summary>An administrator's hold on the event (FR-ADM-03); see <see cref="EventModeration"/>.</summary>
+    public EventModeration Moderation { get; private set; }
+
+    /// <summary>Why it is hidden or suspended; shown to the organizer. Null when not moderated.</summary>
+    public string? ModerationReason { get; private set; }
+
+    public DateTimeOffset? ModeratedAtUtc { get; private set; }
+
+    public const int ModerationReasonMaxLength = AdminReason.MaxLength;
+
+    /// <summary>Whether visitors can see the event at all (a suspended one is gone from the public site).</summary>
+    public bool IsSuspended => Moderation == EventModeration.Suspended;
+
     /// <summary>Physical/hybrid events: where it happens (public).</summary>
     public EventVenue? Venue { get; private set; }
 
@@ -255,6 +268,10 @@ public sealed class Event : AuditableEntity, IConcurrencyStamped
         {
             blockers.Add("Create your organizer profile first; it is shown on the public event page.");
         }
+        if (IsSuspended)
+        {
+            blockers.Add($"An administrator suspended this event: {ModerationReason}");
+        }
         if (!context.CategoryIsActive)
         {
             blockers.Add("The category is no longer available. Choose another category.");
@@ -317,6 +334,37 @@ public sealed class Event : AuditableEntity, IConcurrencyStamped
         Status = EventStatus.Cancelled;
         CancelledAtUtc = now;
         CancellationReason = clean;
+    }
+
+    /// <summary>
+    /// Hides, suspends or restores the event (FR-ADM-03). The reason is required every time: it is
+    /// audited, and for a hold it is shown to the organizer.
+    /// </summary>
+    public void Moderate(EventModeration state, string? reason, DateTimeOffset now)
+    {
+        if (!Enum.IsDefined(state))
+        {
+            throw new ArgumentOutOfRangeException(nameof(state), state, "Unknown moderation state.");
+        }
+        var clean = AdminReason.Require(reason);
+        if (state == Moderation)
+        {
+            throw new DomainException(
+                ErrorCodes.InvalidStatusTransition,
+                state == EventModeration.None ? "The event is not hidden or suspended." : $"The event is already {state.ToString().ToLowerInvariant()}.",
+                ErrorType.Conflict);
+        }
+        if (state != EventModeration.None && !HasBeenPublished)
+        {
+            throw new DomainException(
+                ErrorCodes.InvalidStatusTransition,
+                "This event has never been public, so there is nothing to hide or suspend.",
+                ErrorType.Conflict);
+        }
+
+        Moderation = state;
+        ModerationReason = state == EventModeration.None ? null : clean;
+        ModeratedAtUtc = now;
     }
 
     /// <summary>Marks a finished event as completed. Only possible once it has ended.</summary>

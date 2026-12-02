@@ -1,3 +1,4 @@
+using EventFlow.Application.Admin;
 using EventFlow.Application.Bookings;
 using EventFlow.Application.Catalog;
 using EventFlow.Application.Common;
@@ -10,6 +11,7 @@ using EventFlow.Application.Organizers;
 using EventFlow.Application.Payments;
 using EventFlow.Application.Reporting;
 using EventFlow.Application.Ticketing;
+using EventFlow.Infrastructure.Admin;
 using EventFlow.Infrastructure.Authorization;
 using EventFlow.Infrastructure.Bookings;
 using EventFlow.Infrastructure.Catalog;
@@ -140,6 +142,8 @@ public static class DependencyInjection
         services.TryAddScoped<IDiscountPolicy, NoDiscounts>();
         services.AddScoped<IBookingPricingService, BookingPricingService>();
         services.AddScoped<IFeaturedEventService, FeaturedEventService>();
+        services.AddScoped<IAdminUserService, AdminUserService>();
+        services.AddScoped<IAdminEventService, AdminEventService>();
 
         // Resource-based event authorization (PRD §4.6).
         services.AddAuthorizationCore();

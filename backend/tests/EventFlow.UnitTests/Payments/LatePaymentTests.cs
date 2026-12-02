@@ -187,7 +187,7 @@ public sealed class LatePaymentTests : IAsyncDisposable
         _host.Clock.Now = new DateTimeOffset(2027, 3, 20, 13, 0, 0, TimeSpan.Zero); // during the event
 
         (await s.Payments.VerifyMineAsync(_attendee, payment.Id, None)).Status.Should().Be(PaymentStatus.Refunded);
-        (await BookingAsync(booking.Id)).CancellationReason.Should().Contain("started, ended or was cancelled");
+        (await BookingAsync(booking.Id)).CancellationReason.Should().Contain("started, ended, was cancelled or is suspended");
         (await TicketAsync()).Should().Be(new InventoryCounts(20, 0, 0));
     }
 

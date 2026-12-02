@@ -77,6 +77,8 @@ public sealed record OrganizerEventView(
     DateTimeOffset? PublishedAtUtc,
     DateTimeOffset? CancelledAtUtc,
     string? CancellationReason,
+    EventModeration Moderation,
+    string? ModerationReason,
     DateTimeOffset CreatedAtUtc,
     DateTimeOffset? UpdatedAtUtc,
     string Version);

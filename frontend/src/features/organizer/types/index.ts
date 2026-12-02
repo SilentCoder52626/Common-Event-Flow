@@ -1,6 +1,8 @@
 import type { AttendeeDetailsMode, AttendeeQuestion, QuestionType } from '~features/bookings/types';
 /** Mirrors the backend enums, which travel as their names (JsonStringEnumConverter). */
 export type EventStatus = 'Draft' | 'Published' | 'Unpublished' | 'Cancelled' | 'Completed';
+/** Hidden: out of search and listings, still bookable by link. Suspended: off the public site, not bookable. */
+export type EventModeration = 'None' | 'Hidden' | 'Suspended';
 export type EventFormat =
     | 'Conference'
     | 'Workshop'
@@ -83,6 +85,9 @@ export interface OrganizerEvent {
     publishedAtUtc: string | null;
     cancelledAtUtc: string | null;
     cancellationReason: string | null;
+    /** An administrator's hold (FR-ADM-03), with the reason they gave. */
+    moderation: EventModeration;
+    moderationReason: string | null;
     createdAtUtc: string;
     updatedAtUtc: string | null;
     /** Send back with edits; a stale one gets 409 STALE_VERSION. */

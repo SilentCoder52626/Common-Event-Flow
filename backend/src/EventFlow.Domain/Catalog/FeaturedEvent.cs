@@ -19,7 +19,7 @@ public sealed class FeaturedEvent
 
     public Guid FeaturedByUserId { get; private set; }
 
-    /// <summary>Only a published event that has not ended can be featured.</summary>
+    /// <summary>Only a published, unmoderated event that has not ended can be featured.</summary>
     public static FeaturedEvent Create(Event evt, Guid adminUserId, DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(evt);
@@ -28,6 +28,11 @@ public sealed class FeaturedEvent
         {
             throw new DomainException(
                 ErrorCodes.EventNotFeaturable, "Only published events can be featured.", ErrorType.Conflict);
+        }
+        if (evt.Moderation != EventModeration.None)
+        {
+            throw new DomainException(
+                ErrorCodes.EventNotFeaturable, "An administrator has hidden or suspended this event.", ErrorType.Conflict);
         }
         if (evt.EndsAtUtc <= now)
         {

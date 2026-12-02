@@ -3,6 +3,7 @@ import RadioButtonUnchecked from '@mui/icons-material/RadioButtonUnchecked';
 import { Box, List, ListItem, ListItemIcon, ListItemText } from '@mui/material';
 import React from 'react';
 import { passwordRules } from '../helpers/passwordPolicy';
+import { visuallyHidden } from '@/lib/a11y';
 
 /**
  * Live password requirements. Each rule shows an icon *and* text ("met"/"not met" for screen
@@ -45,14 +46,5 @@ export const PasswordChecklist: React.FC<{ password: string; id?: string }> = ({
         })}
     </List>
 );
-
-const visuallyHidden = {
-    position: 'absolute',
-    width: 1,
-    height: 1,
-    overflow: 'hidden',
-    clip: 'rect(0 0 0 0)',
-    whiteSpace: 'nowrap',
-} as const;
 
 export default PasswordChecklist;

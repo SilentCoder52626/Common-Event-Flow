@@ -32,10 +32,10 @@ public static class EventSearchQuery
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(c);
 
-        // Published and not yet over (or overlapping the requested range).
+        // Published, not held back by an administrator, and not yet over (or overlapping the requested range).
         var from = c.From ?? now;
         var events = db.Events.AsNoTracking()
-            .Where(e => e.Status == EventStatus.Published && e.PublishedAtUtc != null && e.EndsAtUtc > from);
+            .Where(e => e.Status == EventStatus.Published && e.PublishedAtUtc != null && e.Moderation == EventModeration.None && e.EndsAtUtc > from);
         if (c.To is { } to)
         {
             events = events.Where(e => e.StartsAtUtc < to);
@@ -97,6 +97,7 @@ public static class EventSearchQuery
         var events = db.Events.AsNoTracking()
             .Where(e => (e.Status == EventStatus.Published || e.Status == EventStatus.Completed)
                 && e.PublishedAtUtc != null
+                && e.Moderation == EventModeration.None
                 && e.EndsAtUtc <= now
                 && db.OrganizerProfiles.Any(p => p.Id == organizerId && p.UserId == e.OrganizerUserId));
 
@@ -108,7 +109,8 @@ public static class EventSearchQuery
     {
         ArgumentNullException.ThrowIfNull(db);
 
-        var published = db.Events.AsNoTracking().Where(e => e.Status == EventStatus.Published && e.PublishedAtUtc != null);
+        var published = db.Events.AsNoTracking()
+            .Where(e => e.Status == EventStatus.Published && e.PublishedAtUtc != null && e.Moderation == EventModeration.None);
         var ordered = listing switch
         {
             EventListing.Featured => published

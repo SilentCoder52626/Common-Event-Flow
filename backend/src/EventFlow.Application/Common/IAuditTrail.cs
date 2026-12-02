@@ -43,6 +43,9 @@ public static class AuditActions
     public const string SlotDeleted = "slot.deleted";
     public const string CategoryCreated = "category.created";
     public const string CategoryUpdated = "category.updated";
+    public const string EventModerated = "event.moderated";
+    public const string UserSuspended = "user.suspended";
+    public const string UserReinstated = "user.reinstated";
     public const string RoleGranted = "role.granted";
     public const string RoleRevoked = "role.revoked";
 }

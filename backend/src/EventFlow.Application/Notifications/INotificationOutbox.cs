@@ -51,4 +51,5 @@ public static class NotificationTypes
     public const string RefundCompleted = "payment.refund_completed";
     public const string EventCancelled = "event.cancelled";
     public const string EventChanged = "event.changed";
+    public const string EventModerated = "organizer.event_moderated";
 }

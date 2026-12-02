@@ -478,6 +478,18 @@ namespace EventFlow.Infrastructure.Persistence.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");
 
+                    b.Property<DateTimeOffset?>("ModeratedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Moderation")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("ModerationReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
                     b.Property<Guid>("OrganizerUserId")
                         .HasColumnType("uniqueidentifier");
 

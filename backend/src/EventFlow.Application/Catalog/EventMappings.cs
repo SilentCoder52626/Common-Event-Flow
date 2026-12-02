@@ -40,6 +40,8 @@ public static class EventMappings
         e.PublishedAtUtc,
         e.CancelledAtUtc,
         e.CancellationReason,
+        e.Moderation,
+        e.ModerationReason,
         e.CreatedAtUtc,
         e.UpdatedAtUtc,
         e.ConcurrencyStamp.ToString("N"));

@@ -5,6 +5,7 @@ import CheckCircleOutlined from '@mui/icons-material/CheckCircleOutlined';
 import ErrorOutlineOutlined from '@mui/icons-material/ErrorOutlineOutlined';
 import {
     Alert,
+    AlertTitle,
     Button,
     Card,
     CardContent,
@@ -47,6 +48,25 @@ import { TicketsTab } from './TicketsTab';
 
 const isFinal = (event: OrganizerEvent): boolean =>
     event.status === 'Cancelled' || event.status === 'Completed';
+
+/** An administrator's hold on the event, and their reason (FR-ADM-03). Nothing when there is none. */
+const ModerationNotice: React.FC<{ event: OrganizerEvent }> = ({ event }) => {
+    if (event.moderation === 'None') return null;
+    const suspended = event.moderation === 'Suspended';
+    return (
+        <Alert severity={suspended ? 'error' : 'warning'} role='status'>
+            <AlertTitle>
+                {suspended
+                    ? 'Suspended by an administrator'
+                    : 'Hidden from search by an administrator'}
+            </AlertTitle>
+            {suspended
+                ? 'The event is off the public site and cannot be booked, and it cannot be published again until the suspension is lifted. Tickets already issued stay valid.'
+                : 'The event is left out of search and listings. People with its link can still see and book it.'}
+            {event.moderationReason ? ` Reason: ${event.moderationReason}` : null}
+        </Alert>
+    );
+};
 
 /** Where the event stands: what blocks publishing, or what its current status means. */
 const StatusPanel: React.FC<{ event: OrganizerEvent }> = ({ event }) => {
@@ -211,6 +231,7 @@ const Workspace: React.FC<{ eventId: string; tab: WorkspaceTab }> = ({ eventId, 
                 )}
             </Stack>
 
+            <ModerationNotice event={event} />
             <StatusPanel event={event} />
             <EventStatusActions event={event} />
 

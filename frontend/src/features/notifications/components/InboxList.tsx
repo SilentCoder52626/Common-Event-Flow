@@ -2,6 +2,7 @@ import { Box, ListItemButton, Typography } from '@mui/material';
 import React from 'react';
 import { relativeTime } from '../helpers/relativeTime';
 import type { InboxItem } from '../types';
+import { visuallyHidden } from '@/lib/a11y';
 
 interface InboxListProps {
     items: InboxItem[];
@@ -74,14 +75,5 @@ export const InboxList: React.FC<InboxListProps> = ({ items, onOpen, nowMs, comp
         })}
     </Box>
 );
-
-const visuallyHidden = {
-    position: 'absolute',
-    width: 1,
-    height: 1,
-    overflow: 'hidden',
-    clip: 'rect(0 0 0 0)',
-    whiteSpace: 'nowrap',
-} as const;
 
 export default InboxList;

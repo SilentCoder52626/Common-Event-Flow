@@ -1,3 +1,4 @@
+using EventFlow.Application.Admin;
 using EventFlow.Application.Common.Email;
 using EventFlow.Application.Notifications;
 using EventFlow.Domain.Bookings;
@@ -216,15 +217,22 @@ public sealed class BookingNotifications
 
     /// <summary>The event was cancelled (FR-NTF-04): one email per person holding bookings.</summary>
     public Task EventCancelledAsync(Event evt, CancellationToken cancellationToken) =>
+        EventCancelledAsync(evt, byPlatform: false, cancellationToken);
+
+    /// <summary>
+    /// The event was cancelled, by its organizer or, with <paramref name="byPlatform"/>, removed by an
+    /// administrator (FR-ADM-03): one email per person holding bookings.
+    /// </summary>
+    public Task EventCancelledAsync(Event evt, bool byPlatform, CancellationToken cancellationToken) =>
         SafelyAsync(NotificationTypes.EventCancelled, evt.Id, async () =>
         {
-            var organizer = await OrganizerNameAsync(evt, cancellationToken);
+            var by = byPlatform ? "The CommonEventFlow team" : await OrganizerNameAsync(evt, cancellationToken);
             foreach (var (person, numbers) in await HoldersAsync(evt.Id, cancellationToken))
             {
-                var paragraphs = new List<string> { $"{organizer} has cancelled {evt.Title}, which was due on {EmailText.When(evt.StartsAtUtc, evt.EndsAtUtc, evt.TimeZoneId)}." };
+                var paragraphs = new List<string> { $"{by} has cancelled {evt.Title}, which was due on {EmailText.When(evt.StartsAtUtc, evt.EndsAtUtc, evt.TimeZoneId)}." };
                 if (!string.IsNullOrWhiteSpace(evt.CancellationReason))
                 {
-                    paragraphs.Add($"Their message: {evt.CancellationReason}");
+                    paragraphs.Add(byPlatform ? $"The reason: {evt.CancellationReason}" : $"Their message: {evt.CancellationReason}");
                 }
                 paragraphs.Add("Your tickets no longer admit anyone. If you paid, the refund follows in a separate email.");
                 Queue(person, NotificationTypes.EventCancelled, new EmailContent(
@@ -250,6 +258,32 @@ public sealed class BookingNotifications
                     ],
                     "Your tickets stay valid. If you can no longer come, you can cancel from your booking, as the event's policy allows."));
             }
+        });
+
+    // ---- Moderation (to the organizer) ----------------------------------------------------------------
+
+    /// <summary>An administrator hid, suspended, restored or removed the organizer's event (FR-ADM-03).</summary>
+    public Task EventModeratedAsync(Event evt, ModerationAction action, string reason, CancellationToken cancellationToken) =>
+        SafelyAsync(NotificationTypes.EventModerated, evt.Id, async () =>
+        {
+            var organizer = await _db.Users.AsNoTracking().Where(u => u.Id == evt.OrganizerUserId)
+                .Select(u => new Person(u.Id, u.Name, u.Email!)).SingleAsync(cancellationToken);
+            var (subject, what) = action switch
+            {
+                ModerationAction.Hide => ($"Hidden from search: {evt.Title}",
+                    $"An administrator has hidden {evt.Title} from search and listings. People with the link can still see and book it."),
+                ModerationAction.Suspend => ($"Suspended: {evt.Title}",
+                    $"An administrator has suspended {evt.Title}. It is off the public site and cannot be booked until the suspension is lifted. Tickets already issued stay valid."),
+                ModerationAction.Restore => ($"Back to normal: {evt.Title}",
+                    $"An administrator has lifted the hold on {evt.Title}. It is shown again as you left it."),
+                ModerationAction.Remove => ($"Cancelled by an administrator: {evt.Title}",
+                    $"An administrator has cancelled {evt.Title}. Everyone holding a booking has been told, and paid bookings are refunded in full."),
+                _ => throw new ArgumentOutOfRangeException(nameof(action), action, "Unknown moderation action."),
+            };
+            Queue(organizer, NotificationTypes.EventModerated, new EmailContent(
+                subject, [what], new EmailAction("Open the event", OrganizerEventLink(evt.Id)),
+                [new EmailDetail("Reason", reason)],
+                "If you think this was a mistake, contact the CommonEventFlow team."));
         });
 
     // ---- Helpers -------------------------------------------------------------------------------------

@@ -48,7 +48,7 @@ public sealed class EventDiscoveryService : IEventDiscoveryService
 
     public async Task<PublicAttendeeFormView> GetAttendeeFormAsync(Guid eventId, CancellationToken cancellationToken)
     {
-        if (!await _db.Events.AnyAsync(e => e.Id == eventId && e.Status == EventStatus.Published && e.PublishedAtUtc != null, cancellationToken))
+        if (!await _db.Events.AnyAsync(e => e.Id == eventId && e.Status == EventStatus.Published && e.PublishedAtUtc != null && e.Moderation != EventModeration.Suspended, cancellationToken))
         {
             throw NotFound("Event not found.");
         }
@@ -72,9 +72,11 @@ public sealed class EventDiscoveryService : IEventDiscoveryService
 
     private async Task<PublicEventView> LoadPageAsync(string key, CancellationToken cancellationToken)
     {
-        // Drafts and unpublished events answer exactly like unknown slugs, so their existence does not leak.
+        // Drafts, unpublished and suspended events answer exactly like unknown slugs, so their existence does not leak.
         var evt = await _db.Events.AsNoTracking()
-            .SingleOrDefaultAsync(e => e.Slug == key && PublicPageStatuses.Contains(e.Status) && e.PublishedAtUtc != null, cancellationToken)
+            .SingleOrDefaultAsync(
+                e => e.Slug == key && PublicPageStatuses.Contains(e.Status) && e.PublishedAtUtc != null && e.Moderation != EventModeration.Suspended,
+                cancellationToken)
             ?? throw NotFound("Event not found.");
 
         var category = await _db.EventCategories.AsNoTracking().SingleAsync(c => c.Id == evt.CategoryId, cancellationToken);

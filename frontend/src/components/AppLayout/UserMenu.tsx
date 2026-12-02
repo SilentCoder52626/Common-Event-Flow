@@ -1,3 +1,4 @@
+import AdminPanelSettingsOutlined from '@mui/icons-material/AdminPanelSettingsOutlined';
 import AccountCircleOutlined from '@mui/icons-material/AccountCircleOutlined';
 import ConfirmationNumberOutlined from '@mui/icons-material/ConfirmationNumberOutlined';
 import QrCode2Outlined from '@mui/icons-material/QrCode2Outlined';
@@ -18,6 +19,7 @@ import Logout from '@mui/icons-material/Logout';
 import { Link, useNavigate } from '@tanstack/react-router';
 import React, { useState } from 'react';
 import { useAuth } from '@/hooks/useAuth';
+import { isAdmin } from '~features/admin/helpers/roles';
 
 const initials = (name: string): string =>
     name
@@ -112,6 +114,14 @@ export const UserMenu: React.FC = () => {
                     </ListItemIcon>
                     Your account
                 </MenuItem>
+                {isAdmin(user) ? (
+                    <MenuItem component={Link} to='/admin/categories' onClick={close}>
+                        <ListItemIcon>
+                            <AdminPanelSettingsOutlined fontSize='small' />
+                        </ListItemIcon>
+                        Administration
+                    </MenuItem>
+                ) : null}
                 <MenuItem onClick={() => void signOut()}>
                     <ListItemIcon>
                         <Logout fontSize='small' />

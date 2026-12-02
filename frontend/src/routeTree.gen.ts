@@ -17,10 +17,13 @@ import { Route as RegisterRouteImport } from './routes/register'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as VerifyEmailRouteImport } from './routes/verify-email'
 import { Route as AuthenticatedAccountRouteImport } from './routes/_authenticated/account'
+import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
 import { Route as AuthenticatedNotificationsRouteImport } from './routes/_authenticated/notifications'
 import { Route as EventsIndexRouteImport } from './routes/events/index'
 import { Route as EventsSlugRouteImport } from './routes/events/$slug'
 import { Route as OrganizersOrganizerIdRouteImport } from './routes/organizers/$organizerId'
+import { Route as AuthenticatedAdminIndexRouteImport } from './routes/_authenticated/admin/index'
+import { Route as AuthenticatedAdminCategoriesRouteImport } from './routes/_authenticated/admin/categories'
 import { Route as AuthenticatedBookingsIndexRouteImport } from './routes/_authenticated/bookings/index'
 import { Route as AuthenticatedBookingsBookingIdRouteImport } from './routes/_authenticated/bookings/$bookingId'
 import { Route as AuthenticatedCheckoutSlugRouteImport } from './routes/_authenticated/checkout/$slug'
@@ -72,6 +75,11 @@ const AuthenticatedAccountRoute = AuthenticatedAccountRouteImport.update({
   path: '/account',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
+const AuthenticatedAdminRoute = AuthenticatedAdminRouteImport.update({
+  id: '/admin',
+  path: '/admin',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
 const AuthenticatedNotificationsRoute =
   AuthenticatedNotificationsRouteImport.update({
     id: '/notifications',
@@ -93,6 +101,17 @@ const OrganizersOrganizerIdRoute = OrganizersOrganizerIdRouteImport.update({
   path: '/organizers/$organizerId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthenticatedAdminIndexRoute = AuthenticatedAdminIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AuthenticatedAdminRoute,
+} as any)
+const AuthenticatedAdminCategoriesRoute =
+  AuthenticatedAdminCategoriesRouteImport.update({
+    id: '/categories',
+    path: '/categories',
+    getParentRoute: () => AuthenticatedAdminRoute,
+  } as any)
 const AuthenticatedBookingsIndexRoute =
   AuthenticatedBookingsIndexRouteImport.update({
     id: '/bookings/',
@@ -168,13 +187,16 @@ export interface FileRoutesByFullPath {
   '/reset-password': typeof ResetPasswordRoute
   '/verify-email': typeof VerifyEmailRoute
   '/account': typeof AuthenticatedAccountRoute
+  '/admin': typeof AuthenticatedAdminRouteWithChildren
   '/notifications': typeof AuthenticatedNotificationsRoute
   '/events/$slug': typeof EventsSlugRoute
   '/organizers/$organizerId': typeof OrganizersOrganizerIdRoute
   '/events/': typeof EventsIndexRoute
+  '/admin/categories': typeof AuthenticatedAdminCategoriesRoute
   '/bookings/$bookingId': typeof AuthenticatedBookingsBookingIdRoute
   '/checkout/$slug': typeof AuthenticatedCheckoutSlugRoute
   '/tickets/$code': typeof AuthenticatedTicketsCodeRoute
+  '/admin/': typeof AuthenticatedAdminIndexRoute
   '/bookings/': typeof AuthenticatedBookingsIndexRoute
   '/tickets/': typeof AuthenticatedTicketsIndexRoute
   '/organizer/events/$eventId': typeof AuthenticatedOrganizerEventsEventIdRoute
@@ -196,9 +218,11 @@ export interface FileRoutesByTo {
   '/events/$slug': typeof EventsSlugRoute
   '/organizers/$organizerId': typeof OrganizersOrganizerIdRoute
   '/events': typeof EventsIndexRoute
+  '/admin/categories': typeof AuthenticatedAdminCategoriesRoute
   '/bookings/$bookingId': typeof AuthenticatedBookingsBookingIdRoute
   '/checkout/$slug': typeof AuthenticatedCheckoutSlugRoute
   '/tickets/$code': typeof AuthenticatedTicketsCodeRoute
+  '/admin': typeof AuthenticatedAdminIndexRoute
   '/bookings': typeof AuthenticatedBookingsIndexRoute
   '/tickets': typeof AuthenticatedTicketsIndexRoute
   '/organizer/events/$eventId': typeof AuthenticatedOrganizerEventsEventIdRoute
@@ -218,13 +242,16 @@ export interface FileRoutesById {
   '/reset-password': typeof ResetPasswordRoute
   '/verify-email': typeof VerifyEmailRoute
   '/_authenticated/account': typeof AuthenticatedAccountRoute
+  '/_authenticated/admin': typeof AuthenticatedAdminRouteWithChildren
   '/_authenticated/notifications': typeof AuthenticatedNotificationsRoute
   '/events/$slug': typeof EventsSlugRoute
   '/organizers/$organizerId': typeof OrganizersOrganizerIdRoute
   '/events/': typeof EventsIndexRoute
+  '/_authenticated/admin/categories': typeof AuthenticatedAdminCategoriesRoute
   '/_authenticated/bookings/$bookingId': typeof AuthenticatedBookingsBookingIdRoute
   '/_authenticated/checkout/$slug': typeof AuthenticatedCheckoutSlugRoute
   '/_authenticated/tickets/$code': typeof AuthenticatedTicketsCodeRoute
+  '/_authenticated/admin/': typeof AuthenticatedAdminIndexRoute
   '/_authenticated/bookings/': typeof AuthenticatedBookingsIndexRoute
   '/_authenticated/tickets/': typeof AuthenticatedTicketsIndexRoute
   '/_authenticated/organizer/events/$eventId': typeof AuthenticatedOrganizerEventsEventIdRoute
@@ -244,13 +271,16 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/verify-email'
     | '/account'
+    | '/admin'
     | '/notifications'
     | '/events/$slug'
     | '/organizers/$organizerId'
     | '/events/'
+    | '/admin/categories'
     | '/bookings/$bookingId'
     | '/checkout/$slug'
     | '/tickets/$code'
+    | '/admin/'
     | '/bookings/'
     | '/tickets/'
     | '/organizer/events/$eventId'
@@ -272,9 +302,11 @@ export interface FileRouteTypes {
     | '/events/$slug'
     | '/organizers/$organizerId'
     | '/events'
+    | '/admin/categories'
     | '/bookings/$bookingId'
     | '/checkout/$slug'
     | '/tickets/$code'
+    | '/admin'
     | '/bookings'
     | '/tickets'
     | '/organizer/events/$eventId'
@@ -293,13 +325,16 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/verify-email'
     | '/_authenticated/account'
+    | '/_authenticated/admin'
     | '/_authenticated/notifications'
     | '/events/$slug'
     | '/organizers/$organizerId'
     | '/events/'
+    | '/_authenticated/admin/categories'
     | '/_authenticated/bookings/$bookingId'
     | '/_authenticated/checkout/$slug'
     | '/_authenticated/tickets/$code'
+    | '/_authenticated/admin/'
     | '/_authenticated/bookings/'
     | '/_authenticated/tickets/'
     | '/_authenticated/organizer/events/$eventId'
@@ -381,6 +416,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAccountRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/admin': {
+      id: '/_authenticated/admin'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof AuthenticatedAdminRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
     '/_authenticated/notifications': {
       id: '/_authenticated/notifications'
       path: '/notifications'
@@ -408,6 +450,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/organizers/$organizerId'
       preLoaderRoute: typeof OrganizersOrganizerIdRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated/admin/': {
+      id: '/_authenticated/admin/'
+      path: '/'
+      fullPath: '/admin/'
+      preLoaderRoute: typeof AuthenticatedAdminIndexRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
+    }
+    '/_authenticated/admin/categories': {
+      id: '/_authenticated/admin/categories'
+      path: '/categories'
+      fullPath: '/admin/categories'
+      preLoaderRoute: typeof AuthenticatedAdminCategoriesRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
     }
     '/_authenticated/bookings/': {
       id: '/_authenticated/bookings/'
@@ -489,8 +545,22 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface AuthenticatedAdminRouteChildren {
+  AuthenticatedAdminCategoriesRoute: typeof AuthenticatedAdminCategoriesRoute
+  AuthenticatedAdminIndexRoute: typeof AuthenticatedAdminIndexRoute
+}
+
+const AuthenticatedAdminRouteChildren: AuthenticatedAdminRouteChildren = {
+  AuthenticatedAdminCategoriesRoute: AuthenticatedAdminCategoriesRoute,
+  AuthenticatedAdminIndexRoute: AuthenticatedAdminIndexRoute,
+}
+
+const AuthenticatedAdminRouteWithChildren =
+  AuthenticatedAdminRoute._addFileChildren(AuthenticatedAdminRouteChildren)
+
 interface AuthenticatedRouteChildren {
   AuthenticatedAccountRoute: typeof AuthenticatedAccountRoute
+  AuthenticatedAdminRoute: typeof AuthenticatedAdminRouteWithChildren
   AuthenticatedNotificationsRoute: typeof AuthenticatedNotificationsRoute
   AuthenticatedBookingsBookingIdRoute: typeof AuthenticatedBookingsBookingIdRoute
   AuthenticatedCheckoutSlugRoute: typeof AuthenticatedCheckoutSlugRoute
@@ -507,6 +577,7 @@ interface AuthenticatedRouteChildren {
 
 const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedAccountRoute: AuthenticatedAccountRoute,
+  AuthenticatedAdminRoute: AuthenticatedAdminRouteWithChildren,
   AuthenticatedNotificationsRoute: AuthenticatedNotificationsRoute,
   AuthenticatedBookingsBookingIdRoute: AuthenticatedBookingsBookingIdRoute,
   AuthenticatedCheckoutSlugRoute: AuthenticatedCheckoutSlugRoute,

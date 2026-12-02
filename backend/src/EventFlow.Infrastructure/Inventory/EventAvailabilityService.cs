@@ -23,9 +23,11 @@ public sealed class EventAvailabilityService : IEventAvailabilityService
 
     public async Task<EventAvailabilityView> GetAsync(Guid eventId, CancellationToken cancellationToken)
     {
-        // Drafts and unpublished events answer exactly like unknown ids, so their existence does not leak.
+        // Drafts, unpublished and suspended events answer exactly like unknown ids, so their existence does not leak.
         var evt = await _db.Events.AsNoTracking()
-            .SingleOrDefaultAsync(e => e.Id == eventId && PublicStatuses.Contains(e.Status) && e.PublishedAtUtc != null, cancellationToken)
+            .SingleOrDefaultAsync(
+                e => e.Id == eventId && PublicStatuses.Contains(e.Status) && e.PublishedAtUtc != null && e.Moderation != EventModeration.Suspended,
+                cancellationToken)
             ?? throw new DomainException(ErrorCodes.NotFound, "Event not found.", ErrorType.NotFound);
         var tickets = await _db.TicketTypes.AsNoTracking()
             .Where(t => t.EventId == eventId && t.Status != TicketStatus.Hidden && t.Status != TicketStatus.Inactive)

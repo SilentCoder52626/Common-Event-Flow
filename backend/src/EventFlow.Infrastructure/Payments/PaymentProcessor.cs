@@ -161,9 +161,9 @@ public sealed class PaymentProcessor : IPaymentProcessor
                 // Late payment (FR-PAY-11): honour it only if the event is still ahead and the places are
                 // still free (checked atomically below); otherwise refund it.
                 var evt = await _db.Events.AsNoTracking().SingleAsync(e => e.Id == booking.EventId, ct);
-                if (evt.Status != EventStatus.Published || now >= evt.StartsAtUtc)
+                if (evt.Status != EventStatus.Published || evt.IsSuspended || now >= evt.StartsAtUtc)
                 {
-                    throw new CannotHonour("the event has started, ended or was cancelled.");
+                    throw new CannotHonour("the event has started, ended, was cancelled or is suspended.");
                 }
                 // Take the places first: nothing about the booking changes unless they are secured.
                 try

@@ -140,6 +140,8 @@ public sealed record OrganizerEventResponse(
     DateTimeOffset? PublishedAtUtc,
     DateTimeOffset? CancelledAtUtc,
     string? CancellationReason,
+    EventModeration Moderation,
+    string? ModerationReason,
     DateTimeOffset CreatedAtUtc,
     DateTimeOffset? UpdatedAtUtc,
     string Version)
@@ -156,7 +158,7 @@ public sealed record OrganizerEventResponse(
         MediaResponse.FromOptional(v.CoverImage),
         v.Gallery.Select(MediaResponse.From).ToList(),
         EventPolicyResponse.FromOptional(v.Policy),
-        v.MissingForPublish, v.NextStatuses, v.PublishedAtUtc, v.CancelledAtUtc, v.CancellationReason,
+        v.MissingForPublish, v.NextStatuses, v.PublishedAtUtc, v.CancelledAtUtc, v.CancellationReason, v.Moderation, v.ModerationReason,
         v.CreatedAtUtc, v.UpdatedAtUtc, v.Version);
 }
 
