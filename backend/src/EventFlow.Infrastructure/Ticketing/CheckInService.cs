@@ -1,6 +1,7 @@
 using EventFlow.Application.Catalog;
 using EventFlow.Application.Common;
 using EventFlow.Application.Ticketing;
+using EventFlow.Domain.Bookings;
 using EventFlow.Domain.Common.Errors;
 using EventFlow.Domain.Payments;
 using EventFlow.Domain.Ticketing;
@@ -144,7 +145,7 @@ public sealed class CheckInService : ICheckInService
         }
 
         var code = IssuedTicket.NormalizeCode(text);
-        var bookingNumber = BookingNumber(text);
+        var bookingNumber = Booking.NormalizeNumber(text);
         var rows = await (from t in _db.IssuedTickets.AsNoTracking()
                           join b in _db.Bookings on t.BookingId equals b.Id
                           join a in _db.Attendees on t.AttendeeId equals a.Id
@@ -170,15 +171,6 @@ public sealed class CheckInService : ICheckInService
             .ToListAsync(cancellationToken);
         return rows.Select(r => new CheckInCandidate(
             r.Id, r.PublicCode, r.FullName, r.Email, r.DescriptionSnapshot, r.PublicBookingNumber, r.Status, r.CheckedInAt)).ToList();
-    }
-
-    /// <summary>"ef 7k3m 9qx2" → "EF-7K3M-9QX2"; null if it cannot be a booking number.</summary>
-    private static string? BookingNumber(string text)
-    {
-        var chars = text.Where(char.IsLetterOrDigit).Select(char.ToUpperInvariant).ToArray();
-        return chars.Length == 10 && chars[0] == 'E' && chars[1] == 'F'
-            ? $"EF-{new string(chars[2..6])}-{new string(chars[6..])}"
-            : null;
     }
 
     public async Task<CheckInSummary> SummaryAsync(Guid operatorUserId, Guid eventId, CancellationToken cancellationToken)

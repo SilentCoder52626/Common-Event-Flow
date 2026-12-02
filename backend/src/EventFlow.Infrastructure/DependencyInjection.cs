@@ -159,6 +159,7 @@ public static class DependencyInjection
         services.AddScoped<IBookingCancellationService>(sp => sp.GetRequiredService<BookingCancellationService>());
         services.AddScoped<IEventCancellationProcessor, EventCancellationProcessor>();
         services.AddScoped<IEventReportService, EventReportService>();
+        services.AddScoped<IAttendeeReportService, AttendeeReportService>();
         services.AddSingleton<TicketTokens>();
         services.AddScoped<TicketIssuer>();
         services.AddScoped<ITicketService, TicketService>();

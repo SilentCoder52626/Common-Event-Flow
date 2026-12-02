@@ -28,6 +28,7 @@ public static class AuditActions
     public const string EventPolicyChanged = "event.policy_changed";
     public const string EventAttendeeFormChanged = "event.attendee_form_changed";
     public const string EventFeatured = "event.featured";
+    public const string AttendeesExported = "event.attendees_exported";
     public const string BookingCancelledByOrganizer = "booking.cancelled_by_organizer";
     public const string RefundRequested = "payment.refund_requested";
     public const string TicketCheckedInManually = "ticket.checked_in_manually";

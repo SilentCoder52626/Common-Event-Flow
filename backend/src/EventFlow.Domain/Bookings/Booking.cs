@@ -160,6 +160,19 @@ public sealed class Booking : AuditableEntity, IConcurrencyStamped
     }
 
     /// <summary>A new random number, e.g. after the unlikely clash with an existing one.</summary>
+    /// <summary>A booking number as someone typed it ("ef 7k3m 9qx2") in its stored form ("EF-7K3M-9QX2"); null if it cannot be one.</summary>
+    public static string? NormalizeNumber(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return null;
+        }
+        var chars = text.Where(char.IsLetterOrDigit).Select(char.ToUpperInvariant).ToArray();
+        return chars.Length == 10 && chars[0] == 'E' && chars[1] == 'F'
+            ? $"EF-{new string(chars[2..6])}-{new string(chars[6..])}"
+            : null;
+    }
+
     public void RegenerateNumber()
     {
         Span<char> code = stackalloc char[8];
