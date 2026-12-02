@@ -153,14 +153,16 @@ public sealed class EventAccessTests : IAsyncDisposable
                                             ? new EventFlow.Infrastructure.Bookings.EventCancellationProcessor(
                                                 _host.Get<AppDbContext>(), null!, new SpyGuard(),
                                                 NullLogger<EventFlow.Infrastructure.Bookings.EventCancellationProcessor>.Instance)
-                                            : throw new InvalidOperationException($"Add a factory for {service.Name}.");
+                                            : service == typeof(EventFlow.Application.Reporting.IEventReportService)
+                                                ? new EventFlow.Infrastructure.Reporting.EventReportService(_host.Get<AppDbContext>(), new SpyGuard(), TimeProvider.System)
+                                                : throw new InvalidOperationException($"Add a factory for {service.Name}.");
 
     private static readonly Type[] EventServices =
         [typeof(IOrganizerEventService), typeof(EventFlow.Application.Media.IEventMediaService), typeof(IEventPolicyService),
          typeof(EventFlow.Application.Inventory.ITicketTypeService), typeof(EventFlow.Application.Inventory.ISlotService),
          typeof(IAttendeeFormService), typeof(EventFlow.Application.Ticketing.ICheckInService),
          typeof(EventFlow.Application.Payments.IRefundManagementService), typeof(EventFlow.Application.Bookings.IBookingCancellationService),
-         typeof(EventFlow.Application.Bookings.IEventCancellationProcessor)];
+         typeof(EventFlow.Application.Bookings.IEventCancellationProcessor), typeof(EventFlow.Application.Reporting.IEventReportService)];
 
     /// <summary>Never reached: the guard throws first.</summary>
     private sealed class NoRefunds : EventFlow.Application.Payments.IRefundService
