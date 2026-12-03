@@ -1,8 +1,8 @@
 import { createFileRoute, redirect } from '@tanstack/react-router';
 
-/** Categories are the only admin page so far; users, events and the audit log follow (Phase 9.6). */
+/** The admin area opens on what needs a person. */
 export const Route = createFileRoute('/_authenticated/admin/')({
     beforeLoad: () => {
-        throw redirect({ to: '/admin/categories', replace: true });
+        throw redirect({ to: '/admin/attention', replace: true });
     },
 });

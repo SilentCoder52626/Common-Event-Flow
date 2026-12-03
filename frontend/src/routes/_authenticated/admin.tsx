@@ -1,4 +1,5 @@
-import { createFileRoute, notFound, Outlet } from '@tanstack/react-router';
+import { createFileRoute, notFound } from '@tanstack/react-router';
+import { AdminLayout } from '~features/admin/components/AdminLayout';
 import { isAdmin } from '~features/admin/helpers/roles';
 
 /**
@@ -9,5 +10,5 @@ export const Route = createFileRoute('/_authenticated/admin')({
     beforeLoad: ({ context }) => {
         if (!isAdmin(context.auth.user)) throw notFound();
     },
-    component: Outlet,
+    component: AdminLayout,
 });

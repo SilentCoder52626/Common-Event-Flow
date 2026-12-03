@@ -9,7 +9,7 @@ import { organizerProfileApi } from '~features/organizer/api/organizerProfileApi
 import { draftEvent, organizerProfile, technology } from '~features/organizer/testing/fixtures';
 import { adminApi } from './api/adminApi';
 import { isAdmin } from './helpers/roles';
-import { adminUser, category } from './testing/fixtures';
+import { adminUser, category, noExceptions } from './testing/fixtures';
 
 afterEach(() => tokenStore.clear());
 
@@ -37,16 +37,19 @@ describe('the admin area', () => {
         expect(screen.queryByRole('menuitem', { name: 'Administration' })).not.toBeInTheDocument();
     });
 
-    it('is offered to administrators, starting at the categories', async () => {
-        vi.spyOn(adminApi, 'listCategories').mockResolvedValue([category()]);
+    it('is offered to administrators, opening on what needs attention', async () => {
+        vi.spyOn(adminApi, 'paymentExceptions').mockResolvedValue(noExceptions);
         const { router } = await renderApp('/admin', { signedIn: true, user: adminUser });
 
-        await screen.findByRole('heading', { level: 1, name: 'Categories' });
-        expect(router.state.location.pathname).toBe('/admin/categories');
+        await screen.findByRole('heading', {
+            level: 1,
+            name: 'Payments and refunds that need attention',
+        });
+        expect(router.state.location.pathname).toBe('/admin/attention');
         await userEvent.click(screen.getByRole('button', { name: /account menu|Asha/i }));
         expect(screen.getByRole('menuitem', { name: 'Administration' })).toHaveAttribute(
             'href',
-            '/admin/categories',
+            '/admin',
         );
     });
 });

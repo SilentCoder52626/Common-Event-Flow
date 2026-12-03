@@ -115,7 +115,7 @@ export const UserMenu: React.FC = () => {
                     Your account
                 </MenuItem>
                 {isAdmin(user) ? (
-                    <MenuItem component={Link} to='/admin/categories' onClick={close}>
+                    <MenuItem component={Link} to='/admin' onClick={close}>
                         <ListItemIcon>
                             <AdminPanelSettingsOutlined fontSize='small' />
                         </ListItemIcon>
