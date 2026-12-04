@@ -2,6 +2,7 @@ using EventFlow.Application.Common;
 using EventFlow.Application.Common.Email;
 using EventFlow.Application.Identity;
 using EventFlow.Application.Notifications;
+using EventFlow.Application.Payments;
 using EventFlow.Infrastructure;
 using EventFlow.Infrastructure.Identity;
 using EventFlow.Infrastructure.Persistence;
@@ -15,7 +16,7 @@ namespace EventFlow.UnitTests.TestDoubles;
 
 /// <summary>
 /// The real Identity, sign-in and session services with the production policies, over an
-/// in-memory database and a controllable clock. Scopes share one database, like separate requests.
+/// in-memory database (or a throwaway SQL Server one) and a controllable clock. Scopes share one database, like separate requests.
 /// </summary>
 public sealed class IdentityTestHost : IAsyncDisposable
 {
@@ -26,8 +27,13 @@ public sealed class IdentityTestHost : IAsyncDisposable
 
     /// <param name="settings">Configuration values added to (or overriding) the defaults.</param>
     /// <param name="realOutbox">Queue emails in the database (the real outbox) instead of handing them to <see cref="Email"/> at once.</param>
-    public IdentityTestHost(IDictionary<string, string?>? settings = null, bool realOutbox = false)
+    /// <param name="sqlServer">
+    /// A connection string to a real (throwaway) SQL Server database instead of the in-memory provider:
+    /// for tests that need real transactions, locks and conditional updates. See <see cref="SqlServerTestDatabase"/>.
+    /// </param>
+    public IdentityTestHost(IDictionary<string, string?>? settings = null, bool realOutbox = false, string? sqlServer = null)
     {
+        _sqlServer = sqlServer is not null;
         var values = new Dictionary<string, string?>
         {
             ["Jwt:SigningKey"] = TestJwt.SigningKey,
@@ -50,7 +56,23 @@ public sealed class IdentityTestHost : IAsyncDisposable
         var databaseName = Guid.NewGuid().ToString();
         // Same save interceptors as production (audit stamps, concurrency stamps).
         services.AddSaveInterceptors();
-        services.AddDbContext<AppDbContext>((sp, o) => o.UseInMemoryDatabase(databaseName).UseSaveInterceptors(sp));
+        if (sqlServer is null)
+        {
+            services.AddDbContext<AppDbContext>((sp, o) => o.UseInMemoryDatabase(databaseName).UseSaveInterceptors(sp));
+        }
+        else
+        {
+            // As production configures it (AddPersistence), with the test's interceptors and services.
+            services.AddDbContext<AppDbContext>((sp, o) => o
+                .UseSqlServer(sqlServer, sql =>
+                {
+                    sql.MigrationsAssembly(typeof(AppDbContext).Assembly.FullName);
+                    sql.EnableRetryOnFailure(maxRetryCount: 3);
+                })
+                .UseSaveInterceptors(sp));
+            services.AddSingleton<Microsoft.Extensions.Hosting.IHostEnvironment>(new TestHostEnvironment());
+            services.Configure<PaymentOptions>(o => o.EnabledProviders = ["simulated"]);
+        }
         services.AddDistributedMemoryCache();
         services.AddIdentityServices(configuration);
         services.AddOrganizerServices();
@@ -70,6 +92,8 @@ public sealed class IdentityTestHost : IAsyncDisposable
         _root = services.BuildServiceProvider(validateScopes: true);
         _scope = _root.CreateAsyncScope();
     }
+
+    private readonly bool _sqlServer;
 
     public TestClock Clock { get; } = new(DateTimeOffset.UtcNow);
 
@@ -92,8 +116,11 @@ public sealed class IdentityTestHost : IAsyncDisposable
 
     public IRoleAdministration Roles => Get<IRoleAdministration>();
 
-    /// <summary>Applies model seed data (e.g. the Admin role), as the migrations do in SQL Server.</summary>
-    public Task SeedAsync() => Db.Database.EnsureCreatedAsync();
+    /// <summary>
+    /// Creates the schema with its seed data (e.g. the roles): the real migrations on SQL Server, the
+    /// model on the in-memory provider.
+    /// </summary>
+    public Task SeedAsync() => _sqlServer ? Db.Database.MigrateAsync() : Db.Database.EnsureCreatedAsync();
 
     public T Get<T>() where T : notnull => Services.GetRequiredService<T>();
 

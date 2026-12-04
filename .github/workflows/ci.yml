@@ -72,6 +72,58 @@ jobs:
       - name: Check for vulnerable packages
         run: ../scripts/check-vulnerable-packages.sh
 
+  sqlserver:
+    name: Backend on SQL Server (concurrency)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      CI: true
+      # A throwaway container that lives only for this job; not a real credential.
+      SA_PASSWORD: CiOnly_Throwaway_Passw0rd
+    services:
+      sqlserver:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: "Y"
+          MSSQL_SA_PASSWORD: CiOnly_Throwaway_Passw0rd
+        ports:
+          - 1433:1433
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: backend/global.json
+
+      - name: Cache NuGet packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('backend/**/*.csproj', 'backend/Directory.Build.props', 'backend/.config/dotnet-tools.json') }}
+          restore-keys: nuget-${{ runner.os }}-
+
+      - name: Build
+        run: dotnet build EventFlow.sln -c Release
+
+      - name: Wait for SQL Server
+        run: |
+          for _ in $(seq 1 60); do
+            docker exec ${{ job.services.sqlserver.id }} /opt/mssql-tools18/bin/sqlcmd \
+              -S localhost -U sa -P "$SA_PASSWORD" -C -Q "SELECT 1" -b >/dev/null 2>&1 && exit 0
+            sleep 2
+          done
+          echo "SQL Server did not start" >&2; exit 1
+
+      # Each test creates and drops its own database (see SqlServerTestDatabase).
+      - name: Concurrency tests (racing bookings, expiry against payments)
+        env:
+          EVENTFLOW_TEST_SQL: Server=localhost,1433;User Id=sa;Password=${{ env.SA_PASSWORD }};TrustServerCertificate=True;Encrypt=True
+        run: dotnet test tests/EventFlow.UnitTests -c Release --no-build --filter "Category=SqlServer"
+
   frontend:
     name: Frontend (React)
     runs-on: ubuntu-latest

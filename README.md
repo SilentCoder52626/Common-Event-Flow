@@ -38,6 +38,12 @@ Secrets are never committed:
 
 Run tests: `cd backend && dotnet test`
 
+The concurrency tests (many people racing for the last places, reservation expiry racing payment
+confirmations) need a real SQL Server, so `dotnet test` skips them. Run them against the Docker
+SQL Server with `./scripts/test-concurrency.sh` (or `--all` for every test). Each test creates its
+own throwaway database and drops it afterwards; your `EventFlow` database is not touched. CI runs
+them in a separate job against its own SQL Server.
+
 ### Frontend
 
 React 19 + TypeScript + Vite, MUI v7, TanStack Router (file-based routes in `src/routes`) and
