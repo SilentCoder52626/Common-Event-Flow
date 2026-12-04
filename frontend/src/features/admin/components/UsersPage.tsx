@@ -1,5 +1,4 @@
 import {
-    Chip,
     MenuItem,
     Stack,
     Table,
@@ -15,8 +14,8 @@ import { TextLink } from '~components/TextLink/TextLink';
 import React, { useState } from 'react';
 import { adminApi, adminKeys } from '../api/adminApi';
 import { counted, formatInstant } from '../helpers/format';
-import { userStatuses, userStatusLooks } from '../helpers/labels';
-import type { UserQuery, UserStatus } from '../types';
+import { platformRoles, roleLooks, userStatuses, userStatusLooks } from '../helpers/labels';
+import type { PlatformRole, UserQuery, UserStatus } from '../types';
 import { AdminPageHeader, FilterBar, ListFrame, StatusChip } from './AdminParts';
 
 interface UsersPageProps {
@@ -33,7 +32,7 @@ export const UsersPage: React.FC<UsersPageProps> = ({ query, page, onNavigate })
         queryFn: () => adminApi.listUsers(query, page),
         placeholderData: keepPreviousData,
     });
-    const filtered = !!query.search || !!query.status;
+    const filtered = !!query.search || !!query.status || !!query.role;
 
     return (
         <Stack spacing={3}>
@@ -75,6 +74,29 @@ export const UsersPage: React.FC<UsersPageProps> = ({ query, page, onNavigate })
                     {userStatuses.map((s) => (
                         <MenuItem key={s} value={s}>
                             {userStatusLooks[s].label}
+                        </MenuItem>
+                    ))}
+                </TextField>
+                <TextField
+                    select
+                    size='small'
+                    label='Role'
+                    value={query.role ?? ''}
+                    onChange={(e) =>
+                        onNavigate(
+                            {
+                                ...query,
+                                role: (e.target.value || undefined) as PlatformRole | undefined,
+                            },
+                            1,
+                        )
+                    }
+                    sx={{ minWidth: 190 }}
+                >
+                    <MenuItem value=''>Any role</MenuItem>
+                    {platformRoles.map((r) => (
+                        <MenuItem key={r} value={r}>
+                            {roleLooks[r].label}
                         </MenuItem>
                     ))}
                 </TextField>
@@ -121,16 +143,7 @@ export const UsersPage: React.FC<UsersPageProps> = ({ query, page, onNavigate })
                                         <StatusChip look={userStatusLooks[u.status]} />
                                     </TableCell>
                                     <TableCell>
-                                        {u.roles.length > 0
-                                            ? u.roles.map((r) => (
-                                                  <Chip
-                                                      key={r}
-                                                      size='small'
-                                                      label={r}
-                                                      sx={{ mr: 0.5 }}
-                                                  />
-                                              ))
-                                            : 'Member'}
+                                        <StatusChip look={roleLooks[u.role]} />
                                     </TableCell>
                                     <TableCell sx={{ whiteSpace: 'nowrap' }}>
                                         {formatInstant(u.createdAtUtc)}

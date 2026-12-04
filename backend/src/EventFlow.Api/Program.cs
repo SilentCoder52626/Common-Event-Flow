@@ -9,6 +9,7 @@ using EventFlow.Api.Infrastructure.Identity;
 using EventFlow.Api.Infrastructure.RateLimiting;
 using EventFlow.Application.Common;
 using EventFlow.Infrastructure;
+using EventFlow.Infrastructure.Identity;
 using EventFlow.Infrastructure.Identity.Tokens;
 using EventFlow.Infrastructure.Jobs;
 using FastEndpoints;
@@ -98,6 +99,8 @@ try
     if (!OperatorCommands.IsCommand(args))
     {
         builder.Services.AddScheduledJobs(builder.Configuration);
+        // Roles for accounts without one, and the configured super administrator (idempotent).
+        builder.Services.AddHostedService<PlatformSeedHostedService>();
     }
 
     // ---- Authentication ------------------------------------------------------------------------

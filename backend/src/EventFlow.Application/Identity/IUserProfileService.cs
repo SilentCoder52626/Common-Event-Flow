@@ -23,12 +23,23 @@ public sealed record UserProfile(
     IReadOnlyList<string> Roles,
     DateTimeOffset CreatedAtUtc);
 
-/// <summary>Grants or removes platform roles. Used by the operator CLI; admin screens come in Phase 9.4.</summary>
+/// <summary>
+/// Sets an account's one platform role from the operator CLI (by someone with server access).
+/// Administrators use <c>IAdminUserService.SetRoleAsync</c> instead, which has the admin-area rules.
+/// </summary>
 public interface IRoleAdministration
 {
-    /// <returns>True if the role was added, false if the user already had it.</returns>
+    /// <summary>Gives the account exactly <paramref name="role"/>; audited. Null when it already had it.</summary>
+    Task<RoleChange?> SetRoleAsync(string email, string role, CancellationToken cancellationToken);
+
+    /// <summary>Gives the account <paramref name="role"/>. True if it changed, false if it already had it.</summary>
     Task<bool> GrantAsync(string email, string role, CancellationToken cancellationToken);
 
-    /// <returns>True if the role was removed, false if the user did not have it.</returns>
+    /// <summary>Takes <paramref name="role"/> away, back to a regular user. True if it had it.</summary>
     Task<bool> RevokeAsync(string email, string role, CancellationToken cancellationToken);
 }
+
+/// <param name="UserId">The account changed.</param>
+/// <param name="From">Its role before.</param>
+/// <param name="To">Its role now.</param>
+public sealed record RoleChange(Guid UserId, string From, string To);

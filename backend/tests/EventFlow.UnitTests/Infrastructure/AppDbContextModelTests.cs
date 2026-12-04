@@ -99,13 +99,17 @@ public class AppDbContextModelTests
     }
 
     [Fact]
-    public void The_admin_role_is_seeded_with_a_stable_id()
+    public void Every_platform_role_is_seeded_with_a_stable_id()
     {
-        var seed = BuildModel().FindEntityType(typeof(ApplicationRole))!.GetSeedData().Single();
+        var seeds = BuildModel().FindEntityType(typeof(ApplicationRole))!.GetSeedData()
+            .ToDictionary(s => (string)s[nameof(ApplicationRole.Name)]!, s => ((Guid)s[nameof(ApplicationRole.Id)]!, (string)s[nameof(ApplicationRole.NormalizedName)]!));
 
-        seed[nameof(ApplicationRole.Name)].Should().Be(EventFlow.Domain.Identity.PlatformRoles.Admin);
-        seed[nameof(ApplicationRole.NormalizedName)].Should().Be("ADMIN");
-        seed[nameof(ApplicationRole.Id)].Should().Be(new Guid("7d3c3f0e-5a4b-4f7e-9a1d-2f6b8c9e0a01"));
+        seeds.Should().BeEquivalentTo(new Dictionary<string, (Guid, string)>
+        {
+            [EventFlow.Domain.Identity.PlatformRoles.Admin] = (new Guid("7d3c3f0e-5a4b-4f7e-9a1d-2f6b8c9e0a01"), "ADMIN"),
+            [EventFlow.Domain.Identity.PlatformRoles.User] = (new Guid("7d3c3f0e-5a4b-4f7e-9a1d-2f6b8c9e0a02"), "USER"),
+            [EventFlow.Domain.Identity.PlatformRoles.SuperAdmin] = (new Guid("7d3c3f0e-5a4b-4f7e-9a1d-2f6b8c9e0a03"), "SUPERADMIN"),
+        });
     }
 
     [Fact]

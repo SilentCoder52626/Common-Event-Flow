@@ -1,4 +1,5 @@
 using EventFlow.Domain.Identity;
+using EventFlow.Infrastructure.Authorization;
 using Microsoft.AspNetCore.Authorization;
 
 namespace EventFlow.Api.Infrastructure.Authorization;
@@ -9,11 +10,22 @@ namespace EventFlow.Api.Infrastructure.Authorization;
 /// </summary>
 public static class AuthorizationPolicies
 {
-    /// <summary>Platform administrators (PRD §4.4). The role comes from the server-issued token only.</summary>
+    /// <summary>
+    /// Platform administrators (PRD §4.4), super administrators included. The role is checked in
+    /// the database on each request, not taken from the token, so removing it works at once.
+    /// </summary>
     public const string Admin = "Admin";
 
-    public static void Configure(AuthorizationOptions options) =>
+    /// <summary>Super administrators only: deciding who the administrators are.</summary>
+    public const string SuperAdmin = "SuperAdmin";
+
+    public static void Configure(AuthorizationOptions options)
+    {
         options.AddPolicy(Admin, policy => policy
             .RequireAuthenticatedUser()
-            .RequireRole(PlatformRoles.Admin));
+            .AddRequirements(new PlatformRoleRequirement([.. PlatformRoles.Staff])));
+        options.AddPolicy(SuperAdmin, policy => policy
+            .RequireAuthenticatedUser()
+            .AddRequirements(new PlatformRoleRequirement(PlatformRoles.SuperAdmin)));
+    }
 }

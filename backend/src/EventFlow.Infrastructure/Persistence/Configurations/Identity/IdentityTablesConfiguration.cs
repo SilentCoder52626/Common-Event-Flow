@@ -30,20 +30,29 @@ internal sealed class ApplicationRoleConfiguration : IEntityTypeConfiguration<Ap
     /// <summary>Fixed ids keep the seed stable across environments and migrations.</summary>
     internal static readonly Guid AdminRoleId = new("7d3c3f0e-5a4b-4f7e-9a1d-2f6b8c9e0a01");
 
+    internal static readonly Guid UserRoleId = new("7d3c3f0e-5a4b-4f7e-9a1d-2f6b8c9e0a02");
+
+    internal static readonly Guid SuperAdminRoleId = new("7d3c3f0e-5a4b-4f7e-9a1d-2f6b8c9e0a03");
+
     public void Configure(EntityTypeBuilder<ApplicationRole> builder)
     {
         builder.ToTable("Roles", Schemas.Identity);
 
-        // Platform roles exist in every environment from the first migration onwards, so no
-        // startup code has to create them. ConcurrencyStamp must be constant for seeding.
-        builder.HasData(new ApplicationRole
-        {
-            Id = AdminRoleId,
-            Name = PlatformRoles.Admin,
-            NormalizedName = PlatformRoles.Admin.ToUpperInvariant(),
-            ConcurrencyStamp = "b4c1b6f3-6a0e-4d6f-8f0e-admin-role-v1",
-        });
+        // Platform roles exist in every environment from the migrations onwards, so no startup
+        // code has to create them. ConcurrencyStamp must be constant for seeding.
+        builder.HasData(
+            Seed(AdminRoleId, PlatformRoles.Admin, "b4c1b6f3-6a0e-4d6f-8f0e-admin-role-v1"),
+            Seed(UserRoleId, PlatformRoles.User, "b4c1b6f3-6a0e-4d6f-8f0e-user-role-v1"),
+            Seed(SuperAdminRoleId, PlatformRoles.SuperAdmin, "b4c1b6f3-6a0e-4d6f-8f0e-superadmin-role-v1"));
     }
+
+    private static ApplicationRole Seed(Guid id, string name, string stamp) => new()
+    {
+        Id = id,
+        Name = name,
+        NormalizedName = name.ToUpperInvariant(),
+        ConcurrencyStamp = stamp,
+    };
 }
 
 internal sealed class UserRoleConfiguration : IEntityTypeConfiguration<IdentityUserRole<Guid>>

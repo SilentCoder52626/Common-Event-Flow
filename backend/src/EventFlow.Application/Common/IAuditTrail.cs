@@ -49,6 +49,7 @@ public static class AuditActions
     public const string PlatformSettingsChanged = "platform.settings_changed";
     public const string RoleGranted = "role.granted";
     public const string RoleRevoked = "role.revoked";
+    public const string UserRoleChanged = "user.role_changed";
 }
 
 /// <summary>Helpers for "only what changed" audit snapshots.</summary>

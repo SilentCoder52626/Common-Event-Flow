@@ -72,18 +72,41 @@ dotnet test
 
 Code style lives in `.editorconfig`; shared compiler settings in `backend/Directory.Build.props`.
 
-### Administrators
+### Roles and the super administrator
 
-The first administrator can only be created by someone with access to the API's configuration
-and database (there is no public "make me admin" endpoint). The user must already be registered:
+Every account has exactly one role:
+
+| Role | Who | Can |
+|---|---|---|
+| `User` | everyone who signs up | book, organize events, manage their own account |
+| `Admin` | platform staff | the admin area: moderation, lookups, refunds, settings, audit log |
+| `SuperAdmin` | the platform's owner | everything an admin can, plus make accounts admins or regular users |
+
+**The first super administrator is seeded from configuration** (`SuperAdmin:Email`, `Name`,
+`Password`). `scripts/dev-setup.sh` generates the password into the gitignored
+`appsettings.json` and prints it once. The seeder runs when the API starts and is safe to repeat.
+It also gives any account without a role the `User` role. It never uses a `CHANGE_ME` password,
+and it never changes the password of an account that already exists. To run it on its own, for
+example after migrating in a deployment:
 
 ```bash
 cd backend
+dotnet run --project src/EventFlow.Api -- seed
+```
+
+In the web app, a super administrator changes roles under **Administration → Accounts**, with a
+reason that is audited. `SuperAdmin` itself is only given by the seeder or by someone with server
+access:
+
+```bash
+dotnet run --project src/EventFlow.Api -- set-role someone@example.com Admin   # User | Admin | SuperAdmin
 dotnet run --project src/EventFlow.Api -- grant-admin someone@example.com
 dotnet run --project src/EventFlow.Api -- revoke-admin someone@example.com
 ```
 
-The change reaches the user's access token at their next sign-in or token refresh (≤ 15 minutes).
+Admin access is checked against the database on every admin request, so removing a role or
+suspending an account works at once. The web app shows the new menu after the person's next
+sign-in or token refresh (≤ 15 minutes).
 
 ### Database migrations
 

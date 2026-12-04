@@ -56,7 +56,7 @@ public sealed class AdminUserTests : IAsyncDisposable
         page.Items.Should().HaveCount(2);
 
         var mira = (await Admin.SearchAsync(new AdminUserQuery("mira"), new PageRequest(), None)).Items.Single();
-        mira.Roles.Should().Equal(PlatformRoles.Admin);
+        mira.Role.Should().Be(PlatformRoles.Admin);
         (await Admin.SearchAsync(new AdminUserQuery("bikash"), new PageRequest(), None)).Items.Single().EmailConfirmed.Should().BeFalse();
         (await FailsAsync(() => Admin.GetAsync(Guid.NewGuid(), None))).Code.Should().Be(ErrorCodes.NotFound);
         _ = p;
@@ -111,7 +111,7 @@ public sealed class AdminUserTests : IAsyncDisposable
         (await FailsAsync(() => Admin.SetStatusAsync(p.Admin, p.Admin, UserStatus.Suspended, Reason, None))).Message.Should().Contain("your own account");
         var other = (await _host.RegisterAsync("ravi@example.com", name: "Ravi Admin")).Id;
         await _host.Roles.GrantAsync("ravi@example.com", PlatformRoles.Admin, None);
-        (await FailsAsync(() => Admin.SetStatusAsync(p.Admin, other, UserStatus.Suspended, Reason, None))).Message.Should().Contain("Administrators cannot be suspended");
+        (await FailsAsync(() => Admin.SetStatusAsync(p.Admin, other, UserStatus.Suspended, Reason, None))).Code.Should().Be(ErrorCodes.Forbidden);
         (await FailsAsync(() => Admin.SetStatusAsync(p.Admin, p.Asha, UserStatus.Active, Reason, None))).Message.Should().Be("This account is already active.");
         (await FailsAsync(() => Admin.SetStatusAsync(p.Admin, Guid.NewGuid(), UserStatus.Suspended, Reason, None))).Code.Should().Be(ErrorCodes.NotFound);
 

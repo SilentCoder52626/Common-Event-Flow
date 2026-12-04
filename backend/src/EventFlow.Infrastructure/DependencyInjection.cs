@@ -104,6 +104,7 @@ public static class DependencyInjection
         services.AddValidatedOptions<JwtOptions, JwtOptionsValidator>(configuration, JwtOptions.SectionName);
         services.AddValidatedOptions<UserSessionOptions, UserSessionOptionsValidator>(configuration, UserSessionOptions.SectionName);
         services.AddValidatedOptions<AppUrlOptions, AppUrlOptionsValidator>(configuration, AppUrlOptions.SectionName);
+        services.AddOptions<SuperAdminOptions>().Bind(configuration.GetSection(SuperAdminOptions.SectionName));
 
         // Keys that protect email-confirmation and password-reset tokens. Persisted in the
         // database so links keep working after restarts and on every API instance.
@@ -125,7 +126,9 @@ public static class DependencyInjection
         services.AddScoped<IIdentityService, IdentityService>();
         services.AddScoped<UserProfileService>();
         services.AddScoped<IUserProfileService>(sp => sp.GetRequiredService<UserProfileService>());
-        services.AddScoped<IRoleAdministration>(sp => sp.GetRequiredService<UserProfileService>());
+        services.AddScoped<PlatformRoleService>();
+        services.AddScoped<PlatformSeeder>();
+        services.AddScoped<IRoleAdministration>(sp => sp.GetRequiredService<PlatformRoleService>());
         services.AddScoped<SessionService>();
         services.AddScoped<ISessionService>(sp => sp.GetRequiredService<SessionService>());
         return services;
@@ -154,6 +157,8 @@ public static class DependencyInjection
         // Resource-based event authorization (PRD §4.6).
         services.AddAuthorizationCore();
         services.AddSingleton<IAuthorizationHandler, EventAccessHandler>();
+        // Platform roles are read from the database per request (scoped: it uses the context).
+        services.AddScoped<IAuthorizationHandler, PlatformRoleHandler>();
         services.AddScoped<IEventAccessGuard, EventAccessGuard>();
         services.AddScoped<IEventMediaService, EventMediaService>();
         services.AddScoped<IEventPolicyService, EventPolicyService>();

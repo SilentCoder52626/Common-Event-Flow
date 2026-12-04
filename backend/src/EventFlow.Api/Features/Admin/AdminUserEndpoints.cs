@@ -8,12 +8,12 @@ using FastEndpoints;
 namespace EventFlow.Api.Features.Admin;
 
 public sealed record AdminUserResponse(
-    Guid Id, string Name, string Email, bool EmailConfirmed, UserStatus Status, IReadOnlyList<string> Roles, DateTimeOffset CreatedAtUtc)
+    Guid Id, string Name, string Email, bool EmailConfirmed, UserStatus Status, string Role, DateTimeOffset CreatedAtUtc)
 {
-    public static AdminUserResponse From(AdminUserRow u) => new(u.Id, u.Name, u.Email, u.EmailConfirmed, u.Status, u.Roles, u.CreatedAtUtc);
+    public static AdminUserResponse From(AdminUserRow u) => new(u.Id, u.Name, u.Email, u.EmailConfirmed, u.Status, u.Role, u.CreatedAtUtc);
 }
 
-public sealed record AdminActionResponse(string Action, string? Reason, DateTimeOffset AtUtc, Guid? ByUserId, string? ByName);
+public sealed record AdminActionResponse(string Action, string? Reason, DateTimeOffset AtUtc, Guid? ByUserId, string? ByName, string? Role);
 
 public sealed record AdminUserDetailResponse(
     AdminUserResponse User,
@@ -25,7 +25,7 @@ public sealed record AdminUserDetailResponse(
 {
     public static AdminUserDetailResponse From(AdminUserDetail d) => new(
         AdminUserResponse.From(d.User), d.EventsOrganized, d.Bookings, d.ActiveSessions, d.LastActiveAtUtc,
-        d.StatusHistory.Select(h => new AdminActionResponse(h.Action, h.Reason, h.AtUtc, h.ByUserId, h.ByName)).ToList());
+        d.StatusHistory.Select(h => new AdminActionResponse(h.Action, h.Reason, h.AtUtc, h.ByUserId, h.ByName, h.Role)).ToList());
 }
 
 public sealed class ListAdminUsersRequest
@@ -34,6 +34,9 @@ public sealed class ListAdminUsersRequest
     public string? Search { get; set; }
 
     public UserStatus? Status { get; set; }
+
+    /// <summary>User, Admin or SuperAdmin.</summary>
+    public string? Role { get; set; }
 
     public int Page { get; set; } = 1;
 
@@ -56,13 +59,13 @@ public sealed class ListAdminUsersEndpoint : Endpoint<ListAdminUsersRequest, Pag
         Summary(s =>
         {
             s.Summary = "Search accounts.";
-            s.Description = $"search: part of a name or email. status: Active, Suspended or Deactivated. Newest first; page, pageSize (max {PageRequest.MaxPageSize}).";
+            s.Description = $"search: part of a name or email. status: Active, Suspended or Deactivated. role: User, Admin or SuperAdmin. Newest first; page, pageSize (max {PageRequest.MaxPageSize}).";
         });
     }
 
     public override async Task HandleAsync(ListAdminUsersRequest req, CancellationToken ct)
     {
-        var page = await _users.SearchAsync(new AdminUserQuery(req.Search, req.Status), new PageRequest(req.Page, req.PageSize), ct);
+        var page = await _users.SearchAsync(new AdminUserQuery(req.Search, req.Status, req.Role), new PageRequest(req.Page, req.PageSize), ct);
         await Send.OkAsync(PageResponse.From(page, AdminUserResponse.From), ct);
     }
 }
@@ -138,4 +141,50 @@ public sealed class SetUserStatusEndpoint : Endpoint<SetUserStatusRequest, Admin
     public override async Task HandleAsync(SetUserStatusRequest req, CancellationToken ct) =>
         await Send.OkAsync(AdminUserDetailResponse.From(
             await _users.SetStatusAsync(_currentUser.RequireUserId(), req.UserId, req.Status, req.Reason, ct)), ct);
+}
+
+public sealed class SetUserRoleRequest
+{
+    public Guid UserId { get; set; }
+
+    /// <summary>User or Admin.</summary>
+    public string? Role { get; set; }
+
+    public string? Reason { get; set; }
+}
+
+/// <summary>Super administrators decide who the administrators are.</summary>
+public sealed class SetUserRoleEndpoint : Endpoint<SetUserRoleRequest, AdminUserDetailResponse>
+{
+    private readonly IAdminUserService _users;
+    private readonly ICurrentUser _currentUser;
+
+    public SetUserRoleEndpoint(IAdminUserService users, ICurrentUser currentUser)
+    {
+        _users = users;
+        _currentUser = currentUser;
+    }
+
+    public override void Configure()
+    {
+        Put("/admin/users/{userId:guid}/role");
+        Version(1);
+        Policies(AuthorizationPolicies.SuperAdmin);
+        Description(b => b
+            .WithTags("Admin")
+            .ProducesProblemDetails(StatusCodes.Status404NotFound)
+            .ProducesProblemDetails(StatusCodes.Status409Conflict));
+        Summary(s =>
+        {
+            s.Summary = "Make an account a regular user or an administrator (super administrators only).";
+            s.Description =
+                "role: User or Admin; reason (10-500 characters) is required and audited. Takes effect on the account's next " +
+                "request: admin access is checked against the database, not the token. 409 for your own account, a super " +
+                "administrator, a closed account, a suspended account being made an administrator, or no change.";
+        });
+    }
+
+    public override async Task HandleAsync(SetUserRoleRequest req, CancellationToken ct) =>
+        await Send.OkAsync(AdminUserDetailResponse.From(
+            await _users.SetRoleAsync(_currentUser.RequireUserId(), req.UserId, req.Role ?? string.Empty, req.Reason, ct)), ct);
 }

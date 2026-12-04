@@ -48,12 +48,31 @@ public sealed class IdentityServiceTests : IAsyncDisposable
         summary.Email.Should().Be("Asha@Example.com");
         summary.Name.Should().Be("Asha Rai");
         summary.EmailConfirmed.Should().BeFalse();
-        summary.Roles.Should().BeEmpty();
+        summary.Roles.Should().Equal(PlatformRoles.User);
 
         var user = await Users.FindByIdAsync(summary.Id.ToString());
         user!.Status.Should().Be(UserStatus.Active);
         user.UserName.Should().Be("Asha@Example.com");
         user.PasswordHash.Should().NotBeNullOrEmpty().And.NotContain(ValidPassword);
+    }
+
+    [Fact]
+    public async Task Everyone_who_signs_up_is_a_regular_user()
+    {
+        await _host.SeedAsync();
+        var summary = await RegisterAsync();
+
+        (await Users.GetRolesAsync((await Users.FindByIdAsync(summary.Id.ToString()))!)).Should().Equal(PlatformRoles.User);
+        (await LoginAsync()).User.Roles.Should().Equal(PlatformRoles.User);
+    }
+
+    [Fact]
+    public async Task Sign_up_still_works_where_the_role_is_missing_and_the_seeder_fixes_it_later()
+    {
+        // No SeedAsync: the roles are not in this database, as on one that is not migrated.
+        var summary = await RegisterAsync();
+
+        (await Users.FindByIdAsync(summary.Id.ToString())).Should().NotBeNull();
     }
 
     [Fact]

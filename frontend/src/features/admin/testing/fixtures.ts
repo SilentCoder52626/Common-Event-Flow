@@ -18,6 +18,9 @@ import type {
 
 export const adminUser: AuthUser = { ...testUser, roles: ['Admin'] };
 
+/** Can also change roles. */
+export const superAdminUser: AuthUser = { ...testUser, roles: ['SuperAdmin'] };
+
 export const category = (overrides: Partial<AdminCategory> = {}): AdminCategory => ({
     id: 'cat-tech',
     name: 'Technology',
@@ -46,7 +49,7 @@ export const kiran: AdminUser = {
     email: 'kiran@example.com',
     emailConfirmed: true,
     status: 'Active',
-    roles: [],
+    role: 'User',
     createdAtUtc: '2026-11-02T04:15:00Z',
 };
 

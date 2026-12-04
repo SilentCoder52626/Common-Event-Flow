@@ -183,10 +183,10 @@ public sealed class AuditTrailTests : IAsyncDisposable
         await _host.Get<IRoleAdministration>().GrantAsync("asha@example.com", PlatformRoles.Admin, CancellationToken.None);
         await _host.Get<IRoleAdministration>().RevokeAsync("asha@example.com", PlatformRoles.Admin, CancellationToken.None);
 
-        var granted = (await EntriesAsync(AuditActions.RoleGranted)).Single();
-        granted.ActorUserId.Should().BeNull();
-        granted.EntityId.Should().Be(user);
-        Json(granted.AfterJson).GetProperty("role").GetString().Should().Be("Admin");
-        (await EntriesAsync(AuditActions.RoleRevoked)).Should().ContainSingle();
+        var changes = (await EntriesAsync(AuditActions.UserRoleChanged)).OrderBy(e => e.CreatedAtUtc).ThenBy(e => e.Id).ToList();
+        changes.Should().HaveCount(2).And.OnlyContain(e => e.ActorUserId == null && e.EntityId == user);
+        var roles = changes.Select(e => (Json(e.BeforeJson).GetProperty("role").GetString(), Json(e.AfterJson).GetProperty("role").GetString())).ToList();
+        roles.Should().BeEquivalentTo([("User", "Admin"), ("Admin", "User")]);
+        changes.Should().OnlyContain(e => Json(e.AfterJson).GetProperty("reason").GetString()!.Contains("operator command"));
     }
 }

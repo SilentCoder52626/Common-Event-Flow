@@ -23,6 +23,7 @@ import type {
     SettingsInput,
     UserQuery,
     UserStatus,
+    AssignableRole,
 } from '../types';
 
 export const listPageSize = 20;
@@ -80,6 +81,18 @@ export const adminApi = {
                 reason,
             },
         );
+        return data;
+    },
+
+    async setUserRole(
+        userId: string,
+        role: AssignableRole,
+        reason: string,
+    ): Promise<AdminUserDetail> {
+        const { data } = await apiClient.put<AdminUserDetail>(`/admin/users/${id(userId)}/role`, {
+            role,
+            reason,
+        });
         return data;
     },
 

@@ -40,6 +40,21 @@ public sealed class AdminUserService : IAdminUserService
         {
             users = users.Where(u => u.Status == status);
         }
+        if (query.Role is { Length: > 0 } role)
+        {
+            if (!PlatformRoles.IsKnown(role))
+            {
+                throw new DomainException(ErrorCodes.ValidationFailed, "Unknown role.", ErrorType.Validation,
+                    new Dictionary<string, string[]> { ["role"] = [$"One of {string.Join(", ", PlatformRoles.All)}."] });
+            }
+            // An account's role is the highest it holds, so "Admin" excludes super administrators.
+            var higher = PlatformRoles.All.TakeWhile(r => r != role).ToList();
+            var holders = _db.UserRoles.Join(_db.Roles, ur => ur.RoleId, r => r.Id, (ur, r) => new { ur.UserId, r.Name });
+            users = role == PlatformRoles.User
+                ? users.Where(u => !holders.Any(h => h.UserId == u.Id && h.Name != PlatformRoles.User))
+                : users.Where(u => holders.Any(h => h.UserId == u.Id && h.Name == role)
+                    && !holders.Any(h => h.UserId == u.Id && higher.Contains(h.Name!)));
+        }
         if (query.Search?.Trim() is { Length: > 0 } text)
         {
             var pattern = $"%{EventSearchQuery.EscapeLike(text[..Math.Min(text.Length, 100)])}%";
@@ -49,9 +64,8 @@ public sealed class AdminUserService : IAdminUserService
         var total = await users.CountAsync(cancellationToken);
         var found = await users.OrderByDescending(u => u.CreatedAtUtc).ThenBy(u => u.Id).Skip(page.Skip).Take(page.PageSize)
             .ToListAsync(cancellationToken);
-        var roles = await RolesAsync(found.Select(u => u.Id).ToList(), cancellationToken);
-        return new PagedResult<AdminUserRow>(
-            found.Select(u => ToRow(u, roles.GetValueOrDefault(u.Id) ?? [])).ToList(), page.Page, page.PageSize, total);
+        var roles = await AccountRoles.PrimaryAsync(_db, found.Select(u => u.Id).ToList(), cancellationToken);
+        return new PagedResult<AdminUserRow>(found.Select(u => ToRow(u, roles[u.Id])).ToList(), page.Page, page.PageSize, total);
     }
 
     public async Task<AdminUserDetail> GetAsync(Guid userId, CancellationToken cancellationToken)
@@ -75,9 +89,15 @@ public sealed class AdminUserService : IAdminUserService
         {
             throw Conflict("You cannot change the status of your own account.");
         }
-        if ((await RolesAsync([user.Id], cancellationToken)).GetValueOrDefault(user.Id)?.Contains(PlatformRoles.Admin) == true)
+        var roles = await AccountRoles.PrimaryAsync(_db, [user.Id, adminUserId], cancellationToken);
+        if (roles[user.Id] == PlatformRoles.SuperAdmin)
         {
-            throw Conflict("Administrators cannot be suspended. Remove the administrator role first.");
+            throw Conflict("Super administrators cannot be suspended here.");
+        }
+        if (roles[user.Id] == PlatformRoles.Admin && roles[adminUserId] != PlatformRoles.SuperAdmin)
+        {
+            throw new DomainException(ErrorCodes.Forbidden, "Only a super administrator can suspend or reinstate an administrator.",
+                ErrorType.Forbidden);
         }
         if (user.Status == UserStatus.Deactivated)
         {
@@ -118,17 +138,65 @@ public sealed class AdminUserService : IAdminUserService
         return await DetailAsync(user, cancellationToken);
     }
 
+    public async Task<AdminUserDetail> SetRoleAsync(
+        Guid superAdminUserId, Guid userId, string role, string? reason, CancellationToken cancellationToken)
+    {
+        if (!PlatformRoles.Assignable.Contains(role, StringComparer.Ordinal))
+        {
+            throw new DomainException(ErrorCodes.ValidationFailed, "Choose a role an administrator can be given.", ErrorType.Validation,
+                new Dictionary<string, string[]>
+                {
+                    ["role"] = [$"{PlatformRoles.User} or {PlatformRoles.Admin}. Super administrators are set up by the platform's operators."],
+                });
+        }
+        var why = AdminReason.Require(reason);
+        var user = await _db.Users.SingleOrDefaultAsync(u => u.Id == userId, cancellationToken) ?? throw NotFound();
+        var roles = await AccountRoles.PrimaryAsync(_db, [user.Id, superAdminUserId], cancellationToken);
+
+        // The endpoint's policy already requires it; checked again so the rule holds wherever this is called.
+        if (roles[superAdminUserId] != PlatformRoles.SuperAdmin)
+        {
+            throw new DomainException(ErrorCodes.Forbidden, "Only a super administrator can change roles.", ErrorType.Forbidden);
+        }
+        if (user.Id == superAdminUserId)
+        {
+            throw Conflict("You cannot change your own role.");
+        }
+        if (roles[user.Id] == PlatformRoles.SuperAdmin)
+        {
+            throw Conflict("A super administrator's role is changed by the platform's operators, not here.");
+        }
+        if (user.Status == UserStatus.Deactivated)
+        {
+            throw Conflict("This account was closed by its owner, so its role cannot be changed.");
+        }
+        if (user.Status == UserStatus.Suspended && role == PlatformRoles.Admin)
+        {
+            throw Conflict("This account is suspended. Reinstate it before making it an administrator.");
+        }
+        if (roles[user.Id] == role)
+        {
+            throw Conflict(role == PlatformRoles.Admin ? "This account is already an administrator." : "This account is already a regular user.");
+        }
+
+        await AccountRoles.ReplaceAsync(_db, user.Id, role, cancellationToken);
+        _audit.Record(AuditActions.UserRoleChanged, "User", user.Id, before: new { role = roles[user.Id] }, after: new { role, reason = why });
+        await _db.SaveChangesAsync(cancellationToken);
+        _logger.LogWarning("Super administrator {AdminId} changed user {UserId} from {From} to {To}", superAdminUserId, user.Id, roles[user.Id], role);
+        return await DetailAsync(user, cancellationToken);
+    }
+
     private async Task<AdminUserDetail> DetailAsync(ApplicationUser user, CancellationToken cancellationToken)
     {
         var now = _clock.GetUtcNow();
-        var roles = await RolesAsync([user.Id], cancellationToken);
+        var role = await AccountRoles.PrimaryAsync(_db, user.Id, cancellationToken);
         var events = await _db.Events.CountAsync(e => e.OrganizerUserId == user.Id, cancellationToken);
         var bookings = await _db.Bookings.CountAsync(b => b.UserId == user.Id, cancellationToken);
         var sessions = _db.UserSessions.AsNoTracking().Where(s => s.UserId == user.Id);
         var active = await sessions.CountAsync(s => s.RevokedAtUtc == null && s.ExpiresAtUtc > now, cancellationToken);
         var lastActive = await sessions.MaxAsync(s => (DateTimeOffset?)s.LastUsedAtUtc, cancellationToken);
 
-        string[] actions = [AuditActions.UserSuspended, AuditActions.UserReinstated];
+        string[] actions = [AuditActions.UserSuspended, AuditActions.UserReinstated, AuditActions.UserRoleChanged, AuditActions.RoleGranted, AuditActions.RoleRevoked];
         var history = await (from a in _db.AuditLog.AsNoTracking()
                              where a.EntityId == user.Id && actions.Contains(a.Action)
                              join actor in _db.Users on a.ActorUserId equals actor.Id into actors
@@ -139,12 +207,13 @@ public sealed class AdminUserService : IAdminUserService
             .ToListAsync(cancellationToken);
 
         return new AdminUserDetail(
-            ToRow(user, roles.GetValueOrDefault(user.Id) ?? []), events, bookings, active, lastActive,
-            history.Select(h => new AdminActionRecord(h.Action, ReasonFrom(h.AfterJson), h.CreatedAtUtc, h.ActorUserId, h.ByName)).ToList());
+            ToRow(user, role), events, bookings, active, lastActive,
+            history.Select(h => new AdminActionRecord(
+                h.Action, StringFrom(h.AfterJson, "reason"), h.CreatedAtUtc, h.ActorUserId, h.ByName, StringFrom(h.AfterJson, "role"))).ToList());
     }
 
-    /// <summary>The "reason" recorded with an audit entry, if any.</summary>
-    private static string? ReasonFrom(string? json)
+    /// <summary>A text property recorded with an audit entry, if any.</summary>
+    private static string? StringFrom(string? json, string property)
     {
         if (string.IsNullOrEmpty(json))
         {
@@ -153,7 +222,7 @@ public sealed class AdminUserService : IAdminUserService
         try
         {
             using var doc = JsonDocument.Parse(json);
-            return doc.RootElement.TryGetProperty("reason", out var r) && r.ValueKind == JsonValueKind.String ? r.GetString() : null;
+            return doc.RootElement.TryGetProperty(property, out var r) && r.ValueKind == JsonValueKind.String ? r.GetString() : null;
         }
         catch (JsonException)
         {
@@ -161,17 +230,8 @@ public sealed class AdminUserService : IAdminUserService
         }
     }
 
-    private async Task<Dictionary<Guid, List<string>>> RolesAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken) =>
-        (await (from ur in _db.UserRoles.AsNoTracking()
-                join r in _db.Roles on ur.RoleId equals r.Id
-                where userIds.Contains(ur.UserId)
-                select new { ur.UserId, r.Name })
-            .ToListAsync(cancellationToken))
-        .GroupBy(x => x.UserId)
-        .ToDictionary(g => g.Key, g => g.Select(x => x.Name!).Order(StringComparer.Ordinal).ToList());
-
-    private static AdminUserRow ToRow(ApplicationUser u, IReadOnlyList<string> roles) =>
-        new(u.Id, u.Name, u.Email ?? string.Empty, u.EmailConfirmed, u.Status, roles, u.CreatedAtUtc);
+    private static AdminUserRow ToRow(ApplicationUser u, string role) =>
+        new(u.Id, u.Name, u.Email ?? string.Empty, u.EmailConfirmed, u.Status, role, u.CreatedAtUtc);
 
     private static DomainException NotFound() => new(ErrorCodes.NotFound, "User not found.", ErrorType.NotFound);
 

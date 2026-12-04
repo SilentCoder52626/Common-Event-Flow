@@ -8,21 +8,35 @@ import { useAuth } from '@/hooks/useAuth';
 import { useMuiSnackbar } from '@/hooks/useMuiSnackbar';
 import { adminApi, adminKeys } from '../api/adminApi';
 import { formatInstant } from '../helpers/format';
-import { actionLabel, userStatusLooks } from '../helpers/labels';
-import { adminRole } from '../helpers/roles';
-import type { AdminUserDetail, UserStatus } from '../types';
+import { actionLabel, roleLooks, userStatusLooks } from '../helpers/labels';
+import { roleOf } from '../helpers/roles';
+import type { AdminUserDetail, PlatformRole, UserStatus } from '../types';
 import { AdminPageHeader, BackLink, FactList, Section, StatusChip } from './AdminParts';
 import { ReasonDialog } from './ReasonDialog';
+import { RoleDialog } from './RoleDialog';
 
-/** Why an account's status cannot be changed here, or null when it can. */
-const lockedReason = (detail: AdminUserDetail, selfId: string | undefined): string | null => {
+/** Why an account's status cannot be changed by this viewer, or null when it can. The server checks again. */
+const lockedReason = (
+    detail: AdminUserDetail,
+    selfId: string | undefined,
+    viewer: PlatformRole,
+): string | null => {
     if (detail.user.id === selfId)
         return 'This is your own account; another administrator can change it.';
-    if (detail.user.roles.includes(adminRole)) return 'Administrators cannot be suspended here.';
+    if (detail.user.role === 'SuperAdmin')
+        return "Super administrators are managed by the platform's operators, not here.";
+    if (detail.user.role === 'Admin' && viewer !== 'SuperAdmin')
+        return 'Only a super administrator can suspend or reinstate an administrator.';
     if (detail.user.status === 'Deactivated')
         return 'The owner closed this account; it stays as they left it.';
     return null;
 };
+
+/** One line of the account's history, in plain words. */
+const historyTitle = (action: string, role: PlatformRole | null): string =>
+    action === 'user.role_changed' && role
+        ? `Role changed to ${roleLooks[role].label.toLowerCase()}`
+        : actionLabel(action);
 
 const UserDetail: React.FC<{ userId: string }> = ({ userId }) => {
     const { user: me } = useAuth();
@@ -33,8 +47,15 @@ const UserDetail: React.FC<{ userId: string }> = ({ userId }) => {
         queryFn: () => adminApi.getUser(userId),
     });
     const [changing, setChanging] = useState<UserStatus | null>(null);
+    const [changingRole, setChangingRole] = useState(false);
     const { user } = data;
-    const locked = lockedReason(data, me?.id);
+    const viewer = roleOf(me);
+    const locked = lockedReason(data, me?.id, viewer);
+    const canChangeRole =
+        viewer === 'SuperAdmin' &&
+        user.id !== me?.id &&
+        user.role !== 'SuperAdmin' &&
+        user.status !== 'Deactivated';
     const next: UserStatus = user.status === 'Suspended' ? 'Active' : 'Suspended';
 
     return (
@@ -64,7 +85,17 @@ const UserDetail: React.FC<{ userId: string }> = ({ userId }) => {
                 facts={[
                     ['Email', `${user.email}${user.emailConfirmed ? '' : ' (not verified)'}`],
                     ['Status', <StatusChip key='s' look={userStatusLooks[user.status]} />],
-                    ['Role', user.roles.length > 0 ? user.roles.join(', ') : 'Member'],
+                    [
+                        'Role',
+                        <Stack key='r' direction='row' spacing={1} alignItems='center'>
+                            <StatusChip look={roleLooks[user.role]} />
+                            {canChangeRole ? (
+                                <Button size='small' onClick={() => setChangingRole(true)}>
+                                    Change role
+                                </Button>
+                            ) : null}
+                        </Stack>,
+                    ],
                     ['Joined', formatInstant(user.createdAtUtc)],
                     [
                         'Last active',
@@ -110,7 +141,7 @@ const UserDetail: React.FC<{ userId: string }> = ({ userId }) => {
             >
                 {data.statusHistory.length === 0 ? (
                     <Typography color='text.secondary'>
-                        No administrator has suspended or reinstated this account.
+                        No administrator has changed this account's role or status.
                     </Typography>
                 ) : (
                     <Stack component='ol' spacing={2} sx={{ m: 0, pl: 0, listStyle: 'none' }}>
@@ -121,7 +152,7 @@ const UserDetail: React.FC<{ userId: string }> = ({ userId }) => {
                                 sx={{ borderLeft: 2, borderColor: 'divider', pl: 2 }}
                             >
                                 <Typography sx={{ fontWeight: 600 }}>
-                                    {actionLabel(h.action)}
+                                    {historyTitle(h.action, h.role)}
                                 </Typography>
                                 <Typography variant='body2' color='text.secondary'>
                                     {formatInstant(h.atUtc)}
@@ -135,6 +166,9 @@ const UserDetail: React.FC<{ userId: string }> = ({ userId }) => {
                     </Stack>
                 )}
             </Section>
+            {changingRole ? (
+                <RoleDialog user={user} onClose={() => setChangingRole(false)} />
+            ) : null}
             {changing ? (
                 <ReasonDialog
                     title={

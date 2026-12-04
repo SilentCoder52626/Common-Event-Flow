@@ -1886,6 +1886,20 @@ namespace EventFlow.Infrastructure.Persistence.Migrations
                             ConcurrencyStamp = "b4c1b6f3-6a0e-4d6f-8f0e-admin-role-v1",
                             Name = "Admin",
                             NormalizedName = "ADMIN"
+                        },
+                        new
+                        {
+                            Id = new Guid("7d3c3f0e-5a4b-4f7e-9a1d-2f6b8c9e0a02"),
+                            ConcurrencyStamp = "b4c1b6f3-6a0e-4d6f-8f0e-user-role-v1",
+                            Name = "User",
+                            NormalizedName = "USER"
+                        },
+                        new
+                        {
+                            Id = new Guid("7d3c3f0e-5a4b-4f7e-9a1d-2f6b8c9e0a03"),
+                            ConcurrencyStamp = "b4c1b6f3-6a0e-4d6f-8f0e-superadmin-role-v1",
+                            Name = "SuperAdmin",
+                            NormalizedName = "SUPERADMIN"
                         });
                 });
 

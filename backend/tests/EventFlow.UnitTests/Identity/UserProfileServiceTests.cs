@@ -129,7 +129,7 @@ public sealed class UserProfileServiceTests : IAsyncDisposable
         (await _host.Roles.RevokeAsync(Email, PlatformRoles.Admin, CancellationToken.None)).Should().BeTrue();
         (await _host.Roles.RevokeAsync(Email, PlatformRoles.Admin, CancellationToken.None)).Should().BeFalse();
 
-        (await _host.Profiles.GetAsync(id, CancellationToken.None)).Roles.Should().BeEmpty();
+        (await _host.Profiles.GetAsync(id, CancellationToken.None)).Roles.Should().Equal([PlatformRoles.User], "revoking goes back to a regular user");
     }
 
     [Fact]
@@ -170,7 +170,7 @@ public sealed class UserProfileServiceTests : IAsyncDisposable
         exitCode.Should().Be(0);
         (await _host.Profiles.GetAsync(id, CancellationToken.None)).Roles.Should().Equal(PlatformRoles.Admin);
         (await OperatorCommands.RunAsync(["revoke-admin", Email], _host.Services)).Should().Be(0);
-        (await _host.Profiles.GetAsync(id, CancellationToken.None)).Roles.Should().BeEmpty();
+        (await _host.Profiles.GetAsync(id, CancellationToken.None)).Roles.Should().Equal(PlatformRoles.User);
     }
 
     [Fact]

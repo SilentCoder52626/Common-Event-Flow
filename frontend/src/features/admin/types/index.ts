@@ -29,6 +29,10 @@ export interface CategoryInput {
 // ---- Shared ------------------------------------------------------------------------------------
 
 export type UserStatus = 'Active' | 'Suspended' | 'Deactivated';
+/** Every account has exactly one. Super administrators are set up by the platform's operators. */
+export type PlatformRole = 'User' | 'Admin' | 'SuperAdmin';
+/** What a super administrator can give an account here. */
+export type AssignableRole = Exclude<PlatformRole, 'SuperAdmin'>;
 export type BookingActor = 'Attendee' | 'Organizer' | 'Administrator' | 'System';
 export type ModerationAction = 'Hide' | 'Suspend' | 'Restore' | 'Remove';
 export type PaymentAttemptStatus = 'Started' | 'Succeeded' | 'Failed';
@@ -42,7 +46,7 @@ export interface AdminUser {
     email: string;
     emailConfirmed: boolean;
     status: UserStatus;
-    roles: string[];
+    role: PlatformRole;
     createdAtUtc: string;
 }
 
@@ -53,6 +57,8 @@ export interface AdminAction {
     atUtc: string;
     byUserId: string | null;
     byName: string | null;
+    /** For role changes: the role it gave. */
+    role: PlatformRole | null;
 }
 
 export interface AdminUserDetail {
@@ -67,6 +73,7 @@ export interface AdminUserDetail {
 export interface UserQuery {
     search?: string;
     status?: UserStatus;
+    role?: PlatformRole;
 }
 
 // ---- Events (GET /admin/events; POST …/moderate) -----------------------------------------------

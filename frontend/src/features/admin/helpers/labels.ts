@@ -2,7 +2,7 @@ import type { ChipProps } from '@mui/material';
 import type { BookingStatus } from '~features/bookings/types';
 import type { EventModeration, EventStatus } from '~features/organizer/types';
 import type { PaymentStatus, RefundStatus } from '~features/payments/types';
-import type { BookingActor, ModerationAction, UserStatus } from '../types';
+import type { BookingActor, ModerationAction, PlatformRole, UserStatus } from '../types';
 
 /** A status as staff read it: a word, and a colour that only repeats what the word says. */
 export interface StatusLook {
@@ -16,6 +16,13 @@ export const userStatusLooks: Record<UserStatus, StatusLook> = {
     Deactivated: { label: 'Deactivated', color: 'default' },
 };
 export const userStatuses = Object.keys(userStatusLooks) as UserStatus[];
+
+export const roleLooks: Record<PlatformRole, StatusLook> = {
+    User: { label: 'Regular user', color: 'default' },
+    Admin: { label: 'Administrator', color: 'primary' },
+    SuperAdmin: { label: 'Super administrator', color: 'secondary' },
+};
+export const platformRoles = Object.keys(roleLooks) as PlatformRole[];
 
 export const eventStatusLooks: Record<EventStatus, StatusLook> = {
     Draft: { label: 'Draft', color: 'default' },
@@ -97,6 +104,7 @@ const actionLabels: Record<string, string> = {
     'category.updated': 'Category edited',
     'user.suspended': 'Account suspended',
     'user.reinstated': 'Account reinstated',
+    'user.role_changed': 'Role changed',
     'platform.settings_changed': 'Platform settings changed',
     'role.granted': 'Role granted',
     'role.revoked': 'Role removed',

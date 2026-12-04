@@ -81,11 +81,27 @@ public sealed class IdentityService : IIdentityService
                 IdentityErrorMapper.ToFieldErrors(result.Errors));
         }
 
+        // Everyone who signs up is a regular user. Should this fail, the account still works as one
+        // (no role means User), and the startup seeder gives it the role.
+        try
+        {
+            var role = await _users.AddToRoleAsync(user, PlatformRoles.User);
+            if (!role.Succeeded)
+            {
+                _logger.LogError("Could not give new user {UserId} the {Role} role: {Errors}", user.Id, PlatformRoles.User,
+                    string.Join("; ", role.Errors.Select(e => e.Code)));
+            }
+        }
+        catch (InvalidOperationException ex)
+        {
+            // The role row is missing: the database is not fully migrated.
+            _logger.LogError(ex, "Could not give new user {UserId} the {Role} role", user.Id, PlatformRoles.User);
+        }
         _logger.LogInformation("User {UserId} registered", user.Id);
 
         // The account exists even if the email fails; the user can ask for a new one.
         await SendVerificationAsync(user, cancellationToken);
-        return UserSummaries.From(user, []);
+        return UserSummaries.From(user, [PlatformRoles.User]);
     }
 
     // ---- Sign-in -----------------------------------------------------------------------------

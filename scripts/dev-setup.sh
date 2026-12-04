@@ -72,6 +72,15 @@ if is_placeholder(settings["Tickets"].get("TokenKey")):
     settings["Tickets"]["TokenKey"] = base64.b64encode(secrets.token_bytes(32)).decode()
     generated.append("Tickets:TokenKey")
 
+# The first super administrator (seeded when the API starts). Shown once here; kept in the
+# gitignored appsettings.json. Meets the password rules: upper, lower, digit, 10+ characters.
+super_admin = settings.setdefault("SuperAdmin", {})
+new_admin_password = None
+if super_admin.get("Email") and is_placeholder(super_admin.get("Password")):
+    new_admin_password = "Ea7" + secrets.token_urlsafe(18)
+    super_admin["Password"] = new_admin_password
+    generated.append("SuperAdmin:Password")
+
 with open(local_path, "w") as f:
     json.dump(settings, f, indent=2)
     f.write("\n")
@@ -80,6 +89,10 @@ if fresh:
     print(f"Wrote {local_path} from the template.")
 else:
     print(f"Updated {local_path}: added {', '.join(added) or 'nothing'}; generated {', '.join(generated) or 'nothing'}.")
+if new_admin_password:
+    print(f"Super administrator: {super_admin['Email']} / {new_admin_password}")
+    print("  Created when the API next starts (or run: dotnet run --project src/EventFlow.Api -- seed).")
+    print(f"  The password stays in {local_path}.")
 PY
 
 "$ROOT/scripts/db-migrate.sh"

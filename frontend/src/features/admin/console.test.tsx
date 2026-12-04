@@ -113,6 +113,7 @@ describe('accounts', () => {
                         atUtc: '2026-12-02T08:00:00Z',
                         byUserId: adminUser.id,
                         byName: 'Asha Rai',
+                        role: null,
                     },
                 ],
             }),
@@ -141,11 +142,13 @@ describe('accounts', () => {
 
     it('does not offer to suspend an administrator or yourself', async () => {
         vi.spyOn(adminApi, 'getUser').mockResolvedValue(
-            userDetail({ user: { ...kiran, roles: ['Admin'] } }),
+            userDetail({ user: { ...kiran, role: 'Admin' } }),
         );
         await open(`/admin/users/${kiran.id}`);
         expect(
-            await screen.findByText('Administrators cannot be suspended here.'),
+            await screen.findByText(
+                'Only a super administrator can suspend or reinstate an administrator.',
+            ),
         ).toBeInTheDocument();
         expect(screen.queryByRole('button', { name: 'Suspend account' })).not.toBeInTheDocument();
     });
