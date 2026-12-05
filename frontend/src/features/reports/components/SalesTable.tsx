@@ -1,13 +1,5 @@
-import {
-    Box,
-    Table,
-    TableBody,
-    TableCell,
-    TableContainer,
-    TableHead,
-    TableRow,
-    Typography,
-} from '@mui/material';
+import { Box, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material';
+import { ScrollTable } from '~components/ScrollTable/ScrollTable';
 import React from 'react';
 import { formatMoney } from '~features/organizer/helpers/money';
 import type { InventorySales } from '../types';
@@ -42,7 +34,7 @@ const Meter: React.FC<{ sold: number; held: number; total: number }> = ({ sold, 
 
 /** Sales by ticket type or by session (FR-DASH-03). */
 export const SalesTable: React.FC<SalesTableProps> = ({ label, rows, currencyCode }) => (
-    <TableContainer>
+    <ScrollTable label={label}>
         <Table size='small' aria-label={label}>
             <TableHead>
                 <TableRow>
@@ -91,7 +83,7 @@ export const SalesTable: React.FC<SalesTableProps> = ({ label, rows, currencyCod
                 ))}
             </TableBody>
         </Table>
-    </TableContainer>
+    </ScrollTable>
 );
 
 export default SalesTable;

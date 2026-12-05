@@ -180,10 +180,9 @@ describe('event page', () => {
         await renderApp('/events/no-such-event');
 
         expect(await screen.findByRole('heading', { name: 'Event not found' })).toBeInTheDocument();
-        expect(screen.getByRole('link', { name: 'Explore events' })).toHaveAttribute(
-            'href',
-            '/events',
-        );
+        expect(
+            within(screen.getByRole('main')).getByRole('link', { name: 'Explore events' }),
+        ).toHaveAttribute('href', '/events');
     });
 });
 

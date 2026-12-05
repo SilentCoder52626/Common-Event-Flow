@@ -307,7 +307,7 @@ describe('account page', () => {
             }),
         );
         expect(
-            await screen.findByRole('button', { name: 'Account menu for Asha K. Rai' }),
+            await screen.findByRole('button', { name: 'Account menu for Asha K. Rai, AK' }),
         ).toBeInTheDocument();
     });
 

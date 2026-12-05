@@ -15,11 +15,27 @@ import {
     Tooltip,
     Typography,
 } from '@mui/material';
+import DarkModeOutlined from '@mui/icons-material/DarkModeOutlined';
+import LightModeOutlined from '@mui/icons-material/LightModeOutlined';
 import Logout from '@mui/icons-material/Logout';
+import { useColorScheme } from '@mui/material/styles';
 import { Link, useNavigate } from '@tanstack/react-router';
 import React, { useState } from 'react';
 import { useAuth } from '@/hooks/useAuth';
 import { isAdmin } from '~features/admin/helpers/roles';
+
+/**
+ * Who is signed in, above the menu's items. MUI's menu skips it when choosing what to focus on
+ * opening (as it does for dividers), so keyboard users land on the first item, not on nothing.
+ */
+const MenuHeader: React.FC<{ children: React.ReactNode }> & { muiSkipListHighlight?: boolean } = ({
+    children,
+}) => (
+    <Box role='presentation' sx={{ px: 2, py: 1, maxWidth: 260 }}>
+        {children}
+    </Box>
+);
+MenuHeader.muiSkipListHighlight = true;
 
 const initials = (name: string): string =>
     name
@@ -34,6 +50,8 @@ export const UserMenu: React.FC = () => {
     const { user, logout } = useAuth();
     const navigate = useNavigate();
     const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+    const { mode, systemMode, setMode } = useColorScheme();
+    const dark = (mode === 'system' ? systemMode : mode) === 'dark';
 
     if (!user) {
         return (
@@ -65,7 +83,8 @@ export const UserMenu: React.FC = () => {
             <Tooltip title='Account'>
                 <IconButton
                     onClick={(e) => setAnchor(e.currentTarget)}
-                    aria-label={`Account menu for ${user.name}`}
+                    // The visible initials are part of the name, so voice control users can say what they see.
+                    aria-label={`Account menu for ${user.name}, ${initials(user.name)}`}
                     aria-haspopup='menu'
                     aria-expanded={anchor ? 'true' : undefined}
                 >
@@ -81,14 +100,14 @@ export const UserMenu: React.FC = () => {
                 anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
                 transformOrigin={{ vertical: 'top', horizontal: 'right' }}
             >
-                <Box sx={{ px: 2, py: 1, maxWidth: 260 }}>
+                <MenuHeader>
                     <Typography fontWeight={600} noWrap>
                         {user.name}
                     </Typography>
                     <Typography variant='body2' color='text.secondary' noWrap>
                         {user.email}
                     </Typography>
-                </Box>
+                </MenuHeader>
                 <Divider />
                 <MenuItem component={Link} to='/bookings' onClick={close}>
                     <ListItemIcon>
@@ -122,6 +141,23 @@ export const UserMenu: React.FC = () => {
                         Administration
                     </MenuItem>
                 ) : null}
+                {/* Phones only: the bar has no room for the colour mode button. */}
+                <MenuItem
+                    onClick={() => {
+                        setMode(dark ? 'light' : 'dark');
+                        close();
+                    }}
+                    sx={{ display: { xs: 'flex', sm: 'none' } }}
+                >
+                    <ListItemIcon>
+                        {dark ? (
+                            <LightModeOutlined fontSize='small' />
+                        ) : (
+                            <DarkModeOutlined fontSize='small' />
+                        )}
+                    </ListItemIcon>
+                    {dark ? 'Light mode' : 'Dark mode'}
+                </MenuItem>
                 <MenuItem onClick={() => void signOut()}>
                     <ListItemIcon>
                         <Logout fontSize='small' />

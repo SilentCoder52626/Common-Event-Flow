@@ -1,4 +1,4 @@
-import { Box, Divider, Stack, Typography } from '@mui/material';
+import { Box, Stack, Typography } from '@mui/material';
 import React from 'react';
 import { formatMoney } from '~features/organizer/helpers/money';
 import type { MoneySummary } from '../types';
@@ -45,8 +45,17 @@ export const MoneyBreakdown: React.FC<{ money: MoneySummary }> = ({ money: m }) 
                     </Typography>
                 </Box>
             ))}
-            <Divider />
-            <Box sx={{ display: 'grid', gridTemplateColumns: '1fr auto', columnGap: 2 }}>
+            {/* The rule above Net is a border: a <dl> may hold only dt/dd groups. */}
+            <Box
+                sx={{
+                    display: 'grid',
+                    gridTemplateColumns: '1fr auto',
+                    columnGap: 2,
+                    borderTop: 1,
+                    borderColor: 'divider',
+                    pt: 1.25,
+                }}
+            >
                 <Typography component='dt' sx={{ fontWeight: 700 }}>
                     Net
                 </Typography>

@@ -131,3 +131,20 @@ export async function freeBooking(
         throw new Error(`Expected a confirmed free booking, got ${booking.status}.`);
     return { id: booking.id, number: booking.bookingNumber };
 }
+
+/** The tickets of a booking, as its holder sees them. */
+export async function ticketsOf(attendee: Account, bookingId: string): Promise<{ code: string }[]> {
+    return call<{ code: string }[]>(
+        'GET',
+        `/bookings/${bookingId}/tickets`,
+        undefined,
+        attendee.token,
+    );
+}
+
+/** The organizer's public profile id, from the public event page. */
+export async function organizerIdOf(evt: PublishedEvent): Promise<string> {
+    const page = await call<{ organizer: { id: string } | null }>('GET', `/events/${evt.slug}`);
+    if (!page.organizer) throw new Error('The event has no organizer profile.');
+    return page.organizer.id;
+}

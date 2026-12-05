@@ -366,10 +366,9 @@ describe('my bookings', () => {
         await renderApp('/bookings', { signedIn: true });
 
         expect(await screen.findByText('No bookings yet')).toBeInTheDocument();
-        expect(screen.getByRole('link', { name: 'Explore events' })).toHaveAttribute(
-            'href',
-            '/events',
-        );
+        expect(
+            within(screen.getByRole('main')).getByRole('link', { name: 'Explore events' }),
+        ).toHaveAttribute('href', '/events');
         await userEvent.click(screen.getByRole('button', { name: /Account menu/ }));
         expect(screen.getByRole('menuitem', { name: 'My bookings' })).toHaveAttribute(
             'href',

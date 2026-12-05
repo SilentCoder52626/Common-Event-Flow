@@ -63,7 +63,8 @@ export const NotificationBell: React.FC = () => {
                         setAnchor(e.currentTarget);
                     }}
                 >
-                    <Badge badgeContent={count} color='error' max={99}>
+                    {/* No badge text at zero: a hidden "0" still counts as visible text for assistive tech. */}
+                    <Badge badgeContent={count > 0 ? count : null} color='error' max={99}>
                         <NotificationsNoneOutlined />
                     </Badge>
                 </IconButton>

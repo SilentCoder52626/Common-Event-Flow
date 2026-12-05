@@ -9,13 +9,13 @@ import {
     Table,
     TableBody,
     TableCell,
-    TableContainer,
     TableHead,
     TableRow,
     TextField,
     Typography,
 } from '@mui/material';
 import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query';
+import { ScrollTable } from '~components/ScrollTable/ScrollTable';
 import React, { useState } from 'react';
 import { ApiErrorAlert } from '~components/ApiErrorAlert/ApiErrorAlert';
 import { useMuiSnackbar } from '@/hooks/useMuiSnackbar';
@@ -153,7 +153,8 @@ export const AttendeesView: React.FC<AttendeesViewProps> = ({ eventId, query, pa
             ) : null}
 
             {data && data.attendees.totalCount > 0 ? (
-                <TableContainer
+                <ScrollTable
+                    label='Attendees'
                     sx={{ opacity: list.isPlaceholderData ? 0.6 : 1, transition: 'opacity 120ms' }}
                 >
                     <Table size='small' aria-label='Attendees'>
@@ -221,7 +222,7 @@ export const AttendeesView: React.FC<AttendeesViewProps> = ({ eventId, query, pa
                             ))}
                         </TableBody>
                     </Table>
-                </TableContainer>
+                </ScrollTable>
             ) : null}
 
             {data && data.attendees.totalPages > 1 ? (

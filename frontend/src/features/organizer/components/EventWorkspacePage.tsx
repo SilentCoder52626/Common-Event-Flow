@@ -249,6 +249,8 @@ const Workspace: React.FC<{ eventId: string; tab: WorkspaceTab }> = ({ eventId, 
                     aria-label='Event sections'
                     sx={{ borderBottom: 1, borderColor: 'divider', px: 2 }}
                     variant='scrollable'
+                    scrollButtons='auto'
+                    allowScrollButtonsMobile // phones show the arrows too, so the hidden tabs are discoverable
                 >
                     <Tab
                         label='Details'

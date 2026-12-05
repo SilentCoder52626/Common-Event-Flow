@@ -5,13 +5,13 @@ import {
     Table,
     TableBody,
     TableCell,
-    TableContainer,
     TableHead,
     TableRow,
     Typography,
 } from '@mui/material';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { TextLink } from '~components/TextLink/TextLink';
+import { ScrollTable } from '~components/ScrollTable/ScrollTable';
 import React, { useState } from 'react';
 import { QueryErrorBoundary } from '~components/QueryErrorBoundary/QueryErrorBoundary';
 import { SuspenseLoader } from '~components/SuspenseLoader/SuspenseLoader';
@@ -107,7 +107,7 @@ const PaymentDetail: React.FC<{ paymentId: string }> = ({ paymentId }) => {
             </Section>
 
             <Section title='Trips to the provider'>
-                <TableContainer sx={framed}>
+                <ScrollTable label='Trips to the provider' sx={framed}>
                     <Table size='small' aria-label='Trips to the provider' sx={{ minWidth: 520 }}>
                         <TableHead>
                             <TableRow>
@@ -132,7 +132,7 @@ const PaymentDetail: React.FC<{ paymentId: string }> = ({ paymentId }) => {
                             ))}
                         </TableBody>
                     </Table>
-                </TableContainer>
+                </ScrollTable>
             </Section>
 
             <Section title='Messages from the provider'>
@@ -141,7 +141,7 @@ const PaymentDetail: React.FC<{ paymentId: string }> = ({ paymentId }) => {
                         None. The payment was checked with the provider directly.
                     </Typography>
                 ) : (
-                    <TableContainer sx={framed}>
+                    <ScrollTable label='Messages from the provider' sx={framed}>
                         <Table
                             size='small'
                             aria-label='Messages from the provider'
@@ -168,7 +168,7 @@ const PaymentDetail: React.FC<{ paymentId: string }> = ({ paymentId }) => {
                                 ))}
                             </TableBody>
                         </Table>
-                    </TableContainer>
+                    </ScrollTable>
                 )}
             </Section>
             {refunding ? (

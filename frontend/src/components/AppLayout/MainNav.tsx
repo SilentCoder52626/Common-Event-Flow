@@ -1,4 +1,5 @@
-import { Box, Button } from '@mui/material';
+import SearchOutlined from '@mui/icons-material/SearchOutlined';
+import { Box, Button, IconButton } from '@mui/material';
 import { Link } from '@tanstack/react-router';
 import React from 'react';
 import { useAuth } from '@/hooks/useAuth';
@@ -14,9 +15,22 @@ export const MainNav: React.FC = () => {
                 color='inherit'
                 activeProps={{ 'aria-current': 'page' }}
                 activeOptions={{ includeSearch: false }}
+                sx={{ display: { xs: 'none', sm: 'inline-flex' } }}
             >
                 Explore
             </Button>
+            {/* Phones: an icon, so the whole bar fits 320px (WCAG 1.4.10). */}
+            <IconButton
+                component={Link}
+                to='/events'
+                color='inherit'
+                aria-label='Explore events'
+                activeProps={{ 'aria-current': 'page' }}
+                activeOptions={{ includeSearch: false }}
+                sx={{ display: { xs: 'inline-flex', sm: 'none' } }}
+            >
+                <SearchOutlined />
+            </IconButton>
             {user ? (
                 <Button
                     component={Link}

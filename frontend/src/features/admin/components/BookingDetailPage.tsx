@@ -4,7 +4,6 @@ import {
     Table,
     TableBody,
     TableCell,
-    TableContainer,
     TableFooter,
     TableHead,
     TableRow,
@@ -12,6 +11,7 @@ import {
 } from '@mui/material';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { TextLink } from '~components/TextLink/TextLink';
+import { ScrollTable } from '~components/ScrollTable/ScrollTable';
 import React from 'react';
 import { QueryErrorBoundary } from '~components/QueryErrorBoundary/QueryErrorBoundary';
 import { SuspenseLoader } from '~components/SuspenseLoader/SuspenseLoader';
@@ -89,7 +89,7 @@ const BookingDetail: React.FC<{ bookingId: string }> = ({ bookingId }) => {
             />
 
             <Section title='What was booked'>
-                <TableContainer sx={framed}>
+                <ScrollTable label='What was booked' sx={framed}>
                     <Table size='small' aria-label='What was booked' sx={{ minWidth: 480 }}>
                         <TableHead>
                             <TableRow>
@@ -147,11 +147,11 @@ const BookingDetail: React.FC<{ bookingId: string }> = ({ bookingId }) => {
                             </TableRow>
                         </TableFooter>
                     </Table>
-                </TableContainer>
+                </ScrollTable>
             </Section>
 
             <Section title='Attendees'>
-                <TableContainer sx={framed}>
+                <ScrollTable label='Attendees' sx={framed}>
                     <Table size='small' aria-label='Attendees' sx={{ minWidth: 560 }}>
                         <TableHead>
                             <TableRow>
@@ -186,7 +186,7 @@ const BookingDetail: React.FC<{ bookingId: string }> = ({ bookingId }) => {
                             ))}
                         </TableBody>
                     </Table>
-                </TableContainer>
+                </ScrollTable>
             </Section>
 
             <Section title='Payments'>

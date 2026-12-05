@@ -25,11 +25,13 @@ export const StatTile: React.FC<StatTileProps> = ({ label, value, detail }) => (
         </Typography>
         <Typography
             sx={{
-                fontSize: '1.9rem',
+                fontSize: { xs: '1.5rem', sm: '1.9rem' },
                 fontWeight: 600,
                 lineHeight: 1.2,
                 mt: 0.5,
-                overflowWrap: 'anywhere',
+                // Amounts wrap at the space ("NPR" / "1,250.00"), never inside the number;
+                // only something that fits nowhere breaks anywhere.
+                overflowWrap: 'break-word',
             }}
         >
             {value}

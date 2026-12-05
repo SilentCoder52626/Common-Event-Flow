@@ -20,6 +20,9 @@ export const theme = createTheme({
                 primary: { main: '#7aa7ff' },
                 secondary: { main: '#5eead4' },
                 background: { default: '#0f1115', paper: '#171a21' },
+                // MUI's dark red with white text is 3.7:1; dark text on it is 5.7:1 (WCAG 1.4.3),
+                // and the red itself stays light enough for error text on the dark background.
+                error: { main: '#f44336', contrastText: 'rgba(0, 0, 0, 0.87)' },
             },
         },
     },
@@ -41,6 +44,41 @@ export const theme = createTheme({
         },
         MuiCard: {
             defaultProps: { variant: 'outlined' },
+        },
+        // Positioned, so screen-reader-only labels inside (absolutely positioned) are clipped by a
+        // table that scrolls sideways instead of escaping it and widening the page on phones.
+        MuiTableContainer: {
+            styleOverrides: { root: { position: 'relative' } },
+        },
+        // Locked fields stay greyed, but what they say stays readable (WCAG 1.4.3): organizers
+        // need to read the settings that can no longer change.
+        MuiFormLabel: {
+            styleOverrides: {
+                root: ({ theme }) => ({
+                    '&.Mui-disabled': { color: theme.vars.palette.text.secondary },
+                }),
+            },
+        },
+        MuiInputLabel: {
+            styleOverrides: {
+                root: ({ theme }) => ({
+                    '&.Mui-disabled': { color: theme.vars.palette.text.secondary },
+                }),
+            },
+        },
+        MuiFormHelperText: {
+            styleOverrides: {
+                root: ({ theme }) => ({
+                    '&.Mui-disabled': { color: theme.vars.palette.text.secondary },
+                }),
+            },
+        },
+        MuiFormControlLabel: {
+            styleOverrides: {
+                label: ({ theme }) => ({
+                    '&.Mui-disabled': { color: theme.vars.palette.text.secondary },
+                }),
+            },
         },
     },
 });
