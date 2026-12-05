@@ -176,6 +176,17 @@ public sealed class ApiSecurityTests : IClassFixture<ApiSecurityTests.Developmen
     }
 
     [Fact]
+    public async Task Health_is_json_naming_each_check_without_error_details()
+    {
+        using var client = _api.CreateClient();
+        using var response = await client.GetAsync("/health/live");
+
+        response.Content.Headers.ContentType!.MediaType.Should().Be("application/json");
+        var body = await response.Content.ReadAsStringAsync();
+        body.Should().Contain("\"status\":\"Healthy\"").And.Contain("\"checks\":[]");
+    }
+
+    [Fact]
     public async Task The_api_docs_are_served_in_development_with_their_own_policy()
     {
         using var client = _api.CreateClient();

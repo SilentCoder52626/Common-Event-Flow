@@ -1,0 +1,51 @@
+# The web app and the API on one origin: nginx serves the built app and forwards /api and /health
+# to the API container (${API_UPSTREAM}), so the browser never makes cross-origin calls.
+map $http_x_forwarded_proto $forwarded_proto {
+    default $http_x_forwarded_proto; # set by a TLS-terminating load balancer in front, if any
+    ''      $scheme;
+}
+
+server {
+    listen 8080;
+    server_name _;
+    server_tokens off;
+    root /usr/share/nginx/html;
+
+    gzip on;
+    gzip_types text/css application/javascript application/json image/svg+xml;
+    gzip_min_length 1024;
+
+    # Event images are at most 5 MB (plus form overhead); the API rejects anything larger anyway.
+    client_max_body_size 6m;
+
+    location /api/ {
+        proxy_pass http://${API_UPSTREAM};
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        # The API trusts these from this proxy only (ReverseProxy:KnownNetworks) and reads the
+        # last address, the one nginx saw, so a client cannot claim another IP.
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $forwarded_proto;
+        proxy_read_timeout 60s;
+    }
+
+    location /health/ {
+        proxy_pass http://${API_UPSTREAM};
+        proxy_set_header Host $host;
+    }
+
+    # Hashed file names: safe to cache for a year.
+    location /assets/ {
+        include /etc/nginx/snippets/security-headers.conf;
+        add_header Cache-Control "public, max-age=31536000, immutable" always;
+        try_files $uri =404;
+    }
+
+    # Everything else is the single-page app: unknown paths get index.html, never cached, so a new
+    # release is picked up on the next visit.
+    location / {
+        include /etc/nginx/snippets/security-headers.conf;
+        add_header Cache-Control "no-cache" always;
+        try_files $uri /index.html;
+    }
+}

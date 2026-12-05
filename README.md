@@ -86,6 +86,15 @@ dotnet test
 
 Code style lives in `.editorconfig`; shared compiler settings in `backend/Directory.Build.props`.
 
+### Deploying
+
+Production images and a staging deployment live in `backend/Dockerfile`, `frontend/Dockerfile` and
+`deploy/`. `./scripts/deploy-staging.sh` builds the images, applies migrations and starts staging at
+http://localhost:8088; `./scripts/test-staging.sh` runs the browser suite against it.
+`./scripts/db-backup.sh` and `./scripts/db-restore.sh` back up and restore it. The operations
+runbook, [docs/runbook.md](docs/runbook.md), covers rollback, production settings, backups and
+monitoring.
+
 ### Roles and the super administrator
 
 Every account has exactly one role:

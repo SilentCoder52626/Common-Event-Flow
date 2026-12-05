@@ -3,8 +3,11 @@ import type { Page } from '@playwright/test';
 import {
     account,
     freeBooking,
+    heldBooking,
+    hide,
     organizerIdOf,
     publishedEvent,
+    existingAccount,
     ticketsOf,
     type Account,
     type PublishedEvent,
@@ -35,6 +38,14 @@ test.beforeAll(async () => {
     const attendee = await account('attendee');
     const booking = await freeBooking(attendee, evt);
     const [ticket] = await ticketsOf(attendee, booking.id);
+    // Every status colour on screen: a booking awaiting payment, and a hidden event.
+    const paid = await publishedEvent(organizer, { price: 500 });
+    await heldBooking(attendee, paid);
+    const admin = await existingAccount(
+        process.env.E2E_SUPERADMIN_EMAIL ?? '',
+        process.env.E2E_SUPERADMIN_PASSWORD ?? '',
+    );
+    await hide(admin, await publishedEvent(organizer));
     world = {
         organizer,
         attendee,

@@ -12,6 +12,8 @@ if (!api) {
         'Run the end-to-end tests with scripts/test-e2e.sh (it starts a throwaway database for them).',
     );
 }
+/** Against a deployed environment (scripts/test-staging.sh): nothing is started here. */
+const external = process.env.E2E_EXTERNAL === '1';
 
 export default defineConfig({
     testDir: './e2e',
@@ -29,23 +31,25 @@ export default defineConfig({
         timezoneId: 'Asia/Kathmandu',
     },
     projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
-    webServer: [
-        {
-            // The API, with the environment the script exported (throwaway database, Mailpit, test keys).
-            command: 'dotnet run --project ../backend/src/EventFlow.Api --no-launch-profile',
-            url: `${api}/health/ready`,
-            timeout: 240_000,
-            reuseExistingServer: false,
-            stdout: 'ignore',
-            stderr: 'pipe',
-        },
-        {
-            // The production build, served with a proxy to that API: same origin, as in production.
-            command: 'npx vite build && npx vite preview',
-            url: web,
-            timeout: 240_000,
-            reuseExistingServer: false,
-            env: { VITE_API_PROXY_TARGET: api },
-        },
-    ],
+    webServer: external
+        ? undefined
+        : [
+              {
+                  // The API, with the environment the script exported (throwaway database, Mailpit, test keys).
+                  command: 'dotnet run --project ../backend/src/EventFlow.Api --no-launch-profile',
+                  url: `${api}/health/ready`,
+                  timeout: 240_000,
+                  reuseExistingServer: false,
+                  stdout: 'ignore',
+                  stderr: 'pipe',
+              },
+              {
+                  // The production build, served with a proxy to that API: same origin, as in production.
+                  command: 'npx vite build && npx vite preview',
+                  url: web,
+                  timeout: 240_000,
+                  reuseExistingServer: false,
+                  env: { VITE_API_PROXY_TARGET: api },
+              },
+          ],
 });

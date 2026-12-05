@@ -118,11 +118,14 @@ try
     // ---- Rate limiting -------------------------------------------------------------------------
     // Auth endpoints opt in to named per-client limits; exceeding one returns 429 RATE_LIMITED.
     builder.Services.AddEventFlowRateLimiting(builder.Configuration);
+    var behindProxy = builder.Services.AddReverseProxy(builder.Configuration); // before rate limits read client IPs
 
     // ---- Health ------------------------------------------------------------------------------
     builder.Services.AddHealthChecks()
         .AddSqlServer(sqlConnectionString, name: "sqlserver", tags: ["ready"])
-        .AddRedis(redisConnectionString, name: "redis", tags: ["ready"]);
+        .AddRedis(redisConnectionString, name: "redis", tags: ["ready"])
+        // Degraded (still 200) when a background job stalls: worth an alert, not a restart.
+        .AddCheck<JobsHealthCheck>("jobs", tags: ["ready"]);
 
     // ---- API -------------------------------------------------------------------------------
     // The interactive API docs describe every endpoint: on in development, off elsewhere unless
@@ -167,7 +170,11 @@ try
     }
 
     // Order matters: the correlation ID must exist before request logging and error handling.
-    app.UseMiddleware<SecurityHeadersMiddleware>(); // first, so even error responses carry them
+    if (behindProxy)
+    {
+        app.UseForwardedHeaders(); // first: everything after sees the real client IP and scheme
+    }
+    app.UseMiddleware<SecurityHeadersMiddleware>(); // so even error responses carry them
     if (!app.Environment.IsDevelopment())
     {
         app.UseHsts(); // browsers then refuse plain HTTP for a year (sent on HTTPS responses only)
@@ -211,8 +218,8 @@ try
     }
 
     // Liveness: the process is up (no dependency checks). Readiness: dependencies reachable.
-    app.MapHealthChecks("/health/live", new() { Predicate = _ => false });
-    app.MapHealthChecks("/health/ready", new() { Predicate = c => c.Tags.Contains("ready") });
+    app.MapHealthChecks("/health/live", new() { Predicate = _ => false, ResponseWriter = HealthResponse.WriteAsync });
+    app.MapHealthChecks("/health/ready", new() { Predicate = c => c.Tags.Contains("ready"), ResponseWriter = HealthResponse.WriteAsync });
 
     app.Run();
 }

@@ -112,6 +112,43 @@ export async function publishedEvent(
     return { id: evt.id, slug: evt.slug, title, ticketId: ticket.id };
 }
 
+/** Signs in with an existing account (e.g. the seeded super administrator). */
+export async function existingAccount(email: string, secret: string): Promise<Account> {
+    const login = await call<{ accessToken: string; user: { name: string } }>(
+        'POST',
+        '/auth/login',
+        { email, password: secret },
+    );
+    return { email, name: login.user.name, token: login.accessToken };
+}
+
+/** A held booking of one paid place, awaiting payment. */
+export async function heldBooking(attendee: Account, evt: PublishedEvent): Promise<string> {
+    const booking = await call<{ id: string; status: string }>(
+        'POST',
+        '/bookings',
+        {
+            eventId: evt.id,
+            idempotencyKey: `e2e-${unique()}`,
+            lines: [{ ticketTypeId: evt.ticketId, quantity: 1 }],
+        },
+        attendee.token,
+    );
+    if (booking.status !== 'PendingPayment')
+        throw new Error(`Expected a held booking, got ${booking.status}.`);
+    return booking.id;
+}
+
+/** An administrator hides an event from search. */
+export async function hide(admin: Account, evt: PublishedEvent): Promise<void> {
+    await call(
+        'POST',
+        `/admin/events/${evt.id}/moderate`,
+        { action: 'Hide', reason: 'Hidden for the accessibility review.' },
+        admin.token,
+    );
+}
+
 /** A confirmed free booking of one place. */
 export async function freeBooking(
     attendee: Account,

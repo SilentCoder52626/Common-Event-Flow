@@ -49,7 +49,7 @@ keeps it true. Re-check this list when adding endpoints, payment providers or lo
 | HTTPS | HSTS for a year (with subdomains) outside development | `ApiSecurityTests.Production_hides_the_api_docs…` |
 | API docs | Served in development only (or when `Api:ExposeDocs` is set) | same test |
 | Web app | CSP meta tag in production builds: only the app's own scripts, no outside fetches; form posts only to eSewa | `vite.config.ts`; zod runs without code generation (`src/lib/zodConfig.ts`). Every end-to-end journey fails on a content-policy violation (`frontend/e2e/support/fixtures.ts`) |
-| Web app, server side | The production web server must also send the CSP with `frame-ancestors 'none'`, plus HSTS and `nosniff` | **To do in Phase 10.5** (web server configuration) |
+| Web app, server side | nginx sends the CSP taken from the built page plus `frame-ancestors 'none'`, HSTS, `nosniff`, `X-Frame-Options`, and a `Permissions-Policy` allowing only this site's camera (check-in) | `frontend/nginx/`, checked by `scripts/deploy-staging.sh` |
 
 ## Logs and errors
 
@@ -63,5 +63,5 @@ keeps it true. Re-check this list when adding endpoints, payment providers or lo
 
 ## Still open
 
-- Server-side headers for the web app (CSP with `frame-ancestors`, HSTS): Phase 10.5.
+- Behind a proxy, client IPs are believed only from `ReverseProxy:KnownNetworks`; production must set it to the web containers' network (see `docs/runbook.md`).
 - Dependency audits run in CI on every push (`check-vulnerable-packages.sh`, `npm audit`).

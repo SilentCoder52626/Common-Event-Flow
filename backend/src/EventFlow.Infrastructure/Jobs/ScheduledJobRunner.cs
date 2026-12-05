@@ -19,9 +19,12 @@ public sealed class ScheduledJobRunner<TJob> : BackgroundService
     private readonly TimeProvider _clock;
     private readonly TimeSpan _interval;
     private readonly ILogger<ScheduledJobRunner<TJob>> _logger;
+    private readonly JobHeartbeats? _heartbeats;
 
-    public ScheduledJobRunner(IServiceScopeFactory scopes, TimeProvider clock, TimeSpan interval, ILogger<ScheduledJobRunner<TJob>> logger)
+    public ScheduledJobRunner(
+        IServiceScopeFactory scopes, TimeProvider clock, TimeSpan interval, ILogger<ScheduledJobRunner<TJob>> logger, JobHeartbeats? heartbeats = null)
     {
+        _heartbeats = heartbeats;
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(interval, TimeSpan.Zero);
         _scopes = scopes;
         _clock = clock;
@@ -32,6 +35,7 @@ public sealed class ScheduledJobRunner<TJob> : BackgroundService
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         _logger.LogInformation("Background job {Job} running every {Seconds}s", typeof(TJob).Name, _interval.TotalSeconds);
+        _heartbeats?.Started(typeof(TJob).Name, _interval, _clock.GetUtcNow());
         using var timer = new PeriodicTimer(_interval, _clock);
         do
         {
@@ -60,7 +64,9 @@ public sealed class ScheduledJobRunner<TJob> : BackgroundService
         try
         {
             await using var scope = _scopes.CreateAsyncScope();
-            return await scope.ServiceProvider.GetRequiredService<TJob>().RunOnceAsync(cancellationToken);
+            var more = await scope.ServiceProvider.GetRequiredService<TJob>().RunOnceAsync(cancellationToken);
+            _heartbeats?.Completed(typeof(TJob).Name, _clock.GetUtcNow());
+            return more;
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -69,6 +75,7 @@ public sealed class ScheduledJobRunner<TJob> : BackgroundService
         catch (Exception ex)
         {
             _logger.LogError(ex, "Background job {Job} failed; it runs again on the next tick", typeof(TJob).Name);
+            _heartbeats?.Failed(typeof(TJob).Name, _clock.GetUtcNow());
             return false;
         }
     }

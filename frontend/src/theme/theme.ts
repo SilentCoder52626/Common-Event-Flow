@@ -13,6 +13,10 @@ export const theme = createTheme({
                 primary: { main: '#1f5fbf' },
                 secondary: { main: '#0f766e' },
                 background: { default: '#f6f7f9', paper: '#ffffff' },
+                // MUI's light orange and blue carry white text at 3.1:1 and 4:1 (status chips such
+                // as "Hidden from search"); these darker shades reach 5:1 and 5.9:1 (WCAG 1.4.3).
+                warning: { main: '#b45309' },
+                info: { main: '#0369a1' },
             },
         },
         dark: {

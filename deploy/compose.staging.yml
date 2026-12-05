@@ -1,0 +1,113 @@
+# CommonEventFlow staging: the production images with their dependencies on one host.
+#   ./scripts/deploy-staging.sh        builds the images, migrates, starts everything, checks it
+# Settings and secrets come from deploy/staging.env (gitignored; generated on first deploy from
+# staging.env.example). Only the web container is published; the API is reached through it.
+name: eventflow-staging
+
+x-api-env: &api-env
+  ASPNETCORE_ENVIRONMENT: Staging
+  ConnectionStrings__Default: Server=sqlserver,1433;Database=EventFlow;User Id=sa;Password=${MSSQL_SA_PASSWORD:?};TrustServerCertificate=True;Encrypt=True
+  ConnectionStrings__Redis: redis:6379,abortConnect=false
+  Jwt__SigningKey: ${JWT_SIGNING_KEY:?}
+  Tickets__TokenKey: ${TICKETS_TOKEN_KEY:?}
+  App__WebBaseUrl: ${PUBLIC_URL:?}
+  Sessions__CookieSecure: "true"
+  Smtp__Host: ${SMTP_HOST:-mailpit}
+  Smtp__Port: ${SMTP_PORT:-1025}
+  Smtp__Security: ${SMTP_SECURITY:-None}
+  Smtp__Username: ${SMTP_USERNAME:-}
+  Smtp__Password: ${SMTP_PASSWORD:-}
+  Smtp__FromAddress: ${SMTP_FROM:-noreply@eventflow.local}
+  Payments__EnabledProviders__0: simulated # test money only; never offered when ASPNETCORE_ENVIRONMENT=Production
+  SuperAdmin__Email: ${SUPERADMIN_EMAIL:?}
+  SuperAdmin__Password: ${SUPERADMIN_PASSWORD:?}
+  # Forwarded client IPs are believed only from this network (the web container's nginx).
+  ReverseProxy__KnownNetworks__0: 172.28.10.0/24
+  # Staging is shared by testers and the automated smoke suite: the same limits, set higher.
+  RateLimiting__Login__PermitLimit: ${RATE_LIMIT_LOGIN:-100}
+  RateLimiting__Register__PermitLimit: ${RATE_LIMIT_REGISTER:-100}
+  RateLimiting__AccountEmail__PermitLimit: ${RATE_LIMIT_ACCOUNT_EMAIL:-50}
+  RateLimiting__AccountToken__PermitLimit: ${RATE_LIMIT_ACCOUNT_TOKEN:-200} # email verification and password reset links
+  RateLimiting__Bookings__PermitLimit: ${RATE_LIMIT_BOOKINGS:-60}
+
+services:
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    platform: linux/amd64
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?}
+      MSSQL_PID: Developer # staging only: production needs a licensed edition (Standard, or Express if it fits)
+    volumes:
+      - sql-data:/var/opt/mssql
+      - ./backups:/var/opt/mssql/backup # scripts/db-backup.sh writes here
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -Q 'SELECT 1' -b -o /dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    restart: unless-stopped
+
+  redis:
+    image: redis:7.4-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
+  # Catches staging email (open http://localhost:${MAILPIT_UI_PORT:-8026}); point SMTP_* elsewhere to send for real.
+  mailpit:
+    image: axllent/mailpit:v1.21
+    ports:
+      - "127.0.0.1:${MAILPIT_UI_PORT:-8026}:8025"
+    restart: unless-stopped
+
+  # Applies pending migrations, then exits; the API starts only if it succeeded.
+  migrate:
+    image: eventflow-migrator:${TAG:?}
+    environment:
+      ConnectionStrings__Default: Server=sqlserver,1433;Database=EventFlow;User Id=sa;Password=${MSSQL_SA_PASSWORD:?};TrustServerCertificate=True;Encrypt=True
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+    restart: "no"
+
+  api:
+    image: eventflow-api:${TAG:?}
+    environment: *api-env
+    volumes:
+      - media:/app/storage
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+    restart: unless-stopped
+
+  web:
+    image: eventflow-web:${TAG:?}
+    ports:
+      - "${WEB_BIND:-127.0.0.1}:${WEB_PORT:-8088}:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 172.28.10.0/24
+
+volumes:
+  sql-data:
+  redis-data:
+  media:

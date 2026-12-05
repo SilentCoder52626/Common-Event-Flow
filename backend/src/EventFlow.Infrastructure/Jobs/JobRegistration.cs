@@ -17,6 +17,7 @@ public static class JobRegistration
         services.AddOptions<JobOptions>().Bind(configuration.GetSection(JobOptions.SectionName)).ValidateOnStart();
         services.AddSingleton<IValidateOptions<JobOptions>, JobOptionsValidator>();
 
+        services.AddSingleton<JobHeartbeats>(); // read by the "jobs" health check, even with jobs off
         var options = configuration.GetSection(JobOptions.SectionName).Get<JobOptions>() ?? new JobOptions();
         if (!options.Enabled)
         {
@@ -28,25 +29,29 @@ public static class JobRegistration
             sp.GetRequiredService<IServiceScopeFactory>(),
             sp.GetRequiredService<TimeProvider>(),
             TimeSpan.FromSeconds(sp.GetRequiredService<IOptions<JobOptions>>().Value.ReservationExpiry.IntervalSeconds),
-            sp.GetRequiredService<ILogger<ScheduledJobRunner<ReservationExpiryJob>>>()));
+            sp.GetRequiredService<ILogger<ScheduledJobRunner<ReservationExpiryJob>>>(),
+            sp.GetRequiredService<JobHeartbeats>()));
         services.AddScoped<PaymentReconciliationJob>();
         services.AddHostedService(sp => new ScheduledJobRunner<PaymentReconciliationJob>(
             sp.GetRequiredService<IServiceScopeFactory>(),
             sp.GetRequiredService<TimeProvider>(),
             TimeSpan.FromSeconds(sp.GetRequiredService<IOptions<JobOptions>>().Value.PaymentReconciliation.IntervalSeconds),
-            sp.GetRequiredService<ILogger<ScheduledJobRunner<PaymentReconciliationJob>>>()));
+            sp.GetRequiredService<ILogger<ScheduledJobRunner<PaymentReconciliationJob>>>(),
+            sp.GetRequiredService<JobHeartbeats>()));
         services.AddScoped<NotificationDeliveryJob>();
         services.AddHostedService(sp => new ScheduledJobRunner<NotificationDeliveryJob>(
             sp.GetRequiredService<IServiceScopeFactory>(),
             sp.GetRequiredService<TimeProvider>(),
             TimeSpan.FromSeconds(sp.GetRequiredService<IOptions<JobOptions>>().Value.NotificationDelivery.IntervalSeconds),
-            sp.GetRequiredService<ILogger<ScheduledJobRunner<NotificationDeliveryJob>>>()));
+            sp.GetRequiredService<ILogger<ScheduledJobRunner<NotificationDeliveryJob>>>(),
+            sp.GetRequiredService<JobHeartbeats>()));
         services.AddScoped<EventCancellationJob>();
         services.AddHostedService(sp => new ScheduledJobRunner<EventCancellationJob>(
             sp.GetRequiredService<IServiceScopeFactory>(),
             sp.GetRequiredService<TimeProvider>(),
             TimeSpan.FromSeconds(sp.GetRequiredService<IOptions<JobOptions>>().Value.EventCancellation.IntervalSeconds),
-            sp.GetRequiredService<ILogger<ScheduledJobRunner<EventCancellationJob>>>()));
+            sp.GetRequiredService<ILogger<ScheduledJobRunner<EventCancellationJob>>>(),
+            sp.GetRequiredService<JobHeartbeats>()));
         return services;
     }
 }

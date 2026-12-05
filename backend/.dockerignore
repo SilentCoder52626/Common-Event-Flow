@@ -1,0 +1,11 @@
+# Never in an image: local secrets, build output, test results. Production settings come from
+# environment variables (see deploy/staging.env.example).
+**/appsettings.json
+**/appsettings.*.local.json
+**/bin/
+**/obj/
+**/storage/
+**/TestResults/
+**/*.user
+.vs/
+.idea/
