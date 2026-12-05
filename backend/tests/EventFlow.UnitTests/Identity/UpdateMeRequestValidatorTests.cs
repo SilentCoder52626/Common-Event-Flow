@@ -3,6 +3,7 @@ using FluentAssertions;
 
 namespace EventFlow.UnitTests.Identity;
 
+/// <remarks>Field names compare case-insensitively: once the API has started in this process, FastEndpoints names them as JSON does.</remarks>
 public class UpdateMeRequestValidatorTests
 {
     private readonly UpdateMeRequestValidator _validator = new();
@@ -23,14 +24,14 @@ public class UpdateMeRequestValidatorTests
     [InlineData("<script>")]
     public void Rejects_implausible_phone_numbers(string phone)
         => _validator.Validate(new UpdateMeRequest { Name = "Asha", PhoneNumber = phone })
-            .Errors.Should().ContainSingle(e => e.PropertyName == nameof(UpdateMeRequest.PhoneNumber));
+            .Errors.Should().ContainSingle(e => string.Equals(e.PropertyName, nameof(UpdateMeRequest.PhoneNumber), StringComparison.OrdinalIgnoreCase));
 
     [Theory]
     [InlineData("")]
     [InlineData("   ")]
     public void Requires_a_name(string name)
         => _validator.Validate(new UpdateMeRequest { Name = name })
-            .Errors.Should().Contain(e => e.PropertyName == nameof(UpdateMeRequest.Name));
+            .Errors.Should().Contain(e => string.Equals(e.PropertyName, nameof(UpdateMeRequest.Name), StringComparison.OrdinalIgnoreCase));
 
     [Fact]
     public void Rejects_overlong_names()

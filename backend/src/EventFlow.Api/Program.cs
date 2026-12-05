@@ -125,9 +125,23 @@ try
         .AddRedis(redisConnectionString, name: "redis", tags: ["ready"]);
 
     // ---- API -------------------------------------------------------------------------------
-    builder.Services
-        .AddFastEndpoints()
-        .SwaggerDocument(o =>
+    // The interactive API docs describe every endpoint: on in development, off elsewhere unless
+    // "Api:ExposeDocs" is set (e.g. on an internal staging host).
+    var exposeDocs = builder.Environment.IsDevelopment() || builder.Configuration.GetValue<bool>("Api:ExposeDocs");
+    builder.WebHost.ConfigureKestrel(k => k.AddServerHeader = false); // don't advertise the server
+    if (!builder.Environment.IsDevelopment())
+    {
+        builder.Services.AddHsts(o =>
+        {
+            o.MaxAge = TimeSpan.FromDays(365);
+            o.IncludeSubDomains = true;
+        });
+    }
+
+    builder.Services.AddFastEndpoints();
+    if (exposeDocs)
+    {
+        builder.Services.SwaggerDocument(o =>
         {
             o.AutoTagPathSegmentIndex = 0; // endpoints declare their own tags
             // Versioned endpoints only appear in a document whose max version covers them
@@ -140,6 +154,7 @@ try
                 s.Version = "v1";
             };
         });
+    }
 
     var app = builder.Build();
 
@@ -152,6 +167,11 @@ try
     }
 
     // Order matters: the correlation ID must exist before request logging and error handling.
+    app.UseMiddleware<SecurityHeadersMiddleware>(); // first, so even error responses carry them
+    if (!app.Environment.IsDevelopment())
+    {
+        app.UseHsts(); // browsers then refuse plain HTTP for a year (sent on HTTPS responses only)
+    }
     app.UseMiddleware<CorrelationIdMiddleware>();
     app.UseSerilogRequestLogging(o =>
     {
@@ -185,7 +205,10 @@ try
         c.Serializer.Options.Converters.Add(new JsonStringEnumConverter());
     });
 
-    app.UseSwaggerGen();
+    if (exposeDocs)
+    {
+        app.UseSwaggerGen();
+    }
 
     // Liveness: the process is up (no dependency checks). Readiness: dependencies reachable.
     app.MapHealthChecks("/health/live", new() { Predicate = _ => false });

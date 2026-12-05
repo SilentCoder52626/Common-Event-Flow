@@ -6,6 +6,24 @@ import { defineConfig, loadEnv } from 'vite';
 
 const src = (path: string): string => fileURLToPath(new URL(`./src/${path}`, import.meta.url));
 
+/**
+ * The web app's content policy (PRD §10): only its own scripts run, and nothing is fetched from
+ * elsewhere. Production builds only: the dev server injects inline scripts for hot reload. The
+ * production web server also sends it as a header, with frame-ancestors (not allowed in a meta tag).
+ */
+export const contentSecurityPolicy = [
+    "default-src 'self'",
+    "script-src 'self'",
+    "style-src 'self' 'unsafe-inline'", // MUI (Emotion) adds its styles at runtime
+    "img-src 'self' data: blob:",
+    "font-src 'self'",
+    "connect-src 'self'",
+    // eSewa's checkout is a form posted to eSewa (test and live addresses).
+    "form-action 'self' https://rc-epay.esewa.com.np https://epay.esewa.com.np",
+    "object-src 'none'",
+    "base-uri 'self'",
+].join('; ');
+
 export default defineConfig(({ mode }) => {
     const env = loadEnv(mode, process.cwd(), '');
     // Local backend (launchSettings "http" profile). Override with VITE_API_PROXY_TARGET.
@@ -17,6 +35,15 @@ export default defineConfig(({ mode }) => {
             // and splits each route into its own chunk (lazy loading).
             tanstackRouter({ target: 'react', autoCodeSplitting: true }),
             react(),
+            {
+                name: 'content-security-policy',
+                apply: 'build',
+                transformIndexHtml: (html: string): string =>
+                    html.replace(
+                        '<head>',
+                        `<head>\n        <meta http-equiv="Content-Security-Policy" content="${contentSecurityPolicy}" />`,
+                    ),
+            },
         ],
         resolve: {
             alias: {

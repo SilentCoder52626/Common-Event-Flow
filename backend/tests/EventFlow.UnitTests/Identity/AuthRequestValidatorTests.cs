@@ -16,8 +16,9 @@ public class AuthRequestValidatorTests
     {
         var result = new RegisterRequestValidator().Validate(new RegisterRequest());
 
-        result.Errors.Select(e => e.PropertyName).Distinct()
-            .Should().BeEquivalentTo(nameof(RegisterRequest.Name), nameof(RegisterRequest.Email), nameof(RegisterRequest.Password));
+        // Case-insensitive: once the API has started in this process, FastEndpoints names fields as JSON does (camelCase).
+        result.Errors.Select(e => e.PropertyName.ToLowerInvariant()).Distinct()
+            .Should().BeEquivalentTo(nameof(RegisterRequest.Name).ToLowerInvariant(), nameof(RegisterRequest.Email).ToLowerInvariant(), nameof(RegisterRequest.Password).ToLowerInvariant());
     }
 
     [Fact]
@@ -30,8 +31,9 @@ public class AuthRequestValidatorTests
             Password = new string('p', 129),
         });
 
-        result.Errors.Select(e => e.PropertyName).Distinct()
-            .Should().BeEquivalentTo(nameof(RegisterRequest.Name), nameof(RegisterRequest.Email), nameof(RegisterRequest.Password));
+        // Case-insensitive: once the API has started in this process, FastEndpoints names fields as JSON does (camelCase).
+        result.Errors.Select(e => e.PropertyName.ToLowerInvariant()).Distinct()
+            .Should().BeEquivalentTo(nameof(RegisterRequest.Name).ToLowerInvariant(), nameof(RegisterRequest.Email).ToLowerInvariant(), nameof(RegisterRequest.Password).ToLowerInvariant());
     }
 
     [Fact]
@@ -39,7 +41,8 @@ public class AuthRequestValidatorTests
     {
         var result = new LoginRequestValidator().Validate(new LoginRequest());
 
-        result.Errors.Select(e => e.PropertyName).Distinct()
-            .Should().BeEquivalentTo(nameof(LoginRequest.Email), nameof(LoginRequest.Password));
+        // Case-insensitive: once the API has started in this process, FastEndpoints names fields as JSON does (camelCase).
+        result.Errors.Select(e => e.PropertyName.ToLowerInvariant()).Distinct()
+            .Should().BeEquivalentTo(nameof(LoginRequest.Email).ToLowerInvariant(), nameof(LoginRequest.Password).ToLowerInvariant());
     }
 }
