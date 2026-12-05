@@ -36,7 +36,7 @@ export default tseslint.config(
     },
     {
         // Test files may export helpers and use non-component exports freely.
-        files: ['**/*.test.{ts,tsx}', 'src/test/**'],
+        files: ['**/*.test.{ts,tsx}', 'src/test/**', 'e2e/**', 'playwright.config.ts'],
         rules: { 'react-refresh/only-export-components': 'off' },
     },
 );

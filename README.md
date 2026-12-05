@@ -44,6 +44,14 @@ SQL Server with `./scripts/test-concurrency.sh` (or `--all` for every test). Eac
 own throwaway database and drops it afterwards; your `EventFlow` database is not touched. CI runs
 them in a separate job against its own SQL Server.
 
+End-to-end smoke tests (Playwright) run the main journeys in a real browser against the production
+build: sign-up with email verification, an organizer creating and publishing an event, free and
+paid booking (test payment gateway), check-in, and an administrator hiding an event. Each test also
+fails if the browser blocks anything under the web app's content policy. Run them with
+`./scripts/test-e2e.sh` (or `npm run test:e2e` in `frontend`; add `--headed` to watch). They use
+their own database, `EventFlowE2E`, rebuilt on every run, and need Docker's SQL Server, Redis and
+Mailpit running. CI runs them on every push.
+
 ### Frontend
 
 React 19 + TypeScript + Vite, MUI v7, TanStack Router (file-based routes in `src/routes`) and

@@ -2,3 +2,5 @@ dist
 coverage
 node_modules
 src/routeTree.gen.ts
+test-results
+playwright-report

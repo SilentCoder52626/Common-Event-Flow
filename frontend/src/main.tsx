@@ -1,3 +1,4 @@
+import '@/lib/zodConfig'; // first: before any schema runs
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { AppProviders } from '@/app/AppProviders';

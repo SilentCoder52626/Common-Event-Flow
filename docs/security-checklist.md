@@ -48,7 +48,7 @@ keeps it true. Re-check this list when adding endpoints, payment providers or lo
 | API responses | `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, a deny-everything CSP, COOP, CORP, `Permissions-Policy`, `Cache-Control: no-store` unless the response is cacheable (event images); no `Server` header | `ApiSecurityTests.Every_response_carries_the_security_headers` |
 | HTTPS | HSTS for a year (with subdomains) outside development | `ApiSecurityTests.Production_hides_the_api_docs…` |
 | API docs | Served in development only (or when `Api:ExposeDocs` is set) | same test |
-| Web app | CSP meta tag in production builds: only the app's own scripts, no outside fetches; form posts only to eSewa | `vite.config.ts`. Checked at runtime by the Phase 10.3 smoke tests |
+| Web app | CSP meta tag in production builds: only the app's own scripts, no outside fetches; form posts only to eSewa | `vite.config.ts`; zod runs without code generation (`src/lib/zodConfig.ts`). Every end-to-end journey fails on a content-policy violation (`frontend/e2e/support/fixtures.ts`) |
 | Web app, server side | The production web server must also send the CSP with `frame-ancestors 'none'`, plus HSTS and `nosniff` | **To do in Phase 10.5** (web server configuration) |
 
 ## Logs and errors
@@ -64,5 +64,4 @@ keeps it true. Re-check this list when adding endpoints, payment providers or lo
 ## Still open
 
 - Server-side headers for the web app (CSP with `frame-ancestors`, HSTS): Phase 10.5.
-- A browser check that the web app runs under its CSP: Phase 10.3.
 - Dependency audits run in CI on every push (`check-vulnerable-packages.sh`, `npm audit`).

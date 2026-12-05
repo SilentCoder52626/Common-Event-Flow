@@ -84,10 +84,21 @@ export default defineConfig(({ mode }) => {
                 '/health': { target: apiTarget, changeOrigin: true },
             },
         },
+        // `vite preview` serves the production build (with its content policy) the same way, for
+        // the end-to-end tests (e2e/, scripts/test-e2e.sh).
+        preview: {
+            port: 4173,
+            strictPort: true,
+            proxy: {
+                '/api': { target: apiTarget, changeOrigin: true },
+                '/health': { target: apiTarget, changeOrigin: true },
+            },
+        },
         test: {
             environment: 'jsdom',
             globals: true,
             setupFiles: ['./src/test/setup.ts'],
+            include: ['src/**/*.test.{ts,tsx}'], // e2e/ belongs to Playwright
             css: false,
             restoreMocks: true,
         },
