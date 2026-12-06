@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "skills": {
+    "apple-design": {
+      "source": "bowen31337/apple-design",
+      "sourceType": "github",
+      "skillPath": "SKILL.md",
+      "computedHash": "4be0bb621ce57ba8cb65360c03374ad8e1c3cb284dba15222775cabd44e7db77"
+    }
+  }
+}
