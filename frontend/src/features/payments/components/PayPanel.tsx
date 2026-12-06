@@ -70,9 +70,14 @@ export const PayPanel: React.FC<PayPanelProps> = ({
     const busy = start.isPending || leaving;
     return (
         <Stack component='section' spacing={2} aria-labelledby='pay-heading'>
-            <Typography id='pay-heading' variant='h5' component='h2'>
-                Pay {formatMoney(amount, currencyCode)}
-            </Typography>
+            <Stack spacing={0.5}>
+                <Typography id='pay-heading' variant='h4' component='h2'>
+                    Pay {formatMoney(amount, currencyCode)}
+                </Typography>
+                <Typography variant='body2' color='text.secondary'>
+                    Choose how to pay. Your places stay held while you finish.
+                </Typography>
+            </Stack>
             {unfinished ? (
                 <Typography color='text.secondary'>
                     You started paying with {providerName(unfinished.provider)} at{' '}
@@ -81,9 +86,15 @@ export const PayPanel: React.FC<PayPanelProps> = ({
                 </Typography>
             ) : null}
             <FormControl>
-                <FormLabel id='pay-method-label'>Payment method</FormLabel>
+                <FormLabel
+                    id='pay-method-label'
+                    sx={{ mb: 1, fontWeight: 600, color: 'text.primary' }}
+                >
+                    Payment method
+                </FormLabel>
                 <RadioGroup
                     aria-labelledby='pay-method-label'
+                    sx={{ gap: 1 }}
                     value={choice}
                     onChange={(e) => setChoice(e.target.value)}
                 >
@@ -93,6 +104,20 @@ export const PayPanel: React.FC<PayPanelProps> = ({
                             value={m.code}
                             disabled={busy}
                             control={<Radio />}
+                            sx={{
+                                m: 0,
+                                pl: 0.5,
+                                pr: 2,
+                                py: 0.5,
+                                border: 1,
+                                borderColor: 'divider',
+                                borderRadius: 1.5,
+                                transition: 'border-color 150ms, background-color 150ms',
+                                '&:has(input:checked)': {
+                                    borderColor: 'text.primary',
+                                    bgcolor: 'action.hover',
+                                },
+                            }}
                             label={
                                 <Stack direction='row' spacing={1} alignItems='center'>
                                     <span>{m.name}</span>
@@ -110,7 +135,7 @@ export const PayPanel: React.FC<PayPanelProps> = ({
                 </RadioGroup>
             </FormControl>
             <ApiErrorAlert error={start.error} />
-            <Stack spacing={1} alignItems='flex-start'>
+            <Stack spacing={1} alignItems='stretch'>
                 <Button
                     variant='contained'
                     size='large'

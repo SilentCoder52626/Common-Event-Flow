@@ -40,19 +40,44 @@ const stateText = (option: Ticket | Slot): string =>
         ? (placesText(option.placesLeft) ?? 'Available')
         : saleStateLabels[option.saleState];
 
+/** Radio choices drawn as tiles: the whole tile is the target, and the chosen one is outlined. */
+const tileSx = {
+    m: 0,
+    px: 1.5,
+    py: 1,
+    border: 1,
+    borderColor: 'divider',
+    borderRadius: 1.5,
+    alignItems: 'flex-start',
+    transition: 'border-color 150ms, background-color 150ms',
+    '& .MuiRadio-root': { mt: -0.5 },
+    '&:has(input:checked)': { borderColor: 'text.primary', bgcolor: 'action.hover' },
+    '&:not(.Mui-disabled):hover': { borderColor: 'text.secondary' },
+} as const;
+
 const OptionRow: React.FC<{
     name: string;
     detail?: string;
     price: string;
     note: string;
+    /** Places are chosen on this row: it is outlined, so the selection reads at a glance. */
+    selected?: boolean;
     children: React.ReactNode;
-}> = ({ name, detail, price, note, children }) => (
+}> = ({ name, detail, price, note, selected = false, children }) => (
     <Stack
         component='li'
         direction='row'
         spacing={2}
         alignItems='center'
-        sx={{ listStyle: 'none', py: 1.25 }}
+        sx={{
+            listStyle: 'none',
+            p: 1.75,
+            border: 1,
+            borderColor: selected ? 'text.primary' : 'divider',
+            bgcolor: selected ? 'action.hover' : 'transparent',
+            borderRadius: 1.5,
+            transition: 'border-color 150ms, background-color 150ms',
+        }}
     >
         <Box sx={{ flex: 1, minWidth: 0 }}>
             <Typography sx={{ fontWeight: 600 }}>{name}</Typography>
@@ -118,9 +143,13 @@ const Total: React.FC<{ eventId: string; lines: SelectedLine[] }> = ({ eventId, 
                 <Typography>{placesLabel(placesIn(lines))}</Typography>
                 {q ? (
                     <Typography
-                        variant='h6'
                         component='p'
-                        sx={{ fontVariantNumeric: 'tabular-nums' }}
+                        sx={{
+                            fontVariantNumeric: 'tabular-nums',
+                            fontSize: '1.375rem',
+                            fontWeight: 700,
+                            letterSpacing: '-0.01em',
+                        }}
                     >
                         {q.totalAmount === 0 ? 'Free' : formatMoney(q.totalAmount, q.currencyCode)}
                     </Typography>
@@ -237,9 +266,15 @@ export const BookingSelector: React.FC<{ event: PublicEvent; availability: Event
             {combined ? (
                 <Stack spacing={2}>
                     <FormControl disabled={!bookable}>
-                        <FormLabel id='choose-ticket'>Ticket</FormLabel>
+                        <FormLabel
+                            id='choose-ticket'
+                            sx={{ mb: 1, fontWeight: 600, color: 'text.primary' }}
+                        >
+                            Ticket
+                        </FormLabel>
                         <RadioGroup
                             aria-labelledby='choose-ticket'
+                            sx={{ gap: 1 }}
                             value={ticketChoice}
                             onChange={(_, v) => setTicketChoice(v)}
                         >
@@ -249,15 +284,22 @@ export const BookingSelector: React.FC<{ event: PublicEvent; availability: Event
                                     value={t.id}
                                     disabled={t.saleState !== 'OnSale'}
                                     control={<Radio size='small' />}
+                                    sx={tileSx}
                                     label={`${t.name}, ${t.isFree ? 'Free' : formatMoney(t.price, t.currencyCode)} (${stateText(t).toLowerCase()})`}
                                 />
                             ))}
                         </RadioGroup>
                     </FormControl>
                     <FormControl disabled={!bookable}>
-                        <FormLabel id='choose-session'>Session</FormLabel>
+                        <FormLabel
+                            id='choose-session'
+                            sx={{ mb: 1, fontWeight: 600, color: 'text.primary' }}
+                        >
+                            Session
+                        </FormLabel>
                         <RadioGroup
                             aria-labelledby='choose-session'
+                            sx={{ gap: 1 }}
                             value={slotChoice}
                             onChange={(_, v) => setSlotChoice(v)}
                         >
@@ -267,6 +309,7 @@ export const BookingSelector: React.FC<{ event: PublicEvent; availability: Event
                                     value={s.id}
                                     disabled={s.saleState !== 'OnSale'}
                                     control={<Radio size='small' />}
+                                    sx={tileSx}
                                     label={`${s.name}, ${slotTime(s)} (${stateText(s).toLowerCase()})`}
                                 />
                             ))}
@@ -288,7 +331,7 @@ export const BookingSelector: React.FC<{ event: PublicEvent; availability: Event
                 <Box
                     component='ul'
                     aria-label={a.bookingModel === 'SlotsOnly' ? 'Time slots' : 'Tickets'}
-                    sx={{ p: 0, m: 0 }}
+                    sx={{ p: 0, m: 0, display: 'grid', gap: 1 }}
                 >
                     {a.bookingModel === 'SlotsOnly'
                         ? a.slots.map((s) => (
@@ -298,6 +341,7 @@ export const BookingSelector: React.FC<{ event: PublicEvent; availability: Event
                                   detail={`${slotTime(s)}${s.room ? `, ${s.room}` : ''}`}
                                   price={priceOf(s.price, s.currencyCode)}
                                   note={stateText(s)}
+                                  selected={(quantities[lineKey(null, s.id)] ?? 0) > 0}
                               >
                                   {stepper(lineKey(null, s.id), s.name, s)}
                               </OptionRow>
@@ -309,6 +353,7 @@ export const BookingSelector: React.FC<{ event: PublicEvent; availability: Event
                                   detail={t.description ?? undefined}
                                   price={t.isFree ? 'Free' : formatMoney(t.price, t.currencyCode)}
                                   note={stateText(t)}
+                                  selected={(quantities[lineKey(t.id, null)] ?? 0) > 0}
                               >
                                   {stepper(lineKey(t.id, null), t.name, t)}
                               </OptionRow>
@@ -318,7 +363,7 @@ export const BookingSelector: React.FC<{ event: PublicEvent; availability: Event
 
             {bookable ? (
                 <>
-                    <Divider />
+                    <Divider sx={{ borderStyle: 'dashed' }} />
                     <Total eventId={event.id} lines={lines} />
                     <Button
                         variant='contained'

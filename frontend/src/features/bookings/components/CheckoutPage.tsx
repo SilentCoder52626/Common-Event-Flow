@@ -1,3 +1,4 @@
+import ConfirmationNumberOutlined from '@mui/icons-material/ConfirmationNumberOutlined';
 import {
     Alert,
     Box,
@@ -16,6 +17,7 @@ import React, { useState } from 'react';
 import { type FieldErrors, type Resolver, useForm, useWatch } from 'react-hook-form';
 import { ButtonLink } from '~components/ButtonLink/ButtonLink';
 import { ApiErrorAlert } from '~components/ApiErrorAlert/ApiErrorAlert';
+import { EmptyState } from '~components/EmptyState/EmptyState';
 import { QueryErrorBoundary } from '~components/QueryErrorBoundary/QueryErrorBoundary';
 import { SuspenseLoader } from '~components/SuspenseLoader/SuspenseLoader';
 import { useAuth } from '@/hooks/useAuth';
@@ -23,6 +25,7 @@ import { useMuiSnackbar } from '@/hooks/useMuiSnackbar';
 import { toApiError } from '@/lib/apiError';
 import { eventsApi, eventsQueryKeys } from '~features/events/api/eventsApi';
 import { formatEventTimeRange } from '~features/organizer/helpers/eventTime';
+import { modeLabels } from '~features/organizer/helpers/eventLabels';
 import { bookingKeys, bookingsApi } from '../api/bookingsApi';
 import { placesLabel } from '../helpers/bookingLabels';
 import {
@@ -35,6 +38,7 @@ import {
 import { placesIn } from '../helpers/selection';
 import type { PublicAttendeeForm, SelectedLine } from '../types';
 import { AttendeeFields } from './AttendeeFields';
+import { BookingSteps } from './BookingSteps';
 import { OrderSummary } from './OrderSummary';
 
 /** Nests flat "attendees.1.email" problems the way react-hook-form expects them. */
@@ -157,20 +161,30 @@ const Checkout: React.FC<{ slug: string; lines: SelectedLine[] }> = ({ slug, lin
             onSubmit={handleSubmit((values) => book.mutate(values))}
             sx={{
                 display: 'grid',
-                gap: { xs: 3, md: 5 },
-                gridTemplateColumns: { xs: '1fr', md: '1fr 360px' },
+                gap: { xs: 3, md: 6 },
+                gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'minmax(0, 1fr) 380px' },
                 alignItems: 'start',
             }}
         >
             <Stack spacing={4} sx={{ minWidth: 0 }}>
-                <Stack spacing={0.75}>
-                    <Typography variant='h1'>Book {event.title}</Typography>
+                <BookingSteps current='details' paid={paid} />
+                <Stack spacing={1}>
+                    <Typography variant='h1' sx={{ overflowWrap: 'anywhere' }}>
+                        Book {event.title}
+                    </Typography>
                     <Typography color='text.secondary'>
                         {formatEventTimeRange(
                             event.startsAt.utc,
                             event.endsAt.utc,
                             event.timeZoneId,
                         )}
+                    </Typography>
+                    <Typography color='text.secondary'>
+                        {event.mode === 'Online'
+                            ? 'Online'
+                            : event.venue
+                              ? `${event.venue.venueName}, ${event.venue.city}`
+                              : modeLabels[event.mode]}
                     </Typography>
                 </Stack>
 
@@ -193,8 +207,18 @@ const Checkout: React.FC<{ slug: string; lines: SelectedLine[] }> = ({ slug, lin
                 ) : null}
 
                 {form.attendeeDetails === 'BookerOnly' ? (
-                    <Stack component='section' spacing={2} aria-labelledby='who-heading'>
-                        <Typography id='who-heading' variant='h5' component='h2'>
+                    <Paper
+                        component='section'
+                        variant='outlined'
+                        aria-labelledby='who-heading'
+                        sx={{
+                            p: { xs: 2.5, sm: 3.5 },
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: 2,
+                        }}
+                    >
+                        <Typography id='who-heading' variant='h4' component='h2'>
                             Who is attending
                         </Typography>
                         {someoneElse ? null : (
@@ -215,11 +239,21 @@ const Checkout: React.FC<{ slug: string; lines: SelectedLine[] }> = ({ slug, lin
                             register={register}
                             errors={formState.errors}
                         />
-                    </Stack>
+                    </Paper>
                 ) : (
-                    <Stack component='section' spacing={3} aria-labelledby='who-heading'>
+                    <Paper
+                        component='section'
+                        variant='outlined'
+                        aria-labelledby='who-heading'
+                        sx={{
+                            p: { xs: 2.5, sm: 3.5 },
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: 3,
+                        }}
+                    >
                         <Stack spacing={0.5}>
-                            <Typography id='who-heading' variant='h5' component='h2'>
+                            <Typography id='who-heading' variant='h4' component='h2'>
                                 Who is attending
                             </Typography>
                             <Typography color='text.secondary'>
@@ -249,10 +283,12 @@ const Checkout: React.FC<{ slug: string; lines: SelectedLine[] }> = ({ slug, lin
                                     register={register}
                                     errors={formState.errors}
                                 />
-                                {i < placeNumbers.length - 1 ? <Divider sx={{ pt: 1 }} /> : null}
+                                {i < placeNumbers.length - 1 ? (
+                                    <Divider sx={{ pt: 1, borderStyle: 'dashed' }} />
+                                ) : null}
                             </Stack>
                         ))}
-                    </Stack>
+                    </Paper>
                 )}
             </Stack>
 
@@ -260,11 +296,16 @@ const Checkout: React.FC<{ slug: string; lines: SelectedLine[] }> = ({ slug, lin
                 component='aside'
                 aria-label='Order summary'
                 variant='outlined'
-                sx={{ p: 3, position: { md: 'sticky' }, top: { md: 88 } }}
+                sx={{
+                    p: { xs: 2.5, sm: 3 },
+                    position: { md: 'sticky' },
+                    top: { md: 92 },
+                    boxShadow: 2,
+                }}
             >
                 <Stack spacing={2.5}>
                     <Stack direction='row' justifyContent='space-between' alignItems='baseline'>
-                        <Typography variant='h6' component='h2'>
+                        <Typography variant='h4' component='h2'>
                             Order summary
                         </Typography>
                         {changeSelection}
@@ -282,15 +323,22 @@ const Checkout: React.FC<{ slug: string; lines: SelectedLine[] }> = ({ slug, lin
                     ) : (
                         <OrderSummary quote={quote.data} />
                     )}
-                    {event.policy ? (
-                        <Typography variant='body2' color='text.secondary'>
-                            {event.policy.summary}
-                        </Typography>
-                    ) : null}
-                    {paid ? (
-                        <Typography variant='body2' color='text.secondary'>
-                            Your places are held for a short time while you pay.
-                        </Typography>
+                    {event.policy || paid ? (
+                        <Stack
+                            spacing={1}
+                            sx={{ p: 1.75, borderRadius: 1.5, bgcolor: 'action.hover' }}
+                        >
+                            {event.policy ? (
+                                <Typography variant='body2' color='text.secondary'>
+                                    {event.policy.summary}
+                                </Typography>
+                            ) : null}
+                            {paid ? (
+                                <Typography variant='body2' color='text.secondary'>
+                                    Your places are held for a short time while you pay.
+                                </Typography>
+                            ) : null}
+                        </Stack>
                     ) : null}
                     <Button
                         type='submit'
@@ -311,15 +359,17 @@ const Checkout: React.FC<{ slug: string; lines: SelectedLine[] }> = ({ slug, lin
 /** Checkout (FR-BKG-02/03): who is attending, answers to the organizer's questions, and the server's total. */
 export const CheckoutPage: React.FC<{ slug: string; lines: SelectedLine[] }> = ({ slug, lines }) =>
     lines.length === 0 ? (
-        <Stack spacing={2} alignItems='flex-start'>
-            <Typography variant='h1'>Nothing selected</Typography>
-            <Typography color='text.secondary'>
-                Choose tickets or a time on the event page first.
-            </Typography>
-            <ButtonLink to='/events/$slug' params={{ slug }} variant='contained'>
-                Back to the event
-            </ButtonLink>
-        </Stack>
+        <EmptyState
+            level={1}
+            icon={<ConfirmationNumberOutlined />}
+            title='Nothing selected'
+            description='Choose tickets or a time on the event page first.'
+            actions={
+                <ButtonLink to='/events/$slug' params={{ slug }} variant='contained'>
+                    Back to the event
+                </ButtonLink>
+            }
+        />
     ) : (
         <QueryErrorBoundary fallbackTitle='Could not open checkout.'>
             <SuspenseLoader minHeight={320} label='Opening checkout'>

@@ -8,10 +8,11 @@ const Row: React.FC<{ label: string; amount: string; strong?: boolean }> = ({
     amount,
     strong = false,
 }) => (
-    <Stack direction='row' justifyContent='space-between' spacing={2}>
+    <Stack direction='row' justifyContent='space-between' alignItems='baseline' spacing={2}>
         <Typography
             variant={strong ? 'subtitle1' : 'body2'}
-            sx={{ fontWeight: strong ? 700 : 400 }}
+            color={strong ? 'text.primary' : 'text.secondary'}
+            sx={{ fontWeight: strong ? 600 : 400 }}
         >
             {label}
         </Typography>
@@ -19,6 +20,9 @@ const Row: React.FC<{ label: string; amount: string; strong?: boolean }> = ({
             variant={strong ? 'subtitle1' : 'body2'}
             sx={{
                 fontWeight: strong ? 700 : 400,
+                fontSize: strong ? '1.375rem' : undefined,
+                letterSpacing: strong ? '-0.01em' : undefined,
+                lineHeight: strong ? 1.2 : undefined,
                 fontVariantNumeric: 'tabular-nums',
                 whiteSpace: 'nowrap',
             }}
@@ -43,8 +47,8 @@ export const OrderSummary: React.FC<{ quote: Quote }> = ({ quote }) => {
                         spacing={2}
                         sx={{ listStyle: 'none', py: 0.5 }}
                     >
-                        <Box>
-                            <Typography>{l.description}</Typography>
+                        <Box sx={{ minWidth: 0 }}>
+                            <Typography sx={{ fontWeight: 500 }}>{l.description}</Typography>
                             <Typography variant='body2' color='text.secondary'>
                                 {l.quantity} × {money(l.unitPrice)}
                             </Typography>
@@ -57,7 +61,7 @@ export const OrderSummary: React.FC<{ quote: Quote }> = ({ quote }) => {
                     </Stack>
                 ))}
             </Box>
-            <Divider />
+            <Divider sx={{ borderStyle: 'dashed' }} />
             {quote.discount ? (
                 <Row
                     label={quote.discount.description}
@@ -73,7 +77,9 @@ export const OrderSummary: React.FC<{ quote: Quote }> = ({ quote }) => {
             {quote.taxAmount > 0 ? (
                 <Row label='Tax' amount={formatMoney(quote.taxAmount, quote.currencyCode)} />
             ) : null}
-            <Row label='Total' amount={money(quote.totalAmount)} strong />
+            <Box sx={{ pt: 1 }}>
+                <Row label='Total' amount={money(quote.totalAmount)} strong />
+            </Box>
         </Stack>
     );
 };
