@@ -15,10 +15,7 @@ import {
     Tooltip,
     Typography,
 } from '@mui/material';
-import DarkModeOutlined from '@mui/icons-material/DarkModeOutlined';
-import LightModeOutlined from '@mui/icons-material/LightModeOutlined';
 import Logout from '@mui/icons-material/Logout';
-import { useColorScheme } from '@mui/material/styles';
 import { Link, useNavigate } from '@tanstack/react-router';
 import React, { useState } from 'react';
 import { useAuth } from '@/hooks/useAuth';
@@ -31,7 +28,7 @@ import { isAdmin } from '~features/admin/helpers/roles';
 const MenuHeader: React.FC<{ children: React.ReactNode }> & { muiSkipListHighlight?: boolean } = ({
     children,
 }) => (
-    <Box role='presentation' sx={{ px: 2, py: 1, maxWidth: 260 }}>
+    <Box role='presentation' sx={{ px: 1.5, pt: 1, pb: 1.25, maxWidth: 280 }}>
         {children}
     </Box>
 );
@@ -50,13 +47,11 @@ export const UserMenu: React.FC = () => {
     const { user, logout } = useAuth();
     const navigate = useNavigate();
     const [anchor, setAnchor] = useState<HTMLElement | null>(null);
-    const { mode, systemMode, setMode } = useColorScheme();
-    const dark = (mode === 'system' ? systemMode : mode) === 'dark';
 
     if (!user) {
         return (
-            <Box sx={{ display: 'flex', gap: 1 }}>
-                <Button component={Link} to='/login' color='inherit'>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                <Button component={Link} to='/login' sx={{ color: 'text.primary' }}>
                     Sign in
                 </Button>
                 <Button
@@ -88,7 +83,17 @@ export const UserMenu: React.FC = () => {
                     aria-haspopup='menu'
                     aria-expanded={anchor ? 'true' : undefined}
                 >
-                    <Avatar sx={{ width: 32, height: 32, fontSize: 14, bgcolor: 'primary.main' }}>
+                    <Avatar
+                        sx={{
+                            width: 34,
+                            height: 34,
+                            fontSize: 13,
+                            fontWeight: 600,
+                            letterSpacing: '0.02em',
+                            bgcolor: 'primary.main',
+                            color: 'primary.contrastText',
+                        }}
+                    >
                         {initials(user.name)}
                     </Avatar>
                 </IconButton>
@@ -141,23 +146,7 @@ export const UserMenu: React.FC = () => {
                         Administration
                     </MenuItem>
                 ) : null}
-                {/* Phones only: the bar has no room for the colour mode button. */}
-                <MenuItem
-                    onClick={() => {
-                        setMode(dark ? 'light' : 'dark');
-                        close();
-                    }}
-                    sx={{ display: { xs: 'flex', sm: 'none' } }}
-                >
-                    <ListItemIcon>
-                        {dark ? (
-                            <LightModeOutlined fontSize='small' />
-                        ) : (
-                            <DarkModeOutlined fontSize='small' />
-                        )}
-                    </ListItemIcon>
-                    {dark ? 'Light mode' : 'Dark mode'}
-                </MenuItem>
+                <Divider />
                 <MenuItem onClick={() => void signOut()}>
                     <ListItemIcon>
                         <Logout fontSize='small' />

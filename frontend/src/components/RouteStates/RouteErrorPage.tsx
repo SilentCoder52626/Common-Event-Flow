@@ -7,8 +7,12 @@ import { toApiError } from '@/lib/apiError';
 export const RouteErrorPage: React.FC<ErrorComponentProps> = ({ error, reset }) => {
     const apiError = toApiError(error);
     return (
-        <Stack spacing={2} alignItems='flex-start'>
+        <Stack spacing={2.5} alignItems='flex-start' sx={{ maxWidth: 640 }}>
             <Typography variant='h1'>Something went wrong</Typography>
+            <Typography color='text.secondary'>
+                This page could not be shown. Trying again usually helps; if it keeps happening,
+                quote the reference below when you contact support.
+            </Typography>
             <Alert severity='error' sx={{ width: '100%' }}>
                 {apiError.message}
                 {apiError.traceId ? ` Reference: ${apiError.traceId}` : null}

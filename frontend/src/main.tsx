@@ -1,4 +1,7 @@
 import '@/lib/zodConfig'; // first: before any schema runs
+// Self-hosted faces (the CSP allows fonts from this origin only). Latin only for the display serif.
+import '@fontsource-variable/instrument-sans/wght.css';
+import '@fontsource/instrument-serif/latin-400.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { AppProviders } from '@/app/AppProviders';

@@ -1,4 +1,3 @@
-import EventOutlined from '@mui/icons-material/EventOutlined';
 import {
     Box,
     Card,
@@ -15,6 +14,7 @@ import React from 'react';
 import { formatEventShort } from '~features/organizer/helpers/eventTime';
 import { cardPlace, cardPrice } from '../helpers/eventDisplay';
 import type { EventCard } from '../types';
+import { EventCover } from './EventCover';
 
 /** The whole card is one real link (middle-click, preloading and typed params work). */
 const CardLink = createLink(
@@ -25,95 +25,117 @@ const CardLink = createLink(
 
 const grid = {
     display: 'grid',
-    gap: 2,
-    gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', md: 'repeat(3, 1fr)' },
+    gap: { xs: 2, md: 3 },
+    gridTemplateColumns: {
+        xs: '1fr',
+        sm: 'repeat(2, minmax(0, 1fr))',
+        lg: 'repeat(3, minmax(0, 1fr))',
+    },
     p: 0,
     m: 0,
     listStyle: 'none',
 } as const;
 
-const Cover: React.FC<{ url: string | null }> = ({ url }) =>
-    url ? (
-        <Box
-            component='img'
-            src={url}
-            alt=''
-            loading='lazy'
-            sx={{ width: '100%', aspectRatio: '16 / 9', objectFit: 'cover', display: 'block' }}
-        />
-    ) : (
-        <Box
-            aria-hidden
-            sx={{
-                aspectRatio: '16 / 9',
-                display: 'grid',
-                placeItems: 'center',
-                bgcolor: 'action.hover',
-                color: 'text.disabled',
-            }}
-        >
-            <EventOutlined sx={{ fontSize: 40 }} />
-        </Box>
-    );
+const cardSx = {
+    display: 'flex',
+    transition: 'border-color 180ms, box-shadow 180ms',
+    '&:hover': { borderColor: 'text.secondary', boxShadow: 3 },
+    '& .event-cover-media': { transition: 'transform 400ms cubic-bezier(0.22, 1, 0.36, 1)' },
+    '&:hover .event-cover-media': { transform: 'scale(1.03)' },
+    '@media (prefers-reduced-motion: reduce)': {
+        '&:hover .event-cover-media': { transform: 'none' },
+    },
+    // Keyboard focus outlines the whole card, not just the area inside its border.
+    '&:has(a:focus-visible)': {
+        outline: '2px solid',
+        outlineColor: 'primary.main',
+        outlineOffset: 2,
+    },
+} as const;
 
 export const EventCardItem: React.FC<{ event: EventCard }> = ({ event }) => {
     const price = cardPrice(event);
     return (
-        <Card component='li' variant='outlined' sx={{ display: 'flex' }}>
+        <Card component='li' sx={cardSx}>
             <CardLink
                 to='/events/$slug'
                 params={{ slug: event.slug }}
-                sx={{ display: 'flex', flexDirection: 'column', alignItems: 'stretch' }}
+                sx={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'stretch',
+                    '& .MuiCardActionArea-focusHighlight': { display: 'none' },
+                    '&.Mui-focusVisible': { outline: 'none' },
+                }}
             >
-                <Cover url={event.coverImageUrl} />
-                <CardContent sx={{ flex: 1, width: '100%' }}>
-                    <Stack spacing={0.75}>
-                        <Typography variant='body2' color='primary' sx={{ fontWeight: 600 }}>
-                            {formatEventShort(event.startsAt.utc, event.timeZoneId)}
-                        </Typography>
-                        <Typography
-                            variant='h6'
-                            component='h3'
-                            sx={{
-                                lineHeight: 1.3,
-                                display: '-webkit-box',
-                                WebkitLineClamp: 2,
-                                WebkitBoxOrient: 'vertical',
-                                overflow: 'hidden',
-                            }}
-                        >
-                            {event.title}
-                        </Typography>
+                <EventCover
+                    url={event.coverImageUrl}
+                    startsAtUtc={event.startsAt.utc}
+                    timeZoneId={event.timeZoneId}
+                    category={event.category.name}
+                />
+                <Stack spacing={0.75} sx={{ flex: 1, width: '100%', p: 2.5, pb: 2 }}>
+                    <Typography variant='body2' color='secondary' sx={{ fontWeight: 600 }}>
+                        {formatEventShort(event.startsAt.utc, event.timeZoneId)}
+                    </Typography>
+                    <Typography
+                        variant='h6'
+                        component='h3'
+                        sx={{
+                            fontSize: '1.0625rem',
+                            lineHeight: 1.3,
+                            display: '-webkit-box',
+                            WebkitLineClamp: 2,
+                            WebkitBoxOrient: 'vertical',
+                            overflow: 'hidden',
+                        }}
+                    >
+                        {event.title}
+                    </Typography>
+                    <Typography variant='body2' color='text.secondary'>
+                        {cardPlace(event)} · {event.category.name}
+                    </Typography>
+                    {event.organizerName ? (
                         <Typography variant='body2' color='text.secondary'>
-                            {cardPlace(event)} · {event.category.name}
+                            By {event.organizerName}
                         </Typography>
-                        {event.organizerName ? (
-                            <Typography variant='body2' color='text.secondary'>
-                                By {event.organizerName}
+                    ) : null}
+                </Stack>
+                {price || event.hasAvailability ? (
+                    // Above the price, a dashed rule: the tear line of a ticket.
+                    <Stack
+                        direction='row'
+                        spacing={1}
+                        alignItems='center'
+                        justifyContent='space-between'
+                        sx={{ borderTop: '1px dashed', borderColor: 'divider', mx: 2.5, py: 1.5 }}
+                    >
+                        {price ? (
+                            <Typography
+                                noWrap
+                                sx={{
+                                    fontWeight: 600,
+                                    fontSize: '0.9375rem',
+                                    fontVariantNumeric: 'tabular-nums',
+                                    minWidth: 0,
+                                }}
+                            >
+                                {price}
                             </Typography>
+                        ) : (
+                            <span />
+                        )}
+                        {event.hasAvailability ? (
+                            <Chip
+                                size='small'
+                                color='success'
+                                variant='outlined'
+                                label='Booking open'
+                                sx={{ flexShrink: 0 }}
+                            />
                         ) : null}
-                        <Stack
-                            direction='row'
-                            spacing={1}
-                            alignItems='center'
-                            sx={{ pt: 0.5 }}
-                            flexWrap='wrap'
-                            useFlexGap
-                        >
-                            {price ? (
-                                <Typography sx={{ fontWeight: 600 }}>{price}</Typography>
-                            ) : null}
-                            {event.hasAvailability ? (
-                                <Chip
-                                    size='small'
-                                    color='success'
-                                    variant='outlined'
-                                    label='Booking open'
-                                />
-                            ) : null}
-                        </Stack>
                     </Stack>
-                </CardContent>
+                ) : null}
             </CardLink>
         </Card>
     );
@@ -135,12 +157,13 @@ export const EventCardGrid: React.FC<{ events: EventCard[]; label: string }> = (
 export const EventCardGridSkeleton: React.FC<{ count?: number }> = ({ count = 3 }) => (
     <Box sx={grid} aria-hidden>
         {Array.from({ length: count }, (_, i) => (
-            <Card key={i} variant='outlined'>
-                <Skeleton variant='rectangular' sx={{ aspectRatio: '16 / 9', height: 'auto' }} />
-                <CardContent>
+            <Card key={i}>
+                <Skeleton variant='rectangular' sx={{ aspectRatio: '16 / 10', height: 'auto' }} />
+                <CardContent sx={{ p: 2.5 }}>
                     <Skeleton width='40%' />
                     <Skeleton width='90%' height={32} />
                     <Skeleton width='60%' />
+                    <Skeleton width='35%' sx={{ mt: 2 }} />
                 </CardContent>
             </Card>
         ))}

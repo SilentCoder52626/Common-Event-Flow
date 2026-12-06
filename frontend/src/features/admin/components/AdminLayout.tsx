@@ -34,16 +34,19 @@ const groups = [
 const linkSx: SxProps<Theme> = {
     display: 'block',
     px: 1.5,
-    py: 0.75,
+    py: { xs: 1, md: 0.875 },
     borderRadius: 1,
-    color: 'text.primary',
+    color: 'text.secondary',
+    fontSize: '0.9375rem',
+    fontWeight: 500,
     textDecoration: 'none',
     whiteSpace: 'nowrap',
-    '&:hover': { bgcolor: 'action.hover' },
+    '&:hover': { bgcolor: 'action.hover', color: 'text.primary' },
     '&[aria-current="page"]': {
         bgcolor: 'action.selected',
+        color: 'text.primary',
         fontWeight: 600,
-        boxShadow: (theme) => `inset 3px 0 0 ${theme.palette.primary.main}`,
+        boxShadow: (theme) => `inset 2px 0 0 ${theme.vars?.palette.secondary.main}`,
     },
 };
 
@@ -84,9 +87,14 @@ export const AdminLayout: React.FC = () => (
                         spacing={0.25}
                     >
                         <Typography
-                            variant='body2'
-                            color='text.secondary'
-                            sx={{ display: { xs: 'none', md: 'block' }, px: 1.5, pb: 0.5 }}
+                            variant='caption'
+                            sx={{
+                                display: { xs: 'none', md: 'block' },
+                                px: 1.5,
+                                pb: 0.5,
+                                fontWeight: 600,
+                                color: 'text.primary',
+                            }}
                         >
                             {group.name}
                         </Typography>
