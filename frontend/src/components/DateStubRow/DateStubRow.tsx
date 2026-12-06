@@ -3,7 +3,7 @@ import type { SxProps, Theme } from '@mui/material';
 import { createLink } from '@tanstack/react-router';
 import React from 'react';
 import { visuallyHidden } from '@/lib/a11y';
-import { champagne, fonts, ink, ivory, radius } from '@/theme/tokens';
+import { champagne, fonts, ivory, radius, stub } from '@/theme/tokens';
 
 interface DateStubAnchorProps extends React.AnchorHTMLAttributes<HTMLAnchorElement> {
     /** Day of the month, set large on the stub. */
@@ -34,19 +34,20 @@ const styles: Record<string, SxProps<Theme>> = {
         '&:hover': { borderColor: 'text.secondary', boxShadow: 3 },
         '&:focus-visible': { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: 2 },
     },
-    stub: {
+    stub: (theme) => ({
         width: { xs: 72, sm: 88 },
         flexShrink: 0,
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',
         justifyContent: 'center',
-        bgcolor: ink[900],
+        backgroundColor: stub.light,
         color: ivory[100],
         borderRight: '1px dashed',
         borderColor: champagne[500],
         py: 2,
-    },
+        ...theme.applyStyles('dark', { backgroundColor: stub.dark }),
+    }),
 };
 
 const DateStubAnchor = React.forwardRef<HTMLAnchorElement, DateStubAnchorProps>(

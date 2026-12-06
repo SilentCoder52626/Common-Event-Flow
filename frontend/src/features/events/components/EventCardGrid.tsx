@@ -108,16 +108,25 @@ export const EventCardItem: React.FC<{ event: EventCard }> = ({ event }) => {
                         spacing={1}
                         alignItems='center'
                         justifyContent='space-between'
-                        sx={{ borderTop: '1px dashed', borderColor: 'divider', mx: 2.5, py: 1.5 }}
+                        flexWrap='wrap'
+                        useFlexGap
+                        sx={{
+                            borderTop: '1px dashed',
+                            borderColor: 'divider',
+                            mx: 2.5,
+                            py: 1.5,
+                            rowGap: 0.75,
+                        }}
                     >
                         {price ? (
                             <Typography
-                                noWrap
                                 sx={{
                                     fontWeight: 600,
                                     fontSize: '0.9375rem',
                                     fontVariantNumeric: 'tabular-nums',
-                                    minWidth: 0,
+                                    // A price is never cut short: on a narrow card the chip
+                                    // moves under it instead.
+                                    whiteSpace: 'nowrap',
                                 }}
                             >
                                 {price}

@@ -1,7 +1,7 @@
 import { Box, Typography } from '@mui/material';
 import type { SxProps, Theme } from '@mui/material';
 import React from 'react';
-import { champagne, fonts, ink, ivory } from '@/theme/tokens';
+import { champagne, fonts, ivory, stub } from '@/theme/tokens';
 
 interface EventCoverProps {
     url: string | null;
@@ -76,8 +76,9 @@ export const EventCover: React.FC<EventCoverProps> = ({
             aria-hidden
             sx={[
                 frame,
-                {
-                    bgcolor: ink[900],
+                (theme) => ({
+                    backgroundColor: stub.light,
+                    ...theme.applyStyles('dark', { backgroundColor: stub.dark }),
                     color: ivory[100],
                     display: 'flex',
                     flexDirection: 'column',
@@ -88,7 +89,7 @@ export const EventCover: React.FC<EventCoverProps> = ({
                     backgroundSize: '1px 8px',
                     backgroundRepeat: 'repeat-y',
                     backgroundPosition: '78% 0',
-                },
+                }),
                 ...(Array.isArray(sx) ? sx : [sx]),
             ]}
         >

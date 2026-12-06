@@ -1,6 +1,6 @@
 import { Box, Chip, Stack, Typography } from '@mui/material';
-import type { SxProps, Theme } from '@mui/material';
 import React from 'react';
+import { stub } from '@/theme/tokens';
 import { formatEventTimeRange } from '~features/organizer/helpers/eventTime';
 import { modeLabels } from '~features/organizer/helpers/eventLabels';
 import { bookingStatusColors, bookingStatusLabels, placesLabel } from '../helpers/bookingLabels';
@@ -11,7 +11,7 @@ import type { BookingDetail } from '../types';
  * The stub is printed dark, so the notch colour comes from the page (captured above it), not from
  * the stub's own dark palette.
  */
-const perforation: SxProps<Theme> = {
+const perforation = {
     position: 'relative',
     '&::before, &::after': {
         content: '""',
@@ -28,7 +28,7 @@ const perforation: SxProps<Theme> = {
         left: { md: -12 },
         right: { xs: -12, md: 'auto' },
     },
-};
+} as const;
 
 /** The booking at a glance, laid out like the ticket it stands for: the event on the left, the number to quote on the stub. */
 export const TicketStub: React.FC<{ detail: BookingDetail }> = ({ detail }) => {
@@ -83,21 +83,23 @@ export const TicketStub: React.FC<{ detail: BookingDetail }> = ({ detail }) => {
                 className='dark'
                 spacing={0.5}
                 justifyContent='center'
-                sx={{
+                sx={(theme) => ({
                     ...perforation,
                     p: { xs: 2.5, md: 4 },
-                    // A step darker than the ticket body, so the stub reads apart in dark mode too.
-                    bgcolor: 'background.default',
+                    // Ink on light pages, warm foil on dark ones (see tokens.stub).
+                    backgroundColor: stub.light,
                     color: 'text.primary',
-                }}
+                    ...theme.applyStyles('dark', { backgroundColor: stub.dark }),
+                })}
             >
                 <Typography variant='body2' color='text.secondary'>
                     Booking number
                 </Typography>
                 <Typography
                     sx={{
-                        fontSize: '1.6rem',
+                        fontSize: { xs: '1.5rem', md: '1.375rem' },
                         fontWeight: 700,
+                        whiteSpace: 'nowrap', // a code people read out is never split
                         color: 'primary.main',
                         letterSpacing: '0.06em',
                         fontVariantNumeric: 'tabular-nums',

@@ -41,6 +41,16 @@ export const champagne = {
     700: '#7D5C1F', // accent text on light surfaces (5.6:1)
 } as const;
 
+/**
+ * The printed part of a ticket (date stubs, cover placeholders, the booking-number stub). Ink on
+ * light pages; on dark pages ink would vanish into the cards, so it turns warm, like foil
+ * (1.5:1 against a dark card, with ivory text at 10.6:1 on it).
+ */
+export const stub = {
+    light: ink[900],
+    dark: '#433A2D',
+} as const;
+
 export const fonts = {
     sans: '"Instrument Sans Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif',
     serif: '"Instrument Serif", "Iowan Old Style", "Palatino Linotype", Georgia, serif',

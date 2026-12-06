@@ -1,6 +1,7 @@
 import CalendarMonthOutlined from '@mui/icons-material/CalendarMonthOutlined';
 import { Box, Button, Chip, type ChipProps, Stack, Typography } from '@mui/material';
 import type { SxProps, Theme } from '@mui/material';
+import { useColorScheme } from '@mui/material/styles';
 import { useQuery } from '@tanstack/react-query';
 import { createLink, Link, useNavigate } from '@tanstack/react-router';
 import React from 'react';
@@ -54,7 +55,7 @@ const sections: {
 const NOTCH = 18;
 
 const styles: Record<string, SxProps<Theme>> = {
-    // The hero is printed like a ticket: dark stock, notched at both sides where the stub tears off.
+    // The hero follows the page's scheme and is notched where the stub tears off, like a ticket.
     hero: {
         position: 'relative',
         bgcolor: 'background.paper',
@@ -92,7 +93,6 @@ const styles: Record<string, SxProps<Theme>> = {
             height: NOTCH * 2,
             borderRadius: '50%',
             bgcolor: 'var(--ef-page-bg)',
-            boxShadow: 'inset 0 0 0 1px var(--mui-palette-divider)',
         },
         '&::before': { left: -NOTCH - 1 },
         '&::after': { right: -NOTCH - 1 },
@@ -175,6 +175,10 @@ const ListingSection: React.FC<(typeof sections)[number]> = ({
  * a real event to show.
  */
 const UpNextTicket: React.FC = () => {
+    // Printed in the opposite scheme to the page, so it stands out on the hero either way. MUI
+    // defines each palette on a `.light` / `.dark` class, so the class alone switches it.
+    const { mode, systemMode } = useColorScheme();
+    const pageDark = (mode === 'system' ? systemMode : mode) === 'dark';
     const { data } = useQuery({
         queryKey: eventsQueryKeys.listing('upcoming'),
         queryFn: () => eventsApi.list('upcoming', HOME_LIST_SIZE),
@@ -184,7 +188,7 @@ const UpNextTicket: React.FC = () => {
     const price = cardPrice(next);
     return (
         <Box
-            className='light'
+            className={pageDark ? 'light' : 'dark'}
             sx={{
                 display: { xs: 'none', md: 'flex' },
                 flexDirection: 'column',
@@ -195,7 +199,6 @@ const UpNextTicket: React.FC = () => {
                 color: 'text.primary',
                 borderRadius: `${radius.lg}px`,
                 boxShadow: 4,
-                transform: 'rotate(2deg)',
                 overflow: 'hidden',
             }}
         >
@@ -254,8 +257,7 @@ export const HomePage: React.FC = () => {
             spacing={{ xs: 7, md: 10 }}
             sx={{ '--ef-page-bg': 'var(--mui-palette-background-default)' }}
         >
-            {/* Always dark, whatever the page's scheme: MUI defines the dark palette on `.dark`. */}
-            <Box component='section' aria-labelledby='home-hero' className='dark' sx={styles.hero}>
+            <Box component='section' aria-labelledby='home-hero' sx={styles.hero}>
                 <Stack direction='row' spacing={6} justifyContent='space-between'>
                     <Stack spacing={{ xs: 2.5, md: 3 }} sx={{ minWidth: 0 }}>
                         <Typography id='home-hero' variant='h1' sx={styles.display}>
