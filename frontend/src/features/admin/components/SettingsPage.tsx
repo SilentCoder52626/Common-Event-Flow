@@ -24,7 +24,7 @@ import { formatMoney } from '~features/organizer/helpers/money';
 import { adminApi, adminKeys } from '../api/adminApi';
 import { formatInstant } from '../helpers/format';
 import type { AdjustableSetting, PlatformSettings } from '../types';
-import { FactList, Section } from './AdminParts';
+import { FactList, Section, AdminPageHeader } from './AdminParts';
 import { reasonField } from '../helpers/reason';
 import { ReasonInput } from './ReasonDialog';
 
@@ -277,13 +277,10 @@ const SettingsEditor: React.FC = () => {
 /** What administrators may change while the platform runs (FR-ADM-09). */
 export const SettingsPage: React.FC = () => (
     <Stack spacing={3}>
-        <Stack spacing={1}>
-            <Typography variant='h1'>Settings</Typography>
-            <Typography color='text.secondary' sx={{ maxWidth: 680 }}>
-                Adjust booking limits and pause payment providers. Every change needs a reason and
-                is kept in the audit log.
-            </Typography>
-        </Stack>
+        <AdminPageHeader
+            title='Settings'
+            description='Adjust booking limits and pause payment providers. Every change needs a reason and is kept in the audit log.'
+        />
         <QueryErrorBoundary fallbackTitle='Could not load the settings.'>
             <SuspenseLoader minHeight={320} label='Loading the settings'>
                 <SettingsEditor />

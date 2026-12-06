@@ -1,3 +1,5 @@
+import InboxOutlined from '@mui/icons-material/InboxOutlined';
+import SearchOffOutlined from '@mui/icons-material/SearchOffOutlined';
 import {
     Box,
     Button,
@@ -9,9 +11,11 @@ import {
     Typography,
 } from '@mui/material';
 import type { UseQueryResult } from '@tanstack/react-query';
-import { TextLink } from '~components/TextLink/TextLink';
 import React from 'react';
 import { ApiErrorAlert } from '~components/ApiErrorAlert/ApiErrorAlert';
+import { BackLink as SharedBackLink } from '~components/BackLink/BackLink';
+import { EmptyState } from '~components/EmptyState/EmptyState';
+import { PageHeader } from '~components/PageHeader/PageHeader';
 import type { StatusLook } from '../helpers/labels';
 import type { Page } from '../types';
 
@@ -27,14 +31,12 @@ export const StatusChip: React.FC<{ look: StatusLook; variant?: 'filled' | 'outl
     />
 );
 
-/** Back to the list a detail page came from. */
+/** Back to the list a detail page came from: the app-wide back link. */
 export const BackLink: React.FC<{ to: string; children: React.ReactNode }> = ({ to, children }) => (
-    <TextLink to={to} variant='body2' sx={{ alignSelf: 'flex-start' }}>
-        {children}
-    </TextLink>
+    <SharedBackLink to={to}>{children}</SharedBackLink>
 );
 
-/** A page's title and what it is for. */
+/** A page's title and what it is for: the app-wide page header, so admin pages match the rest. */
 export const AdminPageHeader: React.FC<{
     title: string;
     description?: React.ReactNode;
@@ -42,29 +44,13 @@ export const AdminPageHeader: React.FC<{
     /** A line above the title, e.g. a link back to the list. */
     back?: React.ReactNode;
 }> = ({ title, description, actions, back }) => (
-    <Stack spacing={1}>
-        {back}
-        <Stack
-            direction={{ xs: 'column', sm: 'row' }}
-            spacing={2}
-            justifyContent='space-between'
-            alignItems={{ sm: 'flex-start' }}
-        >
-            <Typography variant='h1' sx={{ overflowWrap: 'anywhere' }}>
-                {title}
-            </Typography>
-            {actions ? (
-                <Stack direction='row' spacing={1} flexShrink={0}>
-                    {actions}
-                </Stack>
-            ) : null}
-        </Stack>
-        {description ? (
-            <Typography color='text.secondary' sx={{ maxWidth: 680 }}>
-                {description}
-            </Typography>
-        ) : null}
-    </Stack>
+    <PageHeader
+        title={title}
+        description={description}
+        actions={actions}
+        context={back}
+        sx={{ mb: 0 }}
+    />
 );
 
 /** A titled part of a detail page. */
@@ -83,7 +69,7 @@ export const Section: React.FC<{
                 spacing={2}
                 sx={{ mb: 1.5 }}
             >
-                <Typography id={id} variant='h2' sx={{ fontSize: '1.25rem' }}>
+                <Typography id={id} variant='h4' component='h2'>
                     {title}
                 </Typography>
                 {actions}
@@ -110,7 +96,10 @@ export const FactList: React.FC<{ facts: [string, React.ReactNode][] }> = ({ fac
                 <Typography component='dt' variant='body2' color='text.secondary'>
                     {label}
                 </Typography>
-                <Typography component='dd' sx={{ m: 0, overflowWrap: 'anywhere' }}>
+                <Typography
+                    component='dd'
+                    sx={{ m: 0, mt: 0.25, fontWeight: 500, overflowWrap: 'anywhere' }}
+                >
                     {value}
                 </Typography>
             </Box>
@@ -204,15 +193,21 @@ export function ListFrame<T>({
                 {data ? count(data.totalCount) : query.isPending ? 'Loading…' : ''}
             </Typography>
             {data && data.totalCount === 0 ? (
-                <Typography sx={{ py: 3 }}>{filtered ? noMatch : empty}</Typography>
+                <EmptyState
+                    icon={filtered ? <SearchOffOutlined /> : <InboxOutlined />}
+                    title={filtered ? noMatch : empty}
+                />
             ) : null}
             {data && data.totalCount > 0 ? (
                 <TableContainer
                     sx={{
                         border: 1,
                         borderColor: 'divider',
-                        borderRadius: 2,
+                        borderRadius: 3.5,
+                        bgcolor: 'background.paper',
                         overflowX: 'auto',
+                        '& thead th': { whiteSpace: 'nowrap' },
+                        '& tbody tr:last-of-type td': { borderBottom: 0 },
                         opacity: query.isPlaceholderData ? 0.6 : 1,
                         transition: 'opacity 120ms',
                     }}

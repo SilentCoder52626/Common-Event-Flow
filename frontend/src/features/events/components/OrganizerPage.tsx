@@ -1,4 +1,6 @@
 import EmailOutlined from '@mui/icons-material/EmailOutlined';
+import EventOutlined from '@mui/icons-material/EventOutlined';
+import PersonOffOutlined from '@mui/icons-material/PersonOffOutlined';
 import LanguageOutlined from '@mui/icons-material/LanguageOutlined';
 import LinkOutlined from '@mui/icons-material/LinkOutlined';
 import PhoneOutlined from '@mui/icons-material/PhoneOutlined';
@@ -6,9 +8,10 @@ import {
     Avatar,
     Box,
     Button,
-    CircularProgress,
     Link as MuiLink,
     Pagination,
+    Paper,
+    Skeleton,
     Stack,
     Tab,
     Tabs,
@@ -18,6 +21,8 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import React from 'react';
 import { ApiErrorAlert } from '~components/ApiErrorAlert/ApiErrorAlert';
+import { EmptyState } from '~components/EmptyState/EmptyState';
+import { fonts } from '@/theme/tokens';
 import { toApiError } from '@/lib/apiError';
 import { eventsQueryKeys, publicOrganizersApi } from '../api/eventsApi';
 import type { OrganizerEventsPeriod, PublicOrganizer } from '../types';
@@ -42,11 +47,28 @@ const External: React.FC<{ href: string; icon: React.ReactNode; children: React.
 );
 
 const Profile: React.FC<{ organizer: PublicOrganizer }> = ({ organizer }) => (
-    <Stack direction={{ xs: 'column', sm: 'row' }} spacing={3} alignItems={{ sm: 'flex-start' }}>
+    <Paper
+        variant='outlined'
+        component='header'
+        sx={{
+            p: { xs: 2.5, sm: 4 },
+            display: 'flex',
+            flexDirection: { xs: 'column', sm: 'row' },
+            gap: 3,
+            alignItems: { sm: 'flex-start' },
+        }}
+    >
         <Avatar
             src={organizer.logoUrl ?? undefined}
             alt=''
-            sx={{ width: 88, height: 88, fontSize: 36 }}
+            sx={{
+                width: 96,
+                height: 96,
+                fontSize: 40,
+                fontFamily: fonts.serif,
+                bgcolor: 'primary.main',
+                color: 'primary.contrastText',
+            }}
         >
             {organizer.displayName.charAt(0).toUpperCase()}
         </Avatar>
@@ -100,7 +122,7 @@ const Profile: React.FC<{ organizer: PublicOrganizer }> = ({ organizer }) => (
                 ))}
             </Stack>
         </Stack>
-    </Stack>
+    </Paper>
 );
 
 const Events: React.FC<{
@@ -118,9 +140,19 @@ const Events: React.FC<{
     if (error) return <ApiErrorAlert error={error} />;
     if (data.totalCount === 0) {
         return (
-            <Typography color='text.secondary' role='status' sx={{ py: 2 }}>
-                {period === 'upcoming' ? 'No upcoming events right now.' : 'No past events yet.'}
-            </Typography>
+            <EmptyState
+                live
+                level={3}
+                icon={<EventOutlined />}
+                title={
+                    period === 'upcoming' ? 'No upcoming events right now.' : 'No past events yet.'
+                }
+                description={
+                    period === 'upcoming'
+                        ? 'New events from this organizer appear here.'
+                        : undefined
+                }
+            />
         );
     }
     return (
@@ -164,22 +196,25 @@ export const OrganizerPage: React.FC<{
 
     if (profile.isPending) {
         return (
-            <Box sx={{ display: 'grid', placeItems: 'center', py: 8 }}>
-                <CircularProgress aria-label='Loading organizer' />
-            </Box>
+            <Stack spacing={4} role='status' aria-label='Loading organizer'>
+                <Skeleton variant='rounded' height={180} />
+                <EventCardGridSkeleton />
+            </Stack>
         );
     }
     if (profile.error) {
         return toApiError(profile.error).status === 404 ? (
-            <Stack spacing={2} alignItems='flex-start'>
-                <Typography variant='h1'>Organizer not found</Typography>
-                <Typography color='text.secondary'>
-                    This organizer does not exist or their page is not available.
-                </Typography>
-                <Button component={Link} to='/events' variant='contained'>
-                    Explore events
-                </Button>
-            </Stack>
+            <EmptyState
+                level={1}
+                icon={<PersonOffOutlined />}
+                title='Organizer not found'
+                description='This organizer does not exist or their page is not available.'
+                actions={
+                    <Button component={Link} to='/events' variant='contained'>
+                        Explore events
+                    </Button>
+                }
+            />
         ) : (
             <ApiErrorAlert error={profile.error} />
         );

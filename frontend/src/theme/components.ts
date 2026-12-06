@@ -241,6 +241,7 @@ export const components: Components<Theme> = {
                 fontWeight: 600,
                 fontSize: '0.8125rem',
                 color: theme.vars.palette.text.secondary,
+                backgroundColor: theme.vars.palette.action.hover,
             }),
         },
     },

@@ -13,6 +13,7 @@ import {
     Typography,
 } from '@mui/material';
 import { useSuspenseQuery } from '@tanstack/react-query';
+import { AdminPageHeader } from './AdminParts';
 import React, { useState } from 'react';
 import { QueryErrorBoundary } from '~components/QueryErrorBoundary/QueryErrorBoundary';
 import { SuspenseLoader } from '~components/SuspenseLoader/SuspenseLoader';
@@ -120,13 +121,10 @@ const CategoryTable: React.FC = () => {
 /** Administrators manage event categories (FR-ADM-04). */
 export const CategoriesPage: React.FC = () => (
     <Stack spacing={3} sx={{ maxWidth: 960 }}>
-        <Stack spacing={1}>
-            <Typography variant='h1'>Categories</Typography>
-            <Typography color='text.secondary' sx={{ maxWidth: 640 }}>
-                What visitors browse by and organizers file events under. Categories are never
-                deleted: hide one and events already in it keep it.
-            </Typography>
-        </Stack>
+        <AdminPageHeader
+            title='Categories'
+            description='What visitors browse by and organizers file events under. Categories are never deleted: hide one and events already in it keep it.'
+        />
         <QueryErrorBoundary fallbackTitle='Could not load the categories.'>
             <SuspenseLoader minHeight={240} label='Loading categories'>
                 <CategoryTable />
