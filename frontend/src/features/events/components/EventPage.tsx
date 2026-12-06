@@ -1,4 +1,3 @@
-import ArrowBackRounded from '@mui/icons-material/ArrowBackRounded';
 import EventBusyOutlined from '@mui/icons-material/EventBusyOutlined';
 import {
     Alert,
@@ -14,6 +13,7 @@ import {
 } from '@mui/material';
 import { useQuery } from '@tanstack/react-query';
 import { createLink, Link } from '@tanstack/react-router';
+import { BackLink } from '~components/BackLink/BackLink';
 import React, { useEffect, useState } from 'react';
 import { ApiErrorAlert } from '~components/ApiErrorAlert/ApiErrorAlert';
 import { EmptyState } from '~components/EmptyState/EmptyState';
@@ -212,15 +212,7 @@ const EventDetails: React.FC<{ event: PublicEvent }> = ({ event }) => {
     return (
         <Stack spacing={{ xs: 3, md: 4 }} sx={{ pb: { xs: live ? 10 : 0, md: 0 } }}>
             <Box>
-                <Button
-                    component={Link}
-                    to='/events'
-                    size='small'
-                    startIcon={<ArrowBackRounded />}
-                    sx={{ ml: -1.5, color: 'text.secondary' }}
-                >
-                    All events
-                </Button>
+                <BackLink to='/events'>All events</BackLink>
             </Box>
 
             {event.status === 'Cancelled' ? (

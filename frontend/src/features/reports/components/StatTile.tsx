@@ -1,5 +1,6 @@
 import { Box, Typography } from '@mui/material';
 import React from 'react';
+import { fonts } from '@/theme/tokens';
 
 interface StatTileProps {
     label: string;
@@ -14,21 +15,28 @@ export const StatTile: React.FC<StatTileProps> = ({ label, value, detail }) => (
         sx={{
             border: 1,
             borderColor: 'divider',
-            borderRadius: 2,
-            p: 2.5,
+            borderRadius: 3.5,
+            p: { xs: 2, sm: 2.5 },
             bgcolor: 'background.paper',
             minWidth: 0,
         }}
     >
-        <Typography variant='body2' color='text.secondary' component='h3'>
+        <Typography
+            variant='body2'
+            color='text.secondary'
+            component='h3'
+            sx={{ fontWeight: 600, fontSize: '0.8125rem' }}
+        >
             {label}
         </Typography>
         <Typography
             sx={{
-                fontSize: { xs: '1.5rem', sm: '1.9rem' },
-                fontWeight: 600,
-                lineHeight: 1.2,
-                mt: 0.5,
+                fontFamily: fonts.serif,
+                fontSize: { xs: '1.875rem', sm: '2.375rem' },
+                fontWeight: 400,
+                lineHeight: 1.1,
+                letterSpacing: '-0.01em',
+                mt: 1,
                 // Amounts wrap at the space ("NPR" / "1,250.00"), never inside the number;
                 // only something that fits nowhere breaks anywhere.
                 overflowWrap: 'break-word',

@@ -135,8 +135,11 @@ export function viewerTimeRange(
     return formatEventTimeRange(startUtc, endUtc, viewerZone);
 }
 
-/** "20" and "Mar 2027" in the event's own zone: the date block that leads each row. */
-export const eventDateParts = (utc: string, zone: string): { day: string; rest: string } => {
+/** "20", "Mar" and "Mar 2027" in the event's own zone: the date block that leads each row. */
+export const eventDateParts = (
+    utc: string,
+    zone: string,
+): { day: string; month: string; rest: string } => {
     const at = new Date(utc);
     const part = (options: Intl.DateTimeFormatOptions): string => {
         try {
@@ -145,5 +148,9 @@ export const eventDateParts = (utc: string, zone: string): { day: string; rest: 
             return new Intl.DateTimeFormat(undefined, options).format(at);
         }
     };
-    return { day: part({ day: 'numeric' }), rest: part({ month: 'short', year: 'numeric' }) };
+    return {
+        day: part({ day: 'numeric' }),
+        month: part({ month: 'short' }),
+        rest: part({ month: 'short', year: 'numeric' }),
+    };
 };

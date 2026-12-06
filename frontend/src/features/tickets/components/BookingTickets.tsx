@@ -21,7 +21,11 @@ export const BookingTickets: React.FC<{ bookingId: string; bookingStatus: string
         return null;
     }
     return (
-        <Box component='ol' sx={{ m: 0, p: 0, listStyle: 'none' }} aria-label='Tickets'>
+        <Box
+            component='ol'
+            sx={{ m: 0, p: 0, listStyle: 'none', display: 'grid', gap: 1.5 }}
+            aria-label='Tickets'
+        >
             {tickets.map((t) => (
                 <Box
                     component='li'
@@ -32,9 +36,12 @@ export const BookingTickets: React.FC<{ bookingId: string; bookingStatus: string
                         alignItems: 'center',
                         justifyContent: 'space-between',
                         gap: 1.5,
-                        py: 1.5,
-                        borderBottom: 1,
+                        p: 2,
+                        border: 1,
                         borderColor: 'divider',
+                        borderRadius: 1.5,
+                        borderLeft: '3px solid',
+                        borderLeftColor: t.status === 'Valid' ? 'secondary.main' : 'divider',
                     }}
                 >
                     <Stack spacing={0.25} sx={{ minWidth: 0 }}>

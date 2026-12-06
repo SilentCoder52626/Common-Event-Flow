@@ -1,11 +1,11 @@
 import InsightsOutlined from '@mui/icons-material/InsightsOutlined';
 import QrCodeScannerOutlined from '@mui/icons-material/QrCodeScannerOutlined';
-import ArrowBackOutlined from '@mui/icons-material/ArrowBackOutlined';
 import CheckCircleOutlined from '@mui/icons-material/CheckCircleOutlined';
 import ErrorOutlineOutlined from '@mui/icons-material/ErrorOutlineOutlined';
 import {
     Alert,
     AlertTitle,
+    Box,
     Button,
     Card,
     CardContent,
@@ -18,13 +18,16 @@ import {
     Tab,
     Tabs,
     Typography,
+    useMediaQuery,
 } from '@mui/material';
+import type { SxProps, Theme } from '@mui/material';
 import { useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
-import { Link, useNavigate } from '@tanstack/react-router';
+import { useNavigate } from '@tanstack/react-router';
 import React, { useMemo, useState } from 'react';
 import { QueryErrorBoundary } from '~components/QueryErrorBoundary/QueryErrorBoundary';
 import { SuspenseLoader } from '~components/SuspenseLoader/SuspenseLoader';
 import { useMuiSnackbar } from '@/hooks/useMuiSnackbar';
+import { BackLink } from '~components/BackLink/BackLink';
 import { ButtonLink } from '~components/ButtonLink/ButtonLink';
 import { organizerEventKeys, organizerEventsApi } from '../api/organizerEventsApi';
 import { organizerProfileApi, organizerProfileKeys } from '../api/organizerProfileApi';
@@ -185,8 +188,28 @@ const DetailsTab: React.FC<{ event: OrganizerEvent }> = ({ event }) => {
     );
 };
 
+const railSx: SxProps<Theme> = {
+    position: 'sticky',
+    top: 92,
+    borderRight: 0,
+    '& .MuiTabs-indicator': { left: 0, right: 'auto', width: 2 },
+    '& .MuiTab-root': {
+        alignItems: 'flex-start',
+        textAlign: 'left',
+        minHeight: 44,
+        px: 2,
+        borderRadius: 1,
+        color: 'text.secondary',
+        '&:hover': { bgcolor: 'action.hover', color: 'text.primary' },
+        '&.Mui-selected': { bgcolor: 'action.selected' },
+    },
+};
+
+const barSx: SxProps<Theme> = { borderBottom: 1, borderColor: 'divider', mb: 2 };
+
 const Workspace: React.FC<{ eventId: string; tab: WorkspaceTab }> = ({ eventId, tab }) => {
     const navigate = useNavigate();
+    const wide = useMediaQuery((theme: Theme) => theme.breakpoints.up('md'), { noSsr: true });
     const { data: event } = useSuspenseQuery({
         queryKey: organizerEventKeys.detail(eventId),
         queryFn: () => organizerEventsApi.get(eventId),
@@ -194,20 +217,36 @@ const Workspace: React.FC<{ eventId: string; tab: WorkspaceTab }> = ({ eventId, 
 
     return (
         <Stack spacing={3}>
-            <Stack spacing={1}>
-                <Stack direction='row' spacing={1.5} alignItems='center' flexWrap='wrap' useFlexGap>
-                    <Typography variant='h1'>{event.title}</Typography>
+            <Stack
+                component='header'
+                direction={{ xs: 'column', md: 'row' }}
+                spacing={2}
+                justifyContent='space-between'
+                alignItems={{ xs: 'stretch', md: 'flex-end' }}
+            >
+                <Stack spacing={1} sx={{ minWidth: 0 }}>
                     <Chip
                         label={statusLabels[event.status]}
                         color={statusColors[event.status]}
                         variant={event.status === 'Draft' ? 'outlined' : 'filled'}
+                        size='small'
+                        sx={{ alignSelf: 'flex-start' }}
                     />
+                    <Typography variant='h1' sx={{ overflowWrap: 'anywhere' }}>
+                        {event.title}
+                    </Typography>
+                    <Typography color='text.secondary'>
+                        {formatEventDateTime(event.startsAt.utc, event.timeZoneId)}
+                    </Typography>
                 </Stack>
-                <Typography color='text.secondary'>
-                    {formatEventDateTime(event.startsAt.utc, event.timeZoneId)}
-                </Typography>
                 {event.status === 'Draft' ? null : (
-                    <Stack direction='row' spacing={1.5} sx={{ mt: 1 }} flexWrap='wrap' useFlexGap>
+                    <Stack
+                        direction='row'
+                        spacing={1}
+                        flexWrap='wrap'
+                        useFlexGap
+                        sx={{ flexShrink: 0 }}
+                    >
                         {event.status === 'Published' || event.status === 'Unpublished' ? (
                             <ButtonLink
                                 to='/organizer/events/$eventId/check-in'
@@ -235,9 +274,19 @@ const Workspace: React.FC<{ eventId: string; tab: WorkspaceTab }> = ({ eventId, 
             <StatusPanel event={event} />
             <EventStatusActions event={event} />
 
-            <Card>
+            <Box
+                sx={{
+                    display: 'grid',
+                    gap: { xs: 0, md: 4 },
+                    gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: '200px minmax(0, 1fr)' },
+                    alignItems: 'start',
+                }}
+            >
+                {/* Desktop: the sections as a rail beside the panel, all visible at once. Smaller
+                    screens: one row of tabs that scrolls, with arrows. */}
                 <Tabs
                     value={tab}
+                    orientation={wide ? 'vertical' : 'horizontal'}
                     onChange={(_, next: WorkspaceTab) =>
                         void navigate({
                             to: '/organizer/events/$eventId',
@@ -247,9 +296,9 @@ const Workspace: React.FC<{ eventId: string; tab: WorkspaceTab }> = ({ eventId, 
                         })
                     }
                     aria-label='Event sections'
-                    sx={{ borderBottom: 1, borderColor: 'divider', px: 2 }}
+                    sx={wide ? railSx : barSx}
                     variant='scrollable'
-                    scrollButtons='auto'
+                    scrollButtons={wide ? false : 'auto'}
                     allowScrollButtonsMobile // phones show the arrows too, so the hidden tabs are discoverable
                 >
                     <Tab
@@ -296,35 +345,44 @@ const Workspace: React.FC<{ eventId: string; tab: WorkspaceTab }> = ({ eventId, 
                         aria-controls='panel-preview'
                     />
                 </Tabs>
-                <CardContent role='tabpanel' id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
-                    {tab === 'details' ? <DetailsTab event={event} /> : null}
-                    {tab === 'location' ? (
-                        <EventLocationForm event={event} readOnly={isFinal(event)} />
-                    ) : null}
-                    {tab === 'tickets' ? (
-                        <QueryErrorBoundary fallbackTitle='Could not load the tickets.'>
-                            <SuspenseLoader minHeight={200} label='Loading tickets'>
-                                <TicketsTab event={event} readOnly={isFinal(event)} />
-                            </SuspenseLoader>
-                        </QueryErrorBoundary>
-                    ) : null}
-                    {tab === 'slots' ? (
-                        <QueryErrorBoundary fallbackTitle='Could not load the time slots.'>
-                            <SuspenseLoader minHeight={200} label='Loading time slots'>
-                                <SlotsTab event={event} readOnly={isFinal(event)} />
-                            </SuspenseLoader>
-                        </QueryErrorBoundary>
-                    ) : null}
-                    {tab === 'media' ? <MediaTab event={event} readOnly={isFinal(event)} /> : null}
-                    {tab === 'policy' ? (
-                        <PolicyTab event={event} readOnly={isFinal(event)} />
-                    ) : null}
-                    {tab === 'attendees' ? (
-                        <AttendeeFormTab event={event} readOnly={isFinal(event)} />
-                    ) : null}
-                    {tab === 'preview' ? <PreviewTab event={event} /> : null}
-                </CardContent>
-            </Card>
+                <Card sx={{ minWidth: 0 }}>
+                    <CardContent
+                        role='tabpanel'
+                        id={`panel-${tab}`}
+                        aria-labelledby={`tab-${tab}`}
+                        sx={{ p: { xs: 2.5, sm: 3.5 } }}
+                    >
+                        {tab === 'details' ? <DetailsTab event={event} /> : null}
+                        {tab === 'location' ? (
+                            <EventLocationForm event={event} readOnly={isFinal(event)} />
+                        ) : null}
+                        {tab === 'tickets' ? (
+                            <QueryErrorBoundary fallbackTitle='Could not load the tickets.'>
+                                <SuspenseLoader minHeight={200} label='Loading tickets'>
+                                    <TicketsTab event={event} readOnly={isFinal(event)} />
+                                </SuspenseLoader>
+                            </QueryErrorBoundary>
+                        ) : null}
+                        {tab === 'slots' ? (
+                            <QueryErrorBoundary fallbackTitle='Could not load the time slots.'>
+                                <SuspenseLoader minHeight={200} label='Loading time slots'>
+                                    <SlotsTab event={event} readOnly={isFinal(event)} />
+                                </SuspenseLoader>
+                            </QueryErrorBoundary>
+                        ) : null}
+                        {tab === 'media' ? (
+                            <MediaTab event={event} readOnly={isFinal(event)} />
+                        ) : null}
+                        {tab === 'policy' ? (
+                            <PolicyTab event={event} readOnly={isFinal(event)} />
+                        ) : null}
+                        {tab === 'attendees' ? (
+                            <AttendeeFormTab event={event} readOnly={isFinal(event)} />
+                        ) : null}
+                        {tab === 'preview' ? <PreviewTab event={event} /> : null}
+                    </CardContent>
+                </Card>
+            </Box>
         </Stack>
     );
 };
@@ -334,15 +392,8 @@ export const EventWorkspacePage: React.FC<{ eventId: string; tab: WorkspaceTab }
     eventId,
     tab,
 }) => (
-    <Stack spacing={2} sx={{ maxWidth: 960 }}>
-        <Button
-            component={Link}
-            to='/organizer/events'
-            startIcon={<ArrowBackOutlined />}
-            sx={{ alignSelf: 'flex-start' }}
-        >
-            My events
-        </Button>
+    <Stack spacing={1.5} sx={{ maxWidth: 1120 }}>
+        <BackLink to='/organizer/events'>My events</BackLink>
         <QueryErrorBoundary fallbackTitle='Could not load this event.'>
             <SuspenseLoader minHeight={320} label='Loading event'>
                 <Workspace eventId={eventId} tab={tab} />

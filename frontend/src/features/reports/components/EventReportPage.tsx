@@ -1,6 +1,6 @@
-import { Chip, Link as MuiLink, Stack, Tab, Tabs, Typography } from '@mui/material';
+import { Chip, Stack, Tab, Tabs, Typography } from '@mui/material';
 import { useSuspenseQuery } from '@tanstack/react-query';
-import { createLink } from '@tanstack/react-router';
+import { BackLink } from '~components/BackLink/BackLink';
 import React from 'react';
 import { QueryErrorBoundary } from '~components/QueryErrorBoundary/QueryErrorBoundary';
 import { SuspenseLoader } from '~components/SuspenseLoader/SuspenseLoader';
@@ -10,8 +10,6 @@ import { formatEventTimeRange } from '~features/organizer/helpers/eventTime';
 import type { AttendeeQuery, ReportFilter } from '../types';
 import { AttendeesView } from './AttendeesView';
 import { OverviewView } from './OverviewView';
-
-const RouterLink = createLink(MuiLink);
 
 export type ReportView = 'overview' | 'attendees';
 
@@ -32,14 +30,9 @@ const Header: React.FC<{ eventId: string }> = ({ eventId }) => {
     });
     return (
         <Stack spacing={0.75}>
-            <RouterLink
-                to='/organizer/events/$eventId'
-                params={{ eventId }}
-                search={{}}
-                sx={{ alignSelf: 'flex-start' }}
-            >
+            <BackLink to='/organizer/events/$eventId' params={{ eventId }} search={{}}>
                 Back to the event
-            </RouterLink>
+            </BackLink>
             <Stack direction='row' spacing={1.5} alignItems='center' flexWrap='wrap' useFlexGap>
                 <Typography variant='h1' sx={{ fontSize: { xs: '1.75rem', md: '2.25rem' } }}>
                     Reports: {event.title}

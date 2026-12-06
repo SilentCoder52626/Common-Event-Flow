@@ -1,8 +1,10 @@
 import NotificationsNoneOutlined from '@mui/icons-material/NotificationsNoneOutlined';
-import { Button, Pagination, Stack, Tab, Tabs, Typography } from '@mui/material';
+import { Button, Pagination, Paper, Stack, Tab, Tabs, Typography } from '@mui/material';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { useNavigate, useRouter } from '@tanstack/react-router';
 import React, { useState } from 'react';
+import { EmptyState } from '~components/EmptyState/EmptyState';
+import { PageHeader } from '~components/PageHeader/PageHeader';
 import { QueryErrorBoundary } from '~components/QueryErrorBoundary/QueryErrorBoundary';
 import { SuspenseLoader } from '~components/SuspenseLoader/SuspenseLoader';
 import { notificationKeys, notificationsApi } from '../api/notificationsApi';
@@ -51,20 +53,15 @@ const InboxView: React.FC<{ page: number; unreadOnly: boolean }> = ({ page, unre
                 ) : null}
             </Stack>
             {data.page.totalCount === 0 ? (
-                <Stack spacing={1} alignItems='flex-start' sx={{ py: 4 }}>
-                    <NotificationsNoneOutlined
-                        sx={{ fontSize: 44, color: 'text.secondary' }}
-                        aria-hidden
-                    />
-                    <Typography variant='h6' component='p'>
-                        {unreadOnly ? 'No unread notifications' : 'No notifications yet'}
-                    </Typography>
-                    <Typography color='text.secondary'>
-                        Bookings, payments and changes to events you are going to show up here.
-                    </Typography>
-                </Stack>
+                <EmptyState
+                    icon={<NotificationsNoneOutlined />}
+                    title={unreadOnly ? 'No unread notifications' : 'No notifications yet'}
+                    description='Bookings, payments and changes to events you are going to show up here.'
+                />
             ) : (
-                <InboxList items={data.page.items} onOpen={open} nowMs={nowMs} />
+                <Paper variant='outlined' sx={{ overflow: 'hidden' }}>
+                    <InboxList items={data.page.items} onOpen={open} nowMs={nowMs} />
+                </Paper>
             )}
             {data.page.totalPages > 1 ? (
                 <Pagination
@@ -91,7 +88,11 @@ export const NotificationsPage: React.FC<{ page: number; unreadOnly: boolean }> 
     const navigate = useNavigate();
     return (
         <Stack spacing={3} sx={{ maxWidth: 760 }}>
-            <Typography variant='h1'>Notifications</Typography>
+            <PageHeader
+                title='Notifications'
+                description='Updates about your bookings, payments and the events you are going to.'
+                sx={{ mb: 0 }}
+            />
             <Tabs
                 value={unreadOnly ? 'unread' : 'all'}
                 onChange={(_, next: string) =>

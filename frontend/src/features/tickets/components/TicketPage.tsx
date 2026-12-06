@@ -1,7 +1,7 @@
-import { Alert, Box, Button, Link as MuiLink, Stack, Typography } from '@mui/material';
+import { Alert, Box, Button, Stack, Typography } from '@mui/material';
 import type { SxProps, Theme } from '@mui/material';
 import { useSuspenseQuery } from '@tanstack/react-query';
-import { createLink } from '@tanstack/react-router';
+import { BackLink } from '~components/BackLink/BackLink';
 import React from 'react';
 import { QueryErrorBoundary } from '~components/QueryErrorBoundary/QueryErrorBoundary';
 import { SuspenseLoader } from '~components/SuspenseLoader/SuspenseLoader';
@@ -10,16 +10,16 @@ import { modeLabels } from '~features/organizer/helpers/eventLabels';
 import { ticketKeys, ticketsApi } from '../api/ticketsApi';
 import type { TicketDetail } from '../types';
 
-const RouterLink = createLink(MuiLink);
-
 const styles: Record<string, SxProps<Theme>> = {
     ticket: {
         display: 'grid',
         gridTemplateColumns: { xs: '1fr', md: '1fr 340px' },
+        '--ef-page-bg': 'var(--mui-palette-background-default)',
         border: 1,
         borderColor: 'divider',
-        borderRadius: 2,
+        borderRadius: 3.5,
         bgcolor: 'background.paper',
+        boxShadow: 2,
         overflow: 'hidden',
         maxWidth: 920,
         '@media print': { gridTemplateColumns: '1fr 300px', breakInside: 'avoid' },
@@ -34,6 +34,26 @@ const styles: Record<string, SxProps<Theme>> = {
         p: { xs: 3, md: 3.5 },
         alignItems: 'center',
         bgcolor: 'action.hover',
+        // Notches where the stub tears off, in the page colour.
+        '&::before, &::after': {
+            content: '""',
+            position: 'absolute',
+            width: 24,
+            height: 24,
+            borderRadius: '50%',
+            bgcolor: 'var(--ef-page-bg)',
+            displayPrint: 'none',
+        },
+        '&::before': {
+            left: { xs: -12, md: -12 },
+            bottom: { xs: -12, md: 'auto' },
+            top: { md: -12 },
+        },
+        '&::after': {
+            right: { xs: -12, md: 'auto' },
+            left: { md: -12 },
+            bottom: -12,
+        },
         '@media print': {
             order: 0,
             borderLeft: '2px dashed',
@@ -86,14 +106,9 @@ const TicketView: React.FC<{ code: string }> = ({ code }) => {
 
     return (
         <Stack spacing={3}>
-            <RouterLink
-                to='/bookings/$bookingId'
-                params={{ bookingId: data.bookingId }}
-                search={{}}
-                sx={{ alignSelf: 'flex-start', displayPrint: 'none' }}
-            >
+            <BackLink to='/bookings/$bookingId' params={{ bookingId: data.bookingId }} search={{}}>
                 Booking {data.bookingNumber}
-            </RouterLink>
+            </BackLink>
 
             {valid ? null : (
                 <Alert severity='warning' role='status'>
@@ -109,7 +124,11 @@ const TicketView: React.FC<{ code: string }> = ({ code }) => {
                 <Stack spacing={2.5} sx={{ p: { xs: 3, md: 4 } }}>
                     <Typography
                         variant='h1'
-                        sx={{ fontSize: { xs: '1.75rem', md: '2.25rem' }, textWrap: 'balance' }}
+                        sx={{
+                            fontSize: { xs: '2rem', md: '2.75rem' },
+                            textWrap: 'balance',
+                            overflowWrap: 'anywhere',
+                        }}
                     >
                         {event.title}
                     </Typography>

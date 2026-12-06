@@ -1,6 +1,6 @@
-import { Box, Link as MuiLink, Stack, Typography } from '@mui/material';
+import { Box, Stack, Typography } from '@mui/material';
 import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
-import { createLink } from '@tanstack/react-router';
+import { BackLink } from '~components/BackLink/BackLink';
 import React, { useCallback, useRef, useState } from 'react';
 import { ApiErrorAlert } from '~components/ApiErrorAlert/ApiErrorAlert';
 import { QueryErrorBoundary } from '~components/QueryErrorBoundary/QueryErrorBoundary';
@@ -13,8 +13,6 @@ import { CheckInResultPanel } from './CheckInResultPanel';
 import { RecentCheckIns } from './RecentCheckIns';
 import { ScannerPanel } from './ScannerPanel';
 import { SearchPanel } from './SearchPanel';
-
-const RouterLink = createLink(MuiLink);
 
 /** The same code seen again within this time is the same scan, not a new one. */
 export const repeatScanMs = 4_000;
@@ -56,14 +54,9 @@ const Desk: React.FC<{ eventId: string }> = ({ eventId }) => {
     return (
         <Stack spacing={3}>
             <Stack spacing={0.5}>
-                <RouterLink
-                    to='/organizer/events/$eventId'
-                    params={{ eventId }}
-                    search={{}}
-                    sx={{ alignSelf: 'flex-start' }}
-                >
+                <BackLink to='/organizer/events/$eventId' params={{ eventId }} search={{}}>
                     Back to the event
-                </RouterLink>
+                </BackLink>
                 <Typography variant='h1' sx={{ fontSize: { xs: '1.75rem', md: '2.25rem' } }}>
                     Check-in: {event.title}
                 </Typography>

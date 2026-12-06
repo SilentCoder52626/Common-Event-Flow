@@ -21,14 +21,23 @@ export const InboxList: React.FC<InboxListProps> = ({ items, onOpen, nowMs, comp
         {items.map((item) => {
             const unread = item.readAtUtc === null;
             return (
-                <Box component='li' key={item.id} sx={{ borderBottom: 1, borderColor: 'divider' }}>
+                <Box
+                    component='li'
+                    key={item.id}
+                    sx={{
+                        borderBottom: 1,
+                        borderColor: 'divider',
+                        '&:last-of-type': { borderBottom: 0 },
+                    }}
+                >
                     <ListItemButton
                         onClick={() => onOpen(item)}
                         sx={{
                             alignItems: 'flex-start',
                             gap: 1.5,
-                            py: compact ? 1.25 : 1.75,
-                            px: compact ? 2 : { xs: 1, sm: 2 },
+                            py: compact ? 1.25 : 2,
+                            px: compact ? 2 : { xs: 2, sm: 2.5 },
+                            borderRadius: 0,
                         }}
                     >
                         <Box
@@ -39,11 +48,11 @@ export const InboxList: React.FC<InboxListProps> = ({ items, onOpen, nowMs, comp
                                 mt: 0.9,
                                 flexShrink: 0,
                                 borderRadius: '50%',
-                                bgcolor: unread ? 'primary.main' : 'transparent',
+                                bgcolor: unread ? 'secondary.main' : 'transparent',
                             }}
                         />
                         <Box sx={{ minWidth: 0, flex: 1 }}>
-                            <Typography sx={{ fontWeight: unread ? 700 : 400, lineHeight: 1.35 }}>
+                            <Typography sx={{ fontWeight: unread ? 600 : 400, lineHeight: 1.35 }}>
                                 {unread ? (
                                     <Box component='span' sx={visuallyHidden}>
                                         Unread:{' '}

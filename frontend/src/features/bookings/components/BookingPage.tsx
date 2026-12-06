@@ -1,7 +1,6 @@
-import ArrowBackRounded from '@mui/icons-material/ArrowBackRounded';
 import { Alert, Box, Button, Link as MuiLink, Paper, Stack, Typography } from '@mui/material';
 import { useSuspenseQuery } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
+import { BackLink } from '~components/BackLink/BackLink';
 import React, { useState } from 'react';
 import { ButtonLink } from '~components/ButtonLink/ButtonLink';
 import { QueryErrorBoundary } from '~components/QueryErrorBoundary/QueryErrorBoundary';
@@ -235,15 +234,7 @@ const BookingDetails: React.FC<BookingDetailsProps> = ({
                 flexWrap='wrap'
                 useFlexGap
             >
-                <Button
-                    component={Link}
-                    to='/bookings'
-                    size='small'
-                    startIcon={<ArrowBackRounded />}
-                    sx={{ ml: -1.5, color: 'text.secondary' }}
-                >
-                    My bookings
-                </Button>
+                <BackLink to='/bookings'>My bookings</BackLink>
                 {steps ? <BookingSteps current={steps} paid={booking.paymentRequired} /> : null}
             </Stack>
             <TicketStub detail={detail} />

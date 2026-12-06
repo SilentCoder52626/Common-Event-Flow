@@ -1,6 +1,8 @@
-import { Button, Card, CardContent, Stack, Typography } from '@mui/material';
+import { Button, Card, CardContent, Stack } from '@mui/material';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
+import { BackLink } from '~components/BackLink/BackLink';
+import { PageHeader } from '~components/PageHeader/PageHeader';
 import React, { useMemo } from 'react';
 import { useMuiSnackbar } from '@/hooks/useMuiSnackbar';
 import { organizerEventKeys, organizerEventsApi } from '../api/organizerEventsApi';
@@ -17,14 +19,14 @@ export const CreateEventPage: React.FC = () => {
 
     return (
         <Stack spacing={3} sx={{ maxWidth: 880 }}>
-            <Stack spacing={1}>
-                <Typography variant='h1'>Create event</Typography>
-                <Typography color='text.secondary'>
-                    Saved as a private draft. You can change everything until you publish.
-                </Typography>
-            </Stack>
+            <PageHeader
+                context={<BackLink to='/organizer/events'>My events</BackLink>}
+                title='Create event'
+                description='Start with the basics. It is saved as a private draft, and you add tickets, images and the rest next. Nothing is public until you publish.'
+                sx={{ mb: 0 }}
+            />
             <Card>
-                <CardContent>
+                <CardContent sx={{ p: { xs: 2.5, sm: 4 } }}>
                     <EventDetailsForm
                         values={initial}
                         submitLabel='Save draft'
